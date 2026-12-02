@@ -1,0 +1,22 @@
+format_version = 5
+id = "redasphalt.controls.input"
+version = "1.0.0"
+name = "Red Asphalt modern controls (Modernized)"
+author = "Red Asphalt Recompiled"
+description = "Modernized controls: a gamepad steers proportionally with the left stick (presented to the game as its supported NeGcon), RT / LT give gas / brake, the arrow keys drive on a keyboard, and damage and wrecks rumble. run.py --analog-steering off / --rumble off. The plugin does nothing in Vanilla."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLUS-00282"
+
+[[feature]]
+id = "input"
+name = "Modernized controls hook"
+description = "Pad transform and rumble for the Modernized profile; inert in Vanilla."
+group = "Controls"
+default_enabled = true
+
+[[plugin]]
+feature = "input"
+id = "ra.input"

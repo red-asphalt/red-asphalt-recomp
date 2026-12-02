@@ -46,11 +46,11 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA20 | graphics | Widescreen 16:9 (races native-wide, HUD at the wide edges; edge culling audit, 2P open) | Review |
 | RA21 | graphics | Internal resolution and texture filtering presets | Review (Modernized 4x xBR, Vanilla 1x nearest; nearest option) |
 | RA22 | graphics | Higher frame rate: race sim is fixed-step at 30 frames/s; 60 needs interpolation | Parked (owner: stay at 30, 2026-11-30) |
-| RA23 | controls | Modern input: SDL gamepads with analog steering, keyboard map, rumble | Ready |
+| RA23 | controls | Modern input: SDL gamepads with analog steering, keyboard map, rumble | Review (gamepad as the game's NeGcon in races: stick steering, RT / LT gas / brake; arrow keys drive; damage rumble) |
 | RA24 | graphics | Draw distance and fog research | Research |
 | RA25 | audio | CD-DA music and mix quality | In progress (race music restored; looping, volume, mix open) |
 | RA26 | qol | Fast loads and intro/FMV skip | Review (Modernized CD reads 8x: race load 11.9 -> 4.7 s; movies already skip with Start) |
-| RA27 | qol | Quick restart race and pause-menu options | Research (the original pause menu's RESTART restarts in 39 frames; a shortcut can drive it) |
+| RA27 | qol | Quick restart race and pause-menu options | Review (Modernized: Select + Start restarts through the game's own pause-menu RESTART; --quick-restart off) |
 | RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Research |
 | RA30 | research | Game state map: cars, race state, camera, from decomp evidence | In progress (race, career, weapons / kills, game flow and track passes done: documentation/06-game-state-map.md; track draw range, two-player / trial paths open) |
 | RA31 | research | Chase camera research (distance, height, FOV) | Review (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |

@@ -44,6 +44,8 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/camera.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/loading.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/demo.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/restart.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/input.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
 )
 # Native ports reproduce MIPS two's-complement arithmetic; never let the host
@@ -109,3 +111,13 @@ if(_ra_have_oracle)
 else()
     message(STATUS "red-asphalt: decomp checkout not found at ${RA_DECOMP_ROOT}; oracle tests skipped")
 endif()
+
+# RA23 controls (src/ra/input.c): pad transform and rumble rules on stub RAM.
+add_executable(ra-input-test EXCLUDE_FROM_ALL
+    tests/native/test_input.c
+    tests/native/guest_mem_stub.c
+    src/ra/guest_mem.c)
+target_include_directories(ra-input-test PRIVATE src/ra "${PSXRECOMP_ROOT}/runtime/include")
+target_compile_definitions(ra-input-test PRIVATE RA_HOST_TEST=1)
+target_compile_options(ra-input-test PRIVATE -fwrapv)
+add_test(NAME ra_input COMMAND ra-input-test)

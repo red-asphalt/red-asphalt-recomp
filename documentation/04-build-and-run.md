@@ -89,6 +89,14 @@ framework pin.
   [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
   races L.A. Track 1 and prints the frame rate and the native-port report.
   Its waits are in guest frames, so the route does not depend on host speed.
+- Controls (Modernized, RA23): a gamepad steers proportionally in races
+  (presented to the game as its supported NeGcon), RT / LT are gas /
+  brake, Up / Down drive on a keyboard, damage rumbles. `--analog-steering
+  off`, `--rumble off`. To test with a virtual gamepad run headless:
+  `set_input layer=host lx=.. lt=.. rt=..` drives the pad transform only
+  in headless runs of this build.
+- Quick restart (Modernized): hold Select and press Start in a race. It runs
+  the pause menu's own RESTART; `run.py --quick-restart off` disables it.
 - Repeatable races: custom demo files. `demo_scr.py build drive.txt -o
   drive.scr` builds one from a timeline script (`demo_scr.py --help` has
   the format; `tools/local/demos/example_drive.txt` is an example);

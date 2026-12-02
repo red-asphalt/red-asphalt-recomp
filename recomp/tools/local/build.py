@@ -274,7 +274,7 @@ def main() -> int:
     if args.overlays:
         compile_captured_overlays(env, args.jobs)
     if args.test:
-        run(["cmake", "--build", str(BUILD_DIR), "--target", "ra-native-test"], env)
+        run(["cmake", "--build", str(BUILD_DIR), "--target", "ra-native-test", "ra-input-test"], env)
         run(["ctest", "--test-dir", str(BUILD_DIR), "-R", "^ra_", "--output-on-failure"], env)
     exe = next(iter(sorted(BUILD_DIR.glob("Red_Asphalt_Recompiled*"))), None)
     log(f"done: {exe if exe else 'build finished'}")

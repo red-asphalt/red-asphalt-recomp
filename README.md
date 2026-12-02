@@ -54,6 +54,23 @@ python recomp/tools/local/run.py --vanilla    # the original game
 On Windows you can also double-click `launch/Menu.bat` (or one of the
 `launch/Play*.bat` files).
 
+## Controls (Modernized)
+
+| Action | Gamepad | Keyboard (default keys) |
+| --- | --- | --- |
+| Steer | Left stick (proportional) or D-pad | Left / Right |
+| Accelerate | Right trigger or A (Cross) | Up or X |
+| Brake / reverse | Left trigger or RB (R1) | Down or W |
+| Weapon 1 / weapon 2 | X (Square) / Y (Triangle) | Z / A |
+| Nitro | B (Circle) | S |
+| Camera view | Back (Select) | Right Shift |
+| Pause | Start | Return |
+| Restart the race | hold Back, press Start | hold Right Shift, press Return |
+
+Damage and wrecks rumble on a gamepad. Keys can be rebound in the launcher's
+Controls page. `run.py --analog-steering off`, `--rumble off` and
+`--quick-restart off` turn the extras off; Vanilla keeps the original pad.
+
 ## Documentation
 
 - [Documentation index](documentation/README.md)

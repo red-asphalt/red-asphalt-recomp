@@ -66,3 +66,20 @@ any pause-menu additions.
 - A Modernized quick-restart key can therefore drive the game's own path
   (select RESTART while paused) instead of new restart code. See
   documentation/06-game-state-map.md, Game flow.
+
+### Status (2026-12-02): Review
+
+- Shipped `src/ra/restart.c` (Modernized, default on; `run.py
+  --quick-restart off`): hold Select and press Start in a race. Start
+  pauses as usual (`Race_ApplyPad`), then the title points the pause cursor
+  at RESTART and hands `Race_PauseMenuInput` a Cross press, so the game's
+  own restart runs. Select's press is held back while it is down so the
+  combo does not switch the camera; a plain tap switches it on release.
+  Off during demos; `mod_cmd name=ra_restart` counts restarts.
+- Checked live from a race-start state: combo after 300 frames of driving
+  -> race state 3, 0, 1 and the race back at its start (751 segments, 4
+  laps, lap clock 0), camera view unchanged; a Select tap still switches
+  the view; Start alone still pauses and resumes. Vanilla: the combo only
+  pauses. DEMO0 ends with the same digest as before.
+- Pause-menu additions: none needed so far (the original has RESTART,
+  VOLUME, RADAR, INDICATORS, CHANGE TUNE, QUIT).

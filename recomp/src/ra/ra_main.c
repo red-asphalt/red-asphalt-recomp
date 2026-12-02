@@ -43,6 +43,7 @@ static void ra_title_init(void)
     ra_presentation_register();   /* inert in Vanilla */
     ra_loading_register();        /* inert in Vanilla */
     ra_demo_register();           /* inert unless RA_DEMO_FILEn is set */
+    ra_input_register();          /* inert in Vanilla */
     if (s_profile == RA_PROFILE_VANILLA) {
         ra_log("profile: Vanilla (original game, no native ports or enhancements)");
         return;
@@ -50,5 +51,6 @@ static void ra_title_init(void)
     ra_log("profile: Modernized");
     ra_native_register_all();
     ra_camera_register();
+    ra_restart_register();
     atexit(ra_at_exit);
 }

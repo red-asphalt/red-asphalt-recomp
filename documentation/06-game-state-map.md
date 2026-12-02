@@ -180,7 +180,9 @@ RESTART, VOLUME, RADAR, INDICATORS, CHANGE TUNE, QUIT.
 
 RESTART is already in the original and needs no reload: race state
 2 -> 3 -> 0 -> 1 in 39 frames, with the lap clock, laps to go (4) and the
-track segment back at their start values (RA27).
+track segment back at their start values. Modernized quick restart (RA27,
+`src/ra/restart.c`: Select + Start) drives this path: the pause from
+`Race_ApplyPad`, then cursor 1 and a Cross press for `Race_PauseMenuInput`.
 
 ### Overlay memory
 
@@ -419,6 +421,16 @@ and the one in the test save:
 
 Presets 0..4 are digital layouts; 5..10 leave accelerate and brake unmapped
 (analog wheel and pad layouts).
+
+Analog input comes from a NeGcon only (type 0x23): the pad converter
+(main `0x80023264`, from the VBlank ring at `0x80093F0C`) sets the analog
+flag (`0x80098DFC`), steer (`0x80098DFD`, twist, scaled by the profile's
+wheel calibration `0x8009B3D4..D7` when present), gas (`0x80098DFE`, I) and
+brake (`0x80098DFF`, II); a full I / II / L also sets Cross / Square / L1.
+`Race_ApplyPad` steers from the steer byte when the flag is set (gas and
+brake count from 0x10). Any other pad is digital. A NeGcon seen in the menus
+without a stored calibration sends the game to CONTROLLER CONFIG (phase
+0x11). Modernized presents a gamepad as a NeGcon in races (RA23).
 
 ## Career profile (game record, `0x80099948`)
 

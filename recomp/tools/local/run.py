@@ -12,6 +12,9 @@
   python recomp/tools/local/run.py --texture-filter nearest  xbr (default) | nearest (original) | bilinear
   python recomp/tools/local/run.py --tweak          debug server + live camera + the tweak panel
   python recomp/tools/local/run.py --fast-loads off  authentic CD loading in Modernized (default: 8x reads)
+  python recomp/tools/local/run.py --analog-steering off  gamepad as a digital pad in Modernized
+  python recomp/tools/local/run.py --rumble off     no rumble in Modernized
+  python recomp/tools/local/run.py --quick-restart off  no Select + Start race restart in Modernized
   python recomp/tools/local/run.py --demo-file 0=drive.scr  play a built demo as OPTIONS > DEMO slot 0
                                    (demo_scr.py builds it; demo_run.py also drives the menus)
   python recomp/tools/local/run.py --camera-distance 130 --camera-height 120 --camera-fov 75
@@ -82,6 +85,12 @@ def runtime_env(args) -> dict[str, str]:
             env["PSX_TEXTURE_FILTER"] = str(TEXTURE_FILTERS[args.texture_filter])
         if args.fast_loads == "off":
             env["RA_DISC_SPEED"] = "1"   # RA26; default 8x (src/ra/loading.c)
+        if args.quick_restart == "off":
+            env["RA_QUICK_RESTART"] = "0"  # RA27; default on (src/ra/restart.c)
+        if args.analog_steering == "off":
+            env["RA_ANALOG_STEERING"] = "0"  # RA23; default on (src/ra/input.c)
+        if args.rumble == "off":
+            env["RA_RUMBLE"] = "0"
         if args.tweak:
             env["RA_CAM_LIVE"] = "1"      # camera wraps always on, ra_camera takes changes
         # RA31 chase camera (src/ra/camera.c); unset = the original camera.
@@ -120,6 +129,12 @@ def main() -> int:
                     help="Modernized chase field of view, degrees at 4:3 (40..110; original about 65)")
     ap.add_argument("--fast-loads", choices=("on", "off"), default="on",
                     help="Modernized CD data reads 8x faster (default on; off = authentic)")
+    ap.add_argument("--quick-restart", choices=("on", "off"), default="on",
+                    help="Modernized: Select + Start restarts a race (default on)")
+    ap.add_argument("--analog-steering", choices=("on", "off"), default="on",
+                    help="Modernized: a gamepad steers with the left stick, RT / LT gas / brake (default on)")
+    ap.add_argument("--rumble", choices=("on", "off"), default="on",
+                    help="Modernized: rumble on damage and wrecks (default on)")
     ap.add_argument("--demo-file", action="append", metavar="SLOT=PATH",
                     help="play this .SCR (demo_scr.py build) as OPTIONS > DEMO slot 0..2; repeatable")
     ap.add_argument("--tweak", action="store_true",

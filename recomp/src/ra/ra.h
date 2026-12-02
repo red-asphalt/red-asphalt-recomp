@@ -30,6 +30,13 @@ void ra_loading_register(void);
  * Test tooling: registered in every profile, inert unless a variable is set. */
 void ra_demo_register(void);
 
+/* restart.c: Modernized quick restart, Select + Start in a race (RA27). */
+void ra_restart_register(void);
+
+/* input.c: the ra.input plugin (RA23): NeGcon analog steering from a gamepad,
+ * arrow-key driving, rumble. Registered in every profile; inert in Vanilla. */
+void ra_input_register(void);
+
 void ra_log(const char *fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 1, 2)))
