@@ -120,6 +120,32 @@ framework pin.
 - Crash and freeze reports: `psx_crash.txt`, `psx_last_run_report.json` in
   `recomp/build/`.
 
+## Player releases (RA06)
+
+Releases are built locally from your own disc (`recomp/generated/` is never
+committed) with the framework packager, through a wrapper:
+
+```text
+python recomp/tools/local/package_release.py                    # public Windows zip
+python recomp/tools/local/package_release.py --channel playtest
+```
+
+It refuses unless the title repository is committed and both submodules are
+their pins plus `recomp/patches/` (`export_framework_patch.py --check`), and
+records each framework as `<pin>+<patch>@<sha256>` in the zip's
+`RELEASE_MANIFEST.json`. `--allow-dirty` makes a test package marked dirty,
+not for sharing. Config: `recomp/packaging/release.toml` (version in
+`packaging/release/VERSION`, player notes in `START_HERE.txt`). Output:
+`recomp/dist/<name>-v<version>-windows-x64.zip` and `.sha256`; each run builds
+in a fresh `recomp/build-pkg/<time>/` (delete old ones).
+
+The zip holds the Release executable (static RACE / MENUS shard, statically
+linked, system DLL imports only), OpenBIOS, the mod catalog, the overlay
+toolchain, notices, `START_HERE.txt` and `Red Asphalt (Original).bat`. The
+executable alone runs Modernized (16:9 by default); the .bat sets the same
+variables as `run.py --vanilla`. Players pick their disc on first run. There
+is no in-launcher Vanilla / Modernized switch yet.
+
 ## Linux / macOS
 
 The same scripts are intended to work: system GCC or Clang, CMake 3.20+,

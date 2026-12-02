@@ -3,8 +3,8 @@
  * On PSX the framework keeps the display at 4:3 unless a trusted activation
  * plugin selects another aspect before the window exists. The preloaded
  * package redasphalt.presentation.widescreen enables the plugin "ra.widescreen";
- * it acts only in the Modernized profile and only when RA_WIDESCREEN names a
- * wide aspect (run.py --widescreen). The runtime then renders natively wide
+ * it acts only in the Modernized profile, at the aspect RA_WIDESCREEN names
+ * (run.py --widescreen; 16:9 when unset, as a release launched directly). The runtime then renders natively wide
  * (game.toml [widescreen]): the GTE projection is unchanged, so everything in
  * the original 4:3 area stays where it was and the extra columns at both sides
  * are real rendering. gte_game_mode classifies frames with a 3D world as
@@ -38,17 +38,24 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int ra_widescreen_requested(void)
+/* RA_WIDESCREEN (run.py --widescreen) wins; without it, Modernized is 16:9
+ * (a release launched directly, RA06). */
+static const char *ra_widescreen_setting(void)
 {
     const char *wide = getenv("RA_WIDESCREEN");
-    return ra_profile() != RA_PROFILE_VANILLA && wide && *wide && strcmp(wide, "off") != 0;
+    return (wide && *wide) ? wide : "16:9";
+}
+
+static int ra_widescreen_requested(void)
+{
+    return ra_profile() != RA_PROFILE_VANILLA && strcmp(ra_widescreen_setting(), "off") != 0;
 }
 
 static int ra_retained_scene(void);
 
 static void ra_widescreen_activate(void)
 {
-    const char *wide = getenv("RA_WIDESCREEN");
+    const char *wide = ra_widescreen_setting();
     if (!ra_widescreen_requested())
         return;
     /* Session-owned presentation state: the runtime clears it before every

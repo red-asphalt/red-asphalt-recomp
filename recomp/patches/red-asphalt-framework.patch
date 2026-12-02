@@ -1,3 +1,30 @@
+diff --git a/cmake/SharedCoreIntegration.cmake b/cmake/SharedCoreIntegration.cmake
+index cff9a429..02004300 100644
+--- a/cmake/SharedCoreIntegration.cmake
++++ b/cmake/SharedCoreIntegration.cmake
+@@ -37,6 +37,22 @@ if(NOT TARGET recomp-audio::core)
+   psx_shared_core(recomp-audio-core)
+ endif()
+ if(NOT TARGET recomp-persistence-core::core)
++  # The persistence core's own find_package(ZLIB) runs here, before
++  # runtime.cmake's psxrecomp_ensure_zlib(). A MinGW Release runtime links
++  # zlib statically (PSX_STATIC_RUNTIME, default ON there), so select the
++  # static library first; otherwise this lookup caches the DLL import library
++  # (libz.dll.a) and the executable imports zlib1.dll. Same condition and
++  # selection as runtime.cmake; an explicit -DPSX_STATIC_RUNTIME=OFF opts out.
++  if(MINGW AND CMAKE_BUILD_TYPE MATCHES "^(Release|MinSizeRel)$"
++     AND (NOT DEFINED PSX_STATIC_RUNTIME OR PSX_STATIC_RUNTIME)
++     AND NOT TARGET ZLIB::ZLIB)
++    set(ZLIB_USE_STATIC_LIBS ON)
++    set(_psx_zlib_saved_suffixes "${CMAKE_FIND_LIBRARY_SUFFIXES}")
++    set(CMAKE_FIND_LIBRARY_SUFFIXES ".a")
++    find_package(ZLIB QUIET)
++    set(CMAKE_FIND_LIBRARY_SUFFIXES "${_psx_zlib_saved_suffixes}")
++    unset(_psx_zlib_saved_suffixes)
++  endif()
+   psx_shared_core(recomp-persistence-core)
+ endif()
+ 
 diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
 index 2cddb1f6..8e9faf53 100644
 --- a/runtime/CMakeLists.txt

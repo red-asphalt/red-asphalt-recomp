@@ -25,6 +25,7 @@ python recomp/tools/local/demo_scr.py info 0          # decode a demo (DEMO0..2.
 python recomp/tools/local/demo_run.py recomp/tools/local/demos/example_drive.txt --runs 2 --turbo  # repeatable race
 python recomp/tools/local/census.py                   # hot-function census of a demo race (RA11)
 python recomp/tools/local/aot_profile.py --check      # is aot/overlays.json current (RA02 static RACE/MENUS)
+python recomp/tools/local/package_release.py          # player release zip in recomp/dist (RA06; needs a clean commit)
 ```
 
 Double-click launchers for these modes live in `launch/` (`Menu.bat`).

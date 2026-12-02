@@ -1,0 +1,31 @@
+Red Asphalt Recompiled @VERSION@
+================================
+
+A native PC version of Red Asphalt (PlayStation, USA, SLUS-00282), built by
+static recompilation. It contains no game data: you need your own copy of the
+game disc as a disc image (.cue with its .bin / .img).
+
+Getting started
+---------------
+1. Extract this folder anywhere you can write to.
+2. Run Red_Asphalt_Recompiled.exe.
+3. On the first run, pick your Red Asphalt (USA) disc image (.cue). The game
+   checks it and remembers it.
+
+Two ways to play
+----------------
+Red_Asphalt_Recompiled.exe   Modernized (default): 16:9 races, sharper
+                             graphics, faster loading, analog steering and
+                             rumble on a gamepad, Select + Start quick restart,
+                             longer view down the track.
+Red Asphalt (Original).bat   The original game: 4:3, original look and
+                             timing, no enhancements.
+
+Controls
+--------
+A gamepad works out of the box (left stick steers in races, right / left
+trigger accelerate / brake). Keyboard: arrow keys drive in races; the
+launcher's controls screen lists and changes every binding.
+
+Runs on OpenBIOS (MIT licensed, included); no console BIOS is needed.
+Licenses for included components are in the licenses folder.

@@ -64,6 +64,10 @@ psxrecomp_add_game_runtime(psx-runtime
     # RA02: native RACE / MENUS from the first visit. Generate builds this
     # audited static shard from the disc (aot/overlays.json static_output).
     GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays_static.c"
+    # RA06: the framework's generic CD-speed / fast-loading packages are not
+    # shipped (public releases refuse them); Modernized fast loading is the
+    # title's own redasphalt.qol.loading (RA26).
+    EXCLUDE_BUILTIN_MODS psx.enhancement.cd-speed psx.enhancement.fast-loading
     EXTRAS_SOURCES ${RA_TITLE_SOURCES}
 )
 target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ra")

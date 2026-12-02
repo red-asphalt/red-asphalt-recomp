@@ -1,0 +1,31 @@
+# Red Asphalt Recompiled - player release config (RA06).
+#
+# Cut releases with recomp/tools/local/package_release.py (it checks that the
+# framework trees are exactly their pins plus recomp/patches, then runs the
+# framework packager, psxrecomp/tools/package_title_release.py). Releases are
+# built locally from the owner's disc: recomp/generated/ is never committed
+# (AGENTS.md). The zip holds the compiled game, OpenBIOS and notices; no disc
+# data, no generated C. Players pick their own disc on first run.
+schema = 1
+
+[product]
+name = "RedAsphaltRecompiled"
+display_name = "Red Asphalt Recompiled"
+exe_name = "Red_Asphalt_Recompiled"
+version_file = "packaging/release/VERSION"
+
+[aot]
+# RA02: RACE / MENUS compiled into the executable from the original disc.
+mode = "static"
+profile = "aot/overlays.json"
+
+[overlay_toolchain]
+# Compiles any other code the game streams (none known besides RACE / MENUS)
+# from the player's disc at run time.
+ship = true
+
+[payload]
+start_here = "packaging/release/START_HERE.txt"
+files = [
+  { from = "packaging/release/Red Asphalt (Original).bat", to = "Red Asphalt (Original).bat" },
+]

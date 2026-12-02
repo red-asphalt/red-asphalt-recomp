@@ -124,3 +124,27 @@ Bundled release zip per platform: compiled runtime, recomp-ui first-run disc
 picker, OpenBIOS, licenses; no generated C, no disc data. Decide the
 `generated/` policy first: upstream commits generated C for CI builds, while
 this project keeps it local.
+
+### Status (2026-12-02): Review
+
+- Owner decision: local release zips; `generated/` stays uncommitted, no CI.
+- `packaging/release.toml` (static AOT, overlay toolchain shipped),
+  `packaging/release/{VERSION, START_HERE.txt, Red Asphalt (Original).bat}`,
+  `tools/local/package_release.py` (verifies committed title + pins +
+  tracked patches, then runs `psxrecomp/tools/package_title_release.py` with
+  that provenance, UTF-8 mode, a fresh `build-pkg/<time>` work directory).
+- Title changes: Modernized widescreen defaults to 16:9 without
+  `RA_WIDESCREEN` (a release starts the exe directly); the framework's
+  `psx.enhancement.cd-speed` / `fast-loading` are excluded (public packages
+  refuse them; RA26 is the title's own package).
+- Framework patch item 7: static zlib selected before the persistence
+  core's `find_package(ZLIB)`; the Release exe imported zlib1.dll before.
+- Evidence (test package, dirty source): packager verified the zip
+  (system-DLL imports only, static AOT receipt, 9 mod packages, no disc data
+  or game C; no local paths in its config, manifest or exe). The extracted
+  release booted headless to frame 1800 and exited normally: Modernized with
+  16:9, x8 loads, input, restart, draw distance; overlay code native
+  (+16,274 native, 0 interpreted); with the .bat's variables, Vanilla.
+- Open: an in-launcher Vanilla / Modernized switch (features would move to
+  activation plugins); the Linux AppImage (WSL); a release played by the
+  owner in a window.
