@@ -46,6 +46,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/demo.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/restart.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/input.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/drawdist.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
 )
 # Native ports reproduce MIPS two's-complement arithmetic; never let the host

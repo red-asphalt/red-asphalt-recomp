@@ -250,9 +250,26 @@ screen distance). Geometry darkens toward the far colour with distance;
 on L.A. track 1 that starts at 40,000 units (about 26 segments), so it is
 faint. Written values: 2,000 and 300 visibly darkened the side stands;
 the game re-reads the header each frame, so writes to `0x80054840` alone
-do not stick. The track draw range (how many segments are drawn ahead) is
-not found yet: it is in `func_8007ECFC`, which hands `MeshRender` one list
-per frame.
+do not stick.
+
+### What is drawn
+
+There is no distance cut-off. `Race_RenderFrame(camera segment, view)`
+draws the models listed for the camera's segment in a precomputed
+visibility table, `D_800565E0[view]` (four views; view 0 while racing):
+
+| Offset | Content |
+| --- | --- |
+| table +0x04 | Pointer to the current entry (cache; index in `D_800566D0[view]`) |
+| table +0x08 | Entry count (L.A. track 1: 171 / 187 / 186 / 188) |
+| table +0x0C | Entries: u16 first segment, u16 last segment, u8 group count, groups of {u8 flag, u8 count, model indices}, padded to 2 bytes |
+
+Flag 1 groups are drawn by `MeshRender` (`0x8001D8F8`), flag 0 groups by
+`0x8001B764`, both called as (model pointer list, count); model pointers
+come from `D_800566D8` (146 models on L.A. 1), and the model at header
++0x1A is skipped. Entries list about 13 models; the scenery further ahead
+appears only a few segments before the car reaches it. Modernized also
+draws the next 15 segments' lists (RA24, `src/ra/drawdist.c`).
 
 ## Car element (CarElem, 0x38 bytes)
 

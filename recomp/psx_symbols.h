@@ -144,7 +144,7 @@
 #define PSX_FN_Race_TrackPathFill 0x8007E91Cu
 #define func_8007E91C Race_TrackPathFill  /* alias */
 
-/* confirmed: race frame render: track fog from the header, then one MeshRender call per frame with a stack list (fntrace ra 0x8007F094) */
+/* confirmed: race frame render (camera segment, view): fog from the header, then the models of the segment's visibility-list entry (D_800565E0[view]) through MeshRender / 0x8001B764 */
 #define PSX_FN_Race_RenderFrame 0x8007ECFCu
 #define func_8007ECFC Race_RenderFrame  /* alias */
 

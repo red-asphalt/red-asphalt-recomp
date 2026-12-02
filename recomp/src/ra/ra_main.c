@@ -52,5 +52,6 @@ static void ra_title_init(void)
     ra_native_register_all();
     ra_camera_register();
     ra_restart_register();
+    ra_drawdist_register();
     atexit(ra_at_exit);
 }

@@ -37,6 +37,10 @@ void ra_restart_register(void);
  * arrow-key driving, rumble. Registered in every profile; inert in Vanilla. */
 void ra_input_register(void);
 
+/* drawdist.c: RA24 longer view, scenery of the next K segments (RA_DRAW_AHEAD,
+ * Modernized default 15). */
+void ra_drawdist_register(void);
+
 void ra_log(const char *fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 1, 2)))

@@ -176,3 +176,30 @@ Modernized and measure the cost.
 - Draw range: not found. `Race_RenderFrame` builds one list per frame for
   `MeshRender` (`0x8001D8F8`); the cut-off is in that list building.
 - Tweak panel Track group can change the fog distance live.
+
+### Status (2026-12-02): Review
+
+- The draw range is a precomputed visibility list, not a distance:
+  `Race_RenderFrame(camera segment, view)` draws the models listed for the
+  camera's segment in table `D_800565E0[view]` (four views; L.A. track 1:
+  170..188 entries per view, about 13 of the 146 models each; entry =
+  segment range, then groups {flag, count, model indices}; flag 1 ->
+  `MeshRender`, flag 0 -> `0x8001B764`, both `(model list, count)`).
+  Looking ahead 10 / 20 segments adds 5.3 / 10.5 models on average.
+- The lists cut scenery off: screenshots of the same frames showed road,
+  walls, a billboard and buildings ahead missing in the original.
+- Shipped `src/ra/drawdist.c` (Modernized, default 15 segments;
+  `run.py --draw-distance N`, 0 = original): after the original draws, the
+  models of the next N segments (segment next links) not yet drawn are
+  drawn with the game's own functions, in zero guest time
+  (`psx_mod_call_guest_uncharged`). `mod_cmd name=ra_drawdist` reports.
+- Checked: same-frame comparisons with the camera on the leading AI car,
+  5 frames + a full lap at N 0 / 15 / 30: scenery filled in, no visible
+  ordering errors; about 8 / 15 extra models a frame; wall time and race
+  simulation unchanged (AI at the same segments; DEMO0 digest unchanged);
+  scripted race 30.0 frames/s, differential check 3,817 / 3,817.
+- Owner check (2026-12-02): draw distance looks right in play.
+- Open: other worlds and tracks (RA03); fog stays as the track sets it
+  (40,000 units on L.A. 1, beyond the 15-segment reach, so the new scenery
+  is not darkened); whether the segment flags select the fog entry
+  (`func_8007F964` zone check; header +0x0C animates the fog index).

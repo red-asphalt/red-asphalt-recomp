@@ -12,6 +12,7 @@
   python recomp/tools/local/run.py --texture-filter nearest  xbr (default) | nearest (original) | bilinear
   python recomp/tools/local/run.py --tweak          debug server + live camera + the tweak panel
   python recomp/tools/local/run.py --fast-loads off  authentic CD loading in Modernized (default: 8x reads)
+  python recomp/tools/local/run.py --draw-distance 0  original view lists (Modernized default: 15 segments ahead)
   python recomp/tools/local/run.py --analog-steering off  gamepad as a digital pad in Modernized
   python recomp/tools/local/run.py --rumble off     no rumble in Modernized
   python recomp/tools/local/run.py --quick-restart off  no Select + Start race restart in Modernized
@@ -87,6 +88,8 @@ def runtime_env(args) -> dict[str, str]:
             env["RA_DISC_SPEED"] = "1"   # RA26; default 8x (src/ra/loading.c)
         if args.quick_restart == "off":
             env["RA_QUICK_RESTART"] = "0"  # RA27; default on (src/ra/restart.c)
+        if args.draw_distance is not None:
+            env["RA_DRAW_AHEAD"] = str(args.draw_distance)  # RA24; default 15 (src/ra/drawdist.c)
         if args.analog_steering == "off":
             env["RA_ANALOG_STEERING"] = "0"  # RA23; default on (src/ra/input.c)
         if args.rumble == "off":
@@ -131,6 +134,9 @@ def main() -> int:
                     help="Modernized CD data reads 8x faster (default on; off = authentic)")
     ap.add_argument("--quick-restart", choices=("on", "off"), default="on",
                     help="Modernized: Select + Start restarts a race (default on)")
+    ap.add_argument("--draw-distance", type=int, metavar="N",
+                    help="Modernized: also draw the scenery of the next N track segments "
+                         "(default 15; 0 = the original view)")
     ap.add_argument("--analog-steering", choices=("on", "off"), default="on",
                     help="Modernized: a gamepad steers with the left stick, RT / LT gas / brake (default on)")
     ap.add_argument("--rumble", choices=("on", "off"), default="on",

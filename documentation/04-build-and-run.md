@@ -95,6 +95,8 @@ framework pin.
   off`, `--rumble off`. To test with a virtual gamepad run headless:
   `set_input layer=host lx=.. lt=.. rt=..` drives the pad transform only
   in headless runs of this build.
+- Longer view (Modernized, RA24): the scenery of the next 15 track segments
+  is drawn too; `--draw-distance N` (0 = the original lists).
 - Quick restart (Modernized): hold Select and press Start in a race. It runs
   the pause menu's own RESTART; `run.py --quick-restart off` disables it.
 - Repeatable races: custom demo files. `demo_scr.py build drive.txt -o

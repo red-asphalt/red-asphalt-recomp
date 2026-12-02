@@ -232,7 +232,7 @@ pc = 0x8007ECFC
 name = "Race_RenderFrame"
 emit = false
 status = "confirmed"
-note = "race frame render: track fog from the header, then one MeshRender call per frame with a stack list (fntrace ra 0x8007F094)"
+note = "race frame render (camera segment, view): fog from the header, then the models of the segment's visibility-list entry (D_800565E0[view]) through MeshRender / 0x8001B764"
 
 [[func]]
 pc = 0x80079BFC
