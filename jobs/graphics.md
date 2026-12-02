@@ -97,10 +97,14 @@ Stage 3 (2026-11-30, Review): edge culling and the pause menu.
   the pause menu); full-screen pieces are no longer reveal-edge tagged (the
   runtime widens them; the tag drew the side bands twice). Evidence: DEMO0
   end at 16:9 stays wide and the centre fades to black in about 16 frames as
-  at 4:3. Open (framework): the two y-stacked display buffers' side strips
-  fade out of step with the centre; the buffer left on screen while loading
-  starts keeps outer HUD remnants (max 111 of 255) in the side strips for
-  about 0.3 s.
+  at 4:3. The fade task (main 0x8002290C) copies the 320x240 front buffer
+  into the back buffer (MoveImage) before each quad, so the margins, which
+  canonical VRAM does not hold, kept stale content and fell out of step (HUD
+  remnants up to 111 of 255 for about 0.3 s). Framework patch item 6: a VRAM
+  copy of a whole display buffer also copies its wide-surface rows
+  (`ws_wide_copy_rows_test`). Evidence: side and centre brightness equal in
+  every captured fade frame (207, 159, 111, 63, 15, 0); smoke race and
+  diffcheck unchanged.
 
 ## RA21 - Internal resolution and filtering presets
 

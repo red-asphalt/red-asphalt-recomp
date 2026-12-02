@@ -1,8 +1,33 @@
 diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
-index 2cddb1f6..0577577a 100644
+index 2cddb1f6..8e9faf53 100644
 --- a/runtime/CMakeLists.txt
 +++ b/runtime/CMakeLists.txt
-@@ -2650,6 +2650,12 @@ add_test(NAME sio_dualshock_config_replies_test COMMAND sio_dualshock_config_rep
+@@ -1839,6 +1839,7 @@ add_test(NAME sio_dualshock_config_replies_test COMMAND sio_dualshock_config_rep
+     add_test(NAME depth24_row_policy_test COMMAND depth24_row_policy_test)
+ 
+     add_executable(ws_view_anchor_test tests/test_ws_view_anchor.c)
++    add_executable(ws_wide_copy_rows_test tests/test_ws_wide_copy_rows.c)
+     add_executable(ws_view_anchor_gpu_test tests/test_ws_view_anchor_gpu.c
+         src/psx_video_timing.c
+         src/gpu_timeline.c)
+@@ -1850,7 +1851,7 @@ add_test(NAME sio_dualshock_config_replies_test COMMAND sio_dualshock_config_rep
+         src/psx_video_timing.c
+         src/gpu_timeline.c)
+     foreach(_anchor_test ws_view_anchor ws_view_anchor_gpu native_wide_projection
+-                         gpu_render_pass_provenance)
++                         gpu_render_pass_provenance ws_wide_copy_rows)
+         target_include_directories(${_anchor_test}_test PRIVATE include src)
+         if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+             target_compile_options(${_anchor_test}_test PRIVATE -ffunction-sections -fdata-sections)
+@@ -1863,6 +1864,7 @@ add_test(NAME sio_dualshock_config_replies_test COMMAND sio_dualshock_config_rep
+         endif()
+     endforeach()
+     add_test(NAME ws_view_anchor_test COMMAND ws_view_anchor_test)
++    add_test(NAME ws_wide_copy_rows_test COMMAND ws_wide_copy_rows_test)
+     add_test(NAME ws_view_anchor_gpu_test COMMAND ws_view_anchor_gpu_test)
+     add_test(NAME native_wide_projection_test COMMAND native_wide_projection_test)
+     add_test(NAME gpu_render_pass_provenance_test COMMAND gpu_render_pass_provenance_test)
+@@ -2650,6 +2652,12 @@ add_test(NAME sio_dualshock_config_replies_test COMMAND sio_dualshock_config_rep
      target_include_directories(cdrom_resident_sector_test PRIVATE include src)
      add_test(NAME cdrom_resident_sector_test COMMAND cdrom_resident_sector_test)
  
@@ -48,6 +73,44 @@ index 87ec5e19..28773d82 100644
  } CDROMDebugState;
  
  typedef struct CDROMSectorDebugState {
+diff --git a/runtime/include/gpu_render.h b/runtime/include/gpu_render.h
+index 3cc0ff49..e24153fa 100644
+--- a/runtime/include/gpu_render.h
++++ b/runtime/include/gpu_render.h
+@@ -148,6 +148,13 @@ void gr_wide_disable_target(void);
+ void gr_wide_clear(int base_x, int y, int h, uint16_t color);
+ /* sides: bit 0 = left synthetic margin, bit 1 = right. */
+ void gr_wide_clear_margins(int base_x, int y, int h, uint16_t color, int sides);
++/* Copy the full wide width of rows [src_y, src_y + h) of the wide surface for
++ * src_base to rows [dst_y, dst_y + h) of the surface for dst_base: a GP0(80h)
++ * VRAM copy of a whole display buffer also moves its revealed margins, which
++ * canonical VRAM does not hold. One surface may be both source and destination
++ * when the row ranges do not overlap. Colour carries the mask bit (alpha);
++ * backends with a separate stencil rebuild it from alpha. */
++void gr_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h);
+ /* Draws a 15-bit framebuffer copy into the current wide surface only, sampling
+  * the wide surface of src_base (VRAM coordinates; x may lie in a band). semi
+  * is the PS1 mode 0..3 or -1 for opaque. */
+@@ -231,6 +238,7 @@ typedef struct GpuRenderBackend {
+     void (*wide_disable_target)(void);
+     void (*wide_clear)(int base_x, int y, int h, uint16_t color);
+     void (*wide_clear_margins)(int base_x, int y, int h, uint16_t color, int sides);
++    void (*wide_copy_rows)(int src_base, int src_y, int dst_base, int dst_y, int h);
+     int  (*render_wide_display)(uint32_t *out, int pitch, int base_x,
+                                 int disp_y, int disp_h);
+     /* Dump the ENTIRE wide compositor surface for base_x (all double-buffer
+diff --git a/runtime/include/gpu_sw_renderer.h b/runtime/include/gpu_sw_renderer.h
+index 653ff589..9e033614 100644
+--- a/runtime/include/gpu_sw_renderer.h
++++ b/runtime/include/gpu_sw_renderer.h
+@@ -131,6 +131,7 @@ void sw_wide_set_view(int enabled, int shift, int pad_left, int pad_right);
+ void sw_wide_set_target(int base_x);
+ void sw_wide_disable_target(void);
+ void sw_wide_clear(int base_x, int y, int h, uint16_t color);
++void sw_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h);
+ void sw_wide_clear_margins(int base_x, int y, int h, uint16_t color, int sides);
+ void sw_wide_feedback_rect(int src_base, int src_x, int src_y, int dst_x, int dst_y,
+                            int w, int h, int r, int g, int b, int raw, int semi);
 diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
 index c8e07198..4c398feb 100644
 --- a/runtime/include/mod_plugins.h
@@ -185,10 +248,33 @@ index 45ed18ad..3dd7a595 100644
  }
  
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
-index bb2dc73d..8bea7c73 100644
+index bb2dc73d..125e5581 100644
 --- a/runtime/src/gpu.c
 +++ b/runtime/src/gpu.c
-@@ -5709,7 +5709,38 @@ static void gp0_exec_shaded_quad(void) {
+@@ -4118,6 +4118,22 @@ static void ws_nw_sync_target(void) {
+     else                     gr_wide_disable_target();
+ }
+ 
++/* A VRAM->VRAM copy of a whole display buffer onto another (MoveImage of the
++ * front buffer into the back buffer, e.g. a fade that darkens the previous
++ * frame each frame) also moves that buffer's revealed margins: canonical VRAM
++ * has no band columns, so without this the destination's bands keep stale
++ * content and drift from the centre. Partial-width copies (sprite and
++ * texture moves) are left alone. */
++static void ws_nw_copy_framebuffer_rows(int src_x, int src_y, int dst_x, int dst_y,
++                                        int w, int h) {
++    if (!ws_native_wide_active()) return;
++    if (w < (int)ws_disp_w() || !ws_is_fb_base((uint32_t)src_x) ||
++        !ws_is_fb_base((uint32_t)dst_x))
++        return;
++    if (src_y + h > 512 || dst_y + h > 512) return;   /* VRAM wrap: not a buffer copy */
++    gr_wide_copy_rows(src_x, src_y, dst_x, dst_y, h);
++}
++
+ static void ws_clear_all_reveal_margins(void) {
+     for (int i = 0; i < ws_fb_n; i++)
+         gr_wide_clear_margins((int)ws_fb_base[i], 0, 512, 0, 3);
+@@ -5709,7 +5725,38 @@ static void gp0_exec_shaded_quad(void) {
      int rej_b = gpu_triangle_rejected(vx, vy, 2, 1, 3);
      if (rej_a && rej_b) return;
      int radial_mask=ws_nw_radial_mask_transform(vx,vy);
@@ -228,6 +314,247 @@ index bb2dc73d..8bea7c73 100644
          ws_screen_transform_quad(vx);
          ws_auto_ui_transform_quad(vx, vy);
          ws_nw_backdrop_stretch_quad(vx, vy);
+@@ -8009,6 +8056,7 @@ static void gp0_dispatch_command(uint8_t opcode) {
+             if (w == 0) w = 0x400;
+             if (h == 0) h = 0x200;
+             gr_copy_rect(src_x, src_y, dst_x, dst_y, w, h);
++            ws_nw_copy_framebuffer_rows(src_x, src_y, dst_x, dst_y, w, h);
+             break;
+         }
+ 
+diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
+index ac8635cf..d71c9563 100644
+--- a/runtime/src/gpu_gl_renderer.c
++++ b/runtime/src/gpu_gl_renderer.c
+@@ -509,6 +509,7 @@ enum {
+     RTH_WIDE_RECOVERY, RTH_INTERP_SUSPENDED, RTH_PRESENT_VRAM,
+     RTH_PRESENT_WIDE, RTH_STATE, RTH_PEEK, RTH_RING_CAPTURE, RTH_DYN_STEP,
+     RTH_FRAME, RTH_FG_SRC, RTH_DEPTH, RTH_HD_NOTE, RTH_DITHER, RTH_WIDE_FEEDBACK,
++    RTH_WIDE_COPY_ROWS,
+     RTH_PRESENTATION_CAPTURE, RTH_VRAM_SYNC_COPY
+ };
+ /* GP0(A0) whose payload gpu.c is still streaming into its array (the
+@@ -7497,6 +7498,35 @@ static int wide_index_existing(int base_x) {
+     return -1;
+ }
+ 
++/* gr_wide_copy_rows: blit full-width rows between wide surfaces (or within
++ * one, rows not overlapping). Colour only; the copied rows are marked so the
++ * mask stencil is rebuilt from alpha before a mask-checked draw reads it. */
++static void glb_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h) {
++    if (!s_raster_ok || s_ws_ablate == 1 || h <= 0 || g_wide_w <= 0) return;
++    flush_flat_batch();
++    flush_tex_batch();
++    hiw_flush_queue();   /* queued wide mirrors land before the copy */
++    const int si = wide_index_existing(src_base);
++    if (si < 0) return;
++    const GLuint dst = wide_fbo_for(dst_base);
++    if (!dst) return;
++    const GLuint src = s_wide_fbo[si];
++    if (src == dst && src_y < dst_y + h && dst_y < src_y + h) return;
++    const int S = s_out_scale, W = g_wide_w * S, H = VRAM_H * S;
++    const int sy = src_y * S, dy = dst_y * S, rows = h * S;
++    if (sy < 0 || dy < 0 || sy + rows > H || dy + rows > H) return;
++    gl_perf_mirror_begin();
++    glDisable(GL_SCISSOR_TEST);
++    p_glBindFramebuffer(PSXGL_READ_FRAMEBUFFER, src);
++    p_glBindFramebuffer(PSXGL_DRAW_FRAMEBUFFER, dst);
++    p_glBlitFramebuffer(0, sy, W, sy + rows, 0, dy, W, dy + rows,
++                        GL_COLOR_BUFFER_BIT, GL_NEAREST);
++    p_glBindFramebuffer(PSXGL_READ_FRAMEBUFFER, 0);
++    p_glBindFramebuffer(PSXGL_DRAW_FRAMEBUFFER, 0);
++    gl_perf_mirror_end();
++    wst_add(wide_index(dst), 0, dst_y, g_wide_w, dst_y + h);
++}
++
+ static void glb_wide_feedback_rect(int src_base, int src_x, int src_y, int dst_x, int dst_y,
+                                    int w, int h, int r, int g, int b, int raw, int semi) {
+     if (!s_raster_ok || !g_wide_cur || w <= 0 || h <= 0 || g_wide_w <= 0) return;
+@@ -10863,6 +10893,7 @@ static const GpuRenderBackend GL_BACKEND = {
+     .wide_dump_full = glb_wide_dump_full,
+     .set_depth_triangle = glb_set_depth_triangle,
+     .wide_feedback_rect = glb_wide_feedback_rect,
++    .wide_copy_rows = glb_wide_copy_rows,
+     .display_mode_changed = depth24_upload_policy,
+ };
+ 
+@@ -11526,6 +11557,17 @@ static void rtb_wide_feedback_rect(int src_base, int src_x, int src_y, int dst_x
+     }
+     glb_wide_feedback_rect(src_base, src_x, src_y, dst_x, dst_y, w, h, r, g, b, raw, semi);
+ }
++static void rtb_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h) {
++    if (rth_record_mode()) {
++        /* The destination surface is allocated on the render thread as by
++         * wide_fbo_for; mirror that slot here, as rtb_wide_clear does. */
++        if (s_raster_ok && s_ws_ablate != 1 && rth_mirror_wide_present_ok(src_base))
++            (void)rth_mirror_wide_for(dst_base);
++        RTH_REC(RTH_WIDE_COPY_ROWS, 0, src_base, src_y, dst_base, dst_y, h);
++        return;
++    }
++    glb_wide_copy_rows(src_base, src_y, dst_base, dst_y, h);
++}
+ static int rtb_render_wide_display(uint32_t *out, int pitch, int base_x, int disp_y, int disp_h) {
+     GL_RT_SYNC("render_wide_display");
+     return glb_render_wide_display(out, pitch, base_x, disp_y, disp_h);
+@@ -11575,6 +11617,7 @@ static const GpuRenderBackend GL_RT_BACKEND = {
+     .hd_texture_note = rtb_hd_texture_note,
+     .vram_upload_open = rtb_vram_upload_open,
+     .wide_feedback_rect = rtb_wide_feedback_rect,
++    .wide_copy_rows = rtb_wide_copy_rows,
+     .display_mode_changed = rtb_display_mode_changed,
+ };
+ 
+@@ -11650,6 +11693,7 @@ static void gl_rth_exec(void *user, const RtCmd *c, const void *payload) {
+     case RTH_WIDE_DISABLE: glb_wide_disable_target(); break;
+     case RTH_WIDE_CLEAR: glb_wide_clear(v[0], v[1], v[2], (uint16_t)v[3]); break;
+     case RTH_WIDE_CLEAR_MARGINS: glb_wide_clear_margins(v[0], v[1], v[2], (uint16_t)v[3], v[4]); break;
++    case RTH_WIDE_COPY_ROWS: glb_wide_copy_rows(v[0], v[1], v[2], v[3], v[4]); break;
+     case RTH_WIDE_FEEDBACK:
+         glb_wide_feedback_rect(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
+                                v[10], v[11]);
+diff --git a/runtime/src/gpu_render.c b/runtime/src/gpu_render.c
+index 5572f25f..0edaba08 100644
+--- a/runtime/src/gpu_render.c
++++ b/runtime/src/gpu_render.c
+@@ -56,6 +56,7 @@ static const GpuRenderBackend SW_BACKEND = {
+     .wide_disable_target           = sw_wide_disable_target,
+     .wide_clear                    = sw_wide_clear,
+     .wide_clear_margins            = sw_wide_clear_margins,
++    .wide_copy_rows                = sw_wide_copy_rows,
+     .render_wide_display           = sw_render_wide_display,
+     .wide_dump_full                = sw_wide_dump_full,
+     .wide_feedback_rect            = sw_wide_feedback_rect,
+@@ -303,6 +304,10 @@ void gr_wide_clear_margins(int base_x, int y, int h, uint16_t color, int sides)
+     if (g_b->wide_clear_margins)
+         g_b->wide_clear_margins(base_x, y, h, color, sides);
+ }
++void gr_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h) {
++    if (g_b->wide_copy_rows)
++        g_b->wide_copy_rows(src_base, src_y, dst_base, dst_y, h);
++}
+ void gr_wide_feedback_rect(int src_base, int src_x, int src_y, int dst_x, int dst_y,
+                            int w, int h, int r, int g, int b, int raw, int semi) {
+     if (g_b->wide_feedback_rect)
+diff --git a/runtime/src/gpu_render_record.c b/runtime/src/gpu_render_record.c
+index 7c969e10..8c1391af 100644
+--- a/runtime/src/gpu_render_record.c
++++ b/runtime/src/gpu_render_record.c
+@@ -196,6 +196,9 @@ static void r_wide_clear(int base, int y, int h, uint16_t c) {
+ static void r_wide_clear_margins(int base, int y, int h, uint16_t c, int sides) {
+     op(GRR_UNSUPPORTED); g_real->wide_clear_margins(base, y, h, c, sides);
+ }
++static void r_wide_copy_rows(int sb, int sy, int db, int dy, int h) {
++    op(GRR_UNSUPPORTED); g_real->wide_copy_rows(sb, sy, db, dy, h);
++}
+ static void r_wide_feedback_rect(int sb, int sx, int sy, int dx, int dy, int w, int h,
+                                  int r, int g, int b, int raw, int semi) {
+     op(GRR_UNSUPPORTED);
+@@ -263,6 +266,7 @@ int gr_record_start(const char *path) {
+     WRAP(wide_clear, r_wide_clear);
+     WRAP(wide_clear_margins, r_wide_clear_margins);
+     WRAP(wide_feedback_rect, r_wide_feedback_rect);
++    WRAP(wide_copy_rows, r_wide_copy_rows);
+ #undef WRAP
+     gr_backend_table_replace(&g_recording);
+     gr_record_set_stop_hook(gr_record_stop);
+diff --git a/runtime/src/gpu_sw_renderer.c b/runtime/src/gpu_sw_renderer.c
+index 038d0640..3f1b3480 100644
+--- a/runtime/src/gpu_sw_renderer.c
++++ b/runtime/src/gpu_sw_renderer.c
+@@ -1853,6 +1853,25 @@ void sw_wide_clear(int base_x, int y, int h, uint16_t color) {
+     }
+ }
+ 
++/* Copy full-width rows between wide surfaces (gr_wide_copy_rows). The source
++ * must already exist: a buffer never mirrored has no margins to carry. */
++void sw_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h) {
++    if (g_wide_w <= 0 || h <= 0) return;
++    uint16_t *src = NULL;
++    for (int i = 0; i < WIDE_MAX_SURF; i++)
++        if (g_wide_surf[i] && g_wide_base[i] == src_base) { src = g_wide_surf[i]; break; }
++    if (!src) return;
++    uint16_t *dst = wide_surf_for(dst_base);
++    if (!dst) return;
++    if (src == dst && src_y < dst_y + h && dst_y < src_y + h) return;
++    int s = g_scale;
++    int W = g_wide_w * s;
++    int H = VRAM_HEIGHT * s;
++    int sy = src_y * s, dy = dst_y * s, rows = h * s;
++    if (sy < 0 || dy < 0 || sy + rows > H || dy + rows > H) return;
++    memcpy(dst + (size_t)dy * W, src + (size_t)sy * W, (size_t)rows * W * sizeof(uint16_t));
++}
++
+ /* Clear only the synthetic columns outside the centred canonical framebuffer.
+  * This provides a defined black void without disturbing guest-owned pixels. */
+ void sw_wide_clear_margins(int base_x, int y, int h, uint16_t color, int sides) {
+diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
+index 376451ae..f32a4896 100644
+--- a/runtime/src/gpu_vk_renderer.c
++++ b/runtime/src/gpu_vk_renderer.c
+@@ -3722,6 +3722,55 @@ static void vkb_wide_clear(int base_x, int y, int h, uint16_t color) {
+     end_oneshot(cb);
+ }
+ 
++/* gr_wide_copy_rows: copy full-width colour rows between wide surfaces, or
++ * within one (rows not overlapping: GENERAL layout, as a same-image copy
++ * requires). The mask bit travels in alpha; the separate stencil image is not
++ * a transfer source and keeps its contents. */
++static void vkb_wide_copy_rows(int src_base, int src_y, int dst_base, int dst_y, int h) {
++    if (!s_ready || s_wide_w <= 0 || h <= 0) return;
++    int si = -1;
++    for (int i = 0; i < VK_WIDE_MAX_SURF; i++)
++        if (s_wide_img[i] && s_wide_base[i] == src_base) { si = i; break; }
++    if (si < 0) return;
++    flush_tex_batch(); flush_geometry();
++    int di = wide_surf_for(dst_base);
++    if (di < 0) return;
++    if (si == di && src_y < dst_y + h && dst_y < src_y + h) return;
++    const int S = s_scale, W = s_wide_w * S, H = VRAM_H * S;
++    const int sy = src_y * S, dy = dst_y * S, rows = h * S;
++    if (sy < 0 || dy < 0 || sy + rows > H || dy + rows > H) return;
++    VkImageCopy ic = {0};
++    ic.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT; ic.srcSubresource.layerCount = 1;
++    ic.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT; ic.dstSubresource.layerCount = 1;
++    ic.srcOffset.y = sy; ic.dstOffset.y = dy;
++    ic.extent.width = (uint32_t)W; ic.extent.height = (uint32_t)rows; ic.extent.depth = 1;
++    VkCommandBuffer cb = begin_oneshot();
++    if (si == di) {
++        VkAccessFlags sa; VkPipelineStageFlags ss;
++        layout_access(s_wide_layout[si], &sa, &ss);
++        img_barrier(cb, s_wide_img[si], s_wide_layout[si], VK_IMAGE_LAYOUT_GENERAL, sa,
++                    VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT, ss,
++                    VK_PIPELINE_STAGE_TRANSFER_BIT);
++        p_vkCmdCopyImage(cb, s_wide_img[si], VK_IMAGE_LAYOUT_GENERAL,
++                         s_wide_img[si], VK_IMAGE_LAYOUT_GENERAL, 1, &ic);
++        VkAccessFlags da; VkPipelineStageFlags ds;
++        layout_access(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, &da, &ds);
++        img_barrier(cb, s_wide_img[si], VK_IMAGE_LAYOUT_GENERAL,
++                    VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
++                    VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT, da,
++                    VK_PIPELINE_STAGE_TRANSFER_BIT, ds);
++        s_wide_layout[si] = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
++    } else {
++        img_to(cb, s_wide_img[si], &s_wide_layout[si], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
++        img_to(cb, s_wide_img[di], &s_wide_layout[di], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
++        p_vkCmdCopyImage(cb, s_wide_img[si], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
++                         s_wide_img[di], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &ic);
++        img_to(cb, s_wide_img[si], &s_wide_layout[si], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
++        img_to(cb, s_wide_img[di], &s_wide_layout[di], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
++    }
++    end_oneshot(cb);
++}
++
+ /* Clear only the two synthetic reveal strips, leaving the guest-owned centre
+  * intact. Mirrors the software/OpenGL opt-in transition cleanup. */
+ static void vkb_wide_clear_margins(int base_x, int y, int h, uint16_t color, int sides) {
+@@ -3850,6 +3899,7 @@ static const GpuRenderBackend VK_BACKEND = {
+     .wide_disable_target           = vkb_wide_disable_target,
+     .wide_clear                    = vkb_wide_clear,
+     .wide_clear_margins            = vkb_wide_clear_margins,
++    .wide_copy_rows                = vkb_wide_copy_rows,
+     .render_wide_display           = vkb_render_wide_display,
+     .display_mode_changed          = depth24_upload_policy,
+ };
 diff --git a/runtime/tests/test_cdrom_movie_pacing.c b/runtime/tests/test_cdrom_movie_pacing.c
 new file mode 100644
 index 00000000..937ea32b
