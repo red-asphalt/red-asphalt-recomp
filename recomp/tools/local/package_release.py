@@ -47,7 +47,7 @@ MINGW_CANDIDATES = (os.environ.get("RA_MINGW", ""), "D:/Tools/msys64/mingw64", "
 
 def git(*args: str, cwd: Path = REPO) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
-                          text=True, encoding="utf-8").stdout.strip()
+                          text=True, encoding="utf-8").stdout.rstrip("\n")   # keep leading status columns
 
 
 def fail(message: str) -> int:
