@@ -173,8 +173,9 @@ static int ra_hud_edge(const int bb[4], int dw, int dh)
  * it keeps its position, and each outer side that lies on the canonical
  * display edge grows to the wide edge (reveal-edge tag; the runtime draws only
  * the added band, with the packet's own colours and blend). Full-screen quads
- * are widened by the runtime itself. Last seen overlay pieces are kept for the
- * ra_hud command. */
+ * (the end-of-race fade) are widened by the runtime itself and are not tagged:
+ * a tag drew their side bands a second time. Last seen overlay pieces are kept
+ * for the ra_hud command. */
 #define RA_OVERLAY_LOG 8
 static volatile uint32_t s_ovl_frames, s_ovl_n;
 static volatile uint32_t s_ovl_addr[RA_OVERLAY_LOG], s_ovl_op[RA_OVERLAY_LOG];
@@ -216,7 +217,8 @@ static int ra_drawotag_wrap(struct CPUState *cpu)
                     if (k >= 0 && ra_overlay_piece(bb, dw, dh)) {
                         const int edges = (bb[0] <= 0 ? PSX_MOD_REVEAL_EDGE_LEFT : 0) |
                                           (bb[2] >= dw ? PSX_MOD_REVEAL_EDGE_RIGHT : 0);
-                        if (edges)
+                        const int full = bb[0] <= 0 && bb[2] >= dw && bb[1] <= 0 && bb[3] >= dh;
+                        if (edges && !full)
                             psx_mod_tag_reveal_edge_quad(prim, edges);
                         if (ovl < RA_OVERLAY_LOG) {
                             s_ovl_addr[ovl] = prim;
@@ -245,21 +247,26 @@ static int ra_drawotag_wrap(struct CPUState *cpu)
     return 1;
 }
 
-/* ---- Pause menu keeps the wide view ---------------------------------------
+/* ---- Pause menu and race end keep the wide view -----------------------------
  *
  * D_800543A4 is the race state (decomp RACE 0x8006B094, 0x8007D764): 1 while
- * racing, 2 while paused (Start), 5/6 when the race is over. While paused the
- * game stops projecting the world and draws its menu over the retained race
- * frame, so the GTE gameplay detector falls back to 4:3 after its hysteresis
- * and the race pillarboxes until Start resumes it. Holding the presentation
- * classification for exactly the paused state keeps the frame wide. Guarded by
- * the first words of RACE func_8007D764 (which reads D_800543A4), so the state
- * word is only trusted while the RACE overlay is resident. */
+ * racing, 2 while paused (Start), 5 at the finish, 8 when the race is over.
+ * While paused, and once the race is over, the game stops projecting the world
+ * and draws over the retained race frame (the pause menu; the end-of-race fade,
+ * one full-screen translucent flat quad), so the GTE gameplay detector falls
+ * back to 4:3 after its hysteresis: the race pillarboxed, the fade covered only
+ * the 4:3 area and the HUD, still anchored to the wide edges, was cut off at
+ * the sides. Holding the presentation classification for exactly these states
+ * keeps the frame wide until the RACE overlay leaves. Guarded by the first
+ * words of RACE func_8007D764 (which reads D_800543A4), so the state word is
+ * only trusted while the RACE overlay is resident. */
 #define RA_RACE_STATE      0x800543A4u
 #define RA_RACE_PAUSED     2u
+#define RA_RACE_FINISH     5u
+#define RA_RACE_OVER       8u
 #define RA_RACE_INPUT_FN   0x8007D764u
 static const uint32_t k_race_input_guard[4] = { 0x93820A8Eu, 0x27BDFFC8u, 0xAFB40030u, 0x3C148005u };
-static volatile uint32_t s_pause_holds;
+static volatile uint32_t s_pause_holds, s_end_holds;
 
 /* The RACE overlay is resident (guarded function words match). */
 static int ra_race_resident(void)
@@ -279,10 +286,22 @@ static int ra_race_paused(void)
     return ra_lw(RA_RACE_STATE) == RA_RACE_PAUSED;
 }
 
+static int ra_race_ending(void)
+{
+    if (!ra_race_resident() || !ra_span_ok(RA_RACE_STATE, 4u, 4u))
+        return 0;
+    const uint32_t st = ra_lw(RA_RACE_STATE);
+    return st == RA_RACE_FINISH || st == RA_RACE_OVER;
+}
+
 static int ra_retained_scene(void)
 {
     if (ra_race_paused()) {
         s_pause_holds++;
+        return PSX_MOD_SCENE_HOLD;
+    }
+    if (ra_race_ending()) {
+        s_end_holds++;
         return PSX_MOD_SCENE_HOLD;
     }
     return PSX_MOD_SCENE_RELEASE;
@@ -293,10 +312,10 @@ static int ra_hud_command(const char *args, char *reply, int cap)
     (void)args;
     snprintf(reply, (size_t)cap,
              "ra_hud: enabled=%d drawotag_calls=%u last_frame left=%u right=%u centre=%u walk_cut=%u margin=%d "
-             "paused=%d pause_holds=%u",
+             "paused=%d pause_holds=%u end_holds=%u",
              s_hud_enabled, (unsigned)s_hud_calls, (unsigned)s_hud_left, (unsigned)s_hud_right,
              (unsigned)s_hud_centre, (unsigned)s_hud_walk_cut, (int)psx_mod_widescreen_view_x_margin(),
-             ra_race_paused(), (unsigned)s_pause_holds);
+             ra_race_paused(), (unsigned)s_pause_holds, (unsigned)s_end_holds);
     size_t len = strlen(reply);
     len += (size_t)snprintf(reply + len, (size_t)cap - len, " overlay_frames=%u last_overlay=%u",
                             (unsigned)s_ovl_frames, (unsigned)s_ovl_n);

@@ -88,6 +88,19 @@ Stage 3 (2026-11-30, Review): edge culling and the pause menu.
   requires the RACE overlay (func_8007D764 guard words). Evidence: main menu
   and character selection help match Vanilla; a 20 s race still anchors the
   HUD (left 7, right 16).
+- End-of-race fade (owner report, 2026-12-02: cropped at the race end): once
+  the race is over (race state 8) the game draws only one full-screen
+  subtractive flat quad per frame (0x80093E28, abr 2, 0x29 then 0x1F per
+  draw) over the retained frames, so the GTE detector fell back to 4:3: the
+  frame pillarboxed and the HUD, still anchored to the wide edges, was cut
+  off. The retained-scene hold now also covers race states 5 and 8 (as for
+  the pause menu); full-screen pieces are no longer reveal-edge tagged (the
+  runtime widens them; the tag drew the side bands twice). Evidence: DEMO0
+  end at 16:9 stays wide and the centre fades to black in about 16 frames as
+  at 4:3. Open (framework): the two y-stacked display buffers' side strips
+  fade out of step with the centre; the buffer left on screen while loading
+  starts keeps outer HUD remnants (max 111 of 255) in the side strips for
+  about 0.3 s.
 
 ## RA21 - Internal resolution and filtering presets
 
