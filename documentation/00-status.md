@@ -12,7 +12,7 @@ MSYS2 MinGW-w64 GCC 16.1 and the USA disc.
 | Menus | MENUS overlay: car shop, purchase, character select, world and race buttons |
 | Racing | RACE overlay: L.A. Track 1, HUD, driving, collisions, AI opponents |
 | Speed | **60.0 frames/s** in races with native overlay shards and the OpenGL renderer. With overlays interpreted: 25.8 frames/s. Headless software renderer at 4x: about 30 frames/s |
-| Overlays | 20 captured overlay snapshots compiled to gcc shards (`build.py --overlays`); background compilation uses gcc via `overlay_toolchain/compiler.txt` |
+| Overlays | RACE.BIN / MENUS.BIN compiled ahead of time from the disc into an audited static shard (11,546 variants) linked into the executable (RA02); a fresh cache races at 60 frames/s with no overlay code on the interpreter. Other captured code: gcc DLL cache (`build.py --overlays`) |
 | Vanilla | `--vanilla` registers nothing and writes no native report; races normally |
 
 ## Native ports
@@ -31,7 +31,6 @@ Checks prove the exercised calls only (L.A. Track 1, one driving route).
 
 ## Not yet
 
-- Native overlays on a fresh build without a capture pass (RA02).
 - Widescreen, input, presentation and other Modernized features (RA20+).
 - Linux/macOS validation (RA05), CI (RA04), releases (RA06).
 - Freeze-watchdog dumps at frame 1 during BIOS boot (benign so far).

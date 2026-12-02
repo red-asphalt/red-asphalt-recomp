@@ -47,9 +47,15 @@ covers a function however it is reached. Title code registers there.
 The main executable `SLUS_002.82` (text `0x80010000..0x80054800`) streams one
 of two code overlays into `0x8005DE90`: `OVRL/MENUS.BIN` or `OVRL/RACE.BIN`.
 Their small-data companions `MENUS.SDA` / `RACE.SDA` load at `0x80054AA8`.
-Both overlays are whole, unrelocated file images. PSXRecomp captures and
-compiles them to native DLLs on first load, and the interpreter runs them
-until then. Job RA02 compiles them ahead of time from the disc instead.
+Both overlays are whole, unrelocated file images. Generate compiles them
+ahead of time from the disc (RA02): `recomp/aot/overlays.json` (written by
+`tools/local/aot_profile.py`) declares both files at that address with the
+decomp's function entries and jump-table labels and pins the loader's words;
+the framework's AOT pipeline builds and audits a static shard
+(`generated/overlays_static*.c`) that is linked into the executable, so races
+and menus run native from the first visit. Code outside it still goes to the
+runtime's capture-and-compile DLL cache, and the interpreter runs it until
+then.
 
 Because both overlays share one address range, everything about overlay
 code is keyed by unit **and** address. A native port of a RACE function

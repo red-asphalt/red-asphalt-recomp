@@ -61,6 +61,9 @@ psxrecomp_add_game_runtime(psx-runtime
     MAX_PLAYERS 2
     GEN_MARKER "generated/SLUS_002.82_dispatch.c"
     GEN_FULL_GLOB "generated/SLUS_002.82_full_*.c"
+    # RA02: native RACE / MENUS from the first visit. Generate builds this
+    # audited static shard from the disc (aot/overlays.json static_output).
+    GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays_static.c"
     EXTRAS_SOURCES ${RA_TITLE_SOURCES}
 )
 target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ra")

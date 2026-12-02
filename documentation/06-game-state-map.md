@@ -149,6 +149,13 @@ to exactly its 1,800 entries; two runs ended with every car's position,
 rank and armour identical, headless and in an OpenGL window alike; a
 no-input script left the car on the start line.
 
+The end state is taken inside the emulation: `demo.c` copies every car's
+rank, laps, armour, segments to the finish and position on each racing
+VBlank (`mod_cmd name=ra_demo args=end`), so `demo_run.py` digests the last
+racing frame exactly. Reading guest memory from the tool after the race had
+ended raced the teardown (moving cars, then freed car bodies) and made
+digests differ between identical runs (found 2026-12-02).
+
 The world menu's left panel cycles CARS, OPTIONS, EQUIPMENT (Left). OPTIONS
 holds MUSIC, SOUND FX, TUNES, DIFFICULTY, LOAD, SAVE, CONTROLLER CONFIG.,
 CREDITS, DEMO and MAIN; the cursor opens on MAIN, and DEMO is nine Downs

@@ -18,14 +18,23 @@
  * any profile, but only when a variable is set; nothing changes otherwise.
  * The file is a host input, so a session that uses it is not
  * netplay-compatible.
+ *
+ * End state: while a demo race is racing (race state 1), each VBlank copies
+ * the demo position, kills / deaths and every car's rank, laps, armour,
+ * segments to the finish and position; the copy stops changing when the race
+ * leaves state 1, so `mod_cmd name=ra_demo args=end` reports the last racing
+ * frame exactly (demo_run.py digests it); the demo's frame and entry
+ * positions follow playback to its end. Read-only on guest memory.
  */
 #include "ra.h"
+#include "ra_state.h"
 
 #include "mod_plugins.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define DEMO_RECORD_SIZE 0x98u
 #define DEMO_MAX_BYTES   (1u << 20)
@@ -115,10 +124,13 @@ static int entry_is(uint32_t at, const char *name)
     return 0;
 }
 
+static void end_state_vblank(void);
+
 /* Point the game's file-table entries at the replaced extents (see top). */
 static void ra_demo_vblank(void)
 {
     if (!psx_mod_game_started()) return;
+    end_state_vblank();
     for (int slot = 0; slot < 3; ++slot) {
         if (s_slot[slot].state != 1) continue;
         if (!s_slot[slot].entry) {
@@ -139,12 +151,79 @@ static void ra_demo_vblank(void)
     }
 }
 
+/* ---- end state of a demo race (see top) ---------------------------------- */
+#define RACE_GUARD_ADDR  0x8007D764u
+#define RACE_GUARD_WORD  0x93820A8Eu
+#define RA_DEATHS_P1     0x80098E1Cu
+#define CARS             7
+
+static struct {
+    unsigned races, racing_vblanks;
+    int racing;
+    int16_t frame_index, entry_index, kills[3];
+    struct { int present; uint8_t rank, laps; int16_t armour, to_finish; int32_t pos[3]; } car[CARS];
+} s_end;
+
+static int16_t rd16(uint32_t a) { return (int16_t)psx_mod_read_half(a); }
+
+static void end_state_vblank(void)
+{
+    const int demo = psx_mod_read_word(RACE_GUARD_ADDR) == RACE_GUARD_WORD &&
+                     psx_mod_read_byte(RA_DEMO_ACTIVE) == 1;
+    const int racing = demo && psx_mod_read_word(RA_RACE_STATE) == 1u;
+    /* The game reads its last pad entries just after leaving state 1: the
+     * playback position follows the demo while it is active. */
+    if (demo && s_end.races) {
+        const int16_t fi = rd16(RA_DEMO_FRAME_INDEX), ei = rd16(RA_DEMO_ENTRY_INDEX);
+        if (ei >= s_end.entry_index) { s_end.frame_index = fi; s_end.entry_index = ei; }
+    }
+    if (!racing) { s_end.racing = 0; return; }
+    if (!s_end.racing) {
+        s_end.races++; s_end.racing_vblanks = 0;
+        s_end.frame_index = rd16(RA_DEMO_FRAME_INDEX);
+        s_end.entry_index = rd16(RA_DEMO_ENTRY_INDEX);
+    }
+    s_end.racing = 1;
+    s_end.racing_vblanks++;
+    s_end.kills[0] = rd16(RA_KILLS_P1);
+    s_end.kills[1] = rd16(RA_KILLS_P2);
+    s_end.kills[2] = rd16(RA_DEATHS_P1);
+    for (int i = 0; i < CARS; ++i) {
+        const uint32_t elem = psx_mod_read_word(RA_CAR_TABLE + 4u * (uint32_t)i);
+        const uint32_t body = elem ? psx_mod_read_word(elem + RA_ELEM_BODY) : 0;
+        s_end.car[i].present = body != 0;
+        if (!body) continue;
+        s_end.car[i].rank = psx_mod_read_byte(body + RA_BODY_RANK);
+        s_end.car[i].laps = psx_mod_read_byte(body + RA_BODY_LAPS_TO_GO);
+        s_end.car[i].armour = rd16(body + RA_BODY_ARMOUR);
+        s_end.car[i].to_finish = rd16(body + RA_BODY_TO_FINISH);
+        for (int k = 0; k < 3; ++k)
+            s_end.car[i].pos[k] = (int32_t)psx_mod_read_word(body + RA_BODY_POS + 4u * (uint32_t)k);
+    }
+}
+
+static int end_state_reply(char *reply, int cap)
+{
+    int n = snprintf(reply, (size_t)cap, "races=%u racing=%d racing_vblanks=%u frame=%d entries=%d kills=%d,%d,%d",
+                     s_end.races, s_end.racing, s_end.racing_vblanks, s_end.frame_index,
+                     s_end.entry_index, s_end.kills[0], s_end.kills[1], s_end.kills[2]);
+    for (int i = 0; i < CARS && n > 0 && n < cap; ++i)
+        if (s_end.car[i].present)
+            n += snprintf(reply + n, (size_t)(cap - n), " car%d=%u,%u,%d,%d,%d,%d,%d", i,
+                          s_end.car[i].rank, s_end.car[i].laps, s_end.car[i].armour,
+                          s_end.car[i].to_finish, (int)s_end.car[i].pos[0],
+                          (int)s_end.car[i].pos[1], (int)s_end.car[i].pos[2]);
+    return 1;
+}
+
 /* mod_cmd name=ra_demo: per slot, state (0 none, 1 replaced, -1 cannot
  * open, -2 not a demo file, -3 replacement refused), size, new LBA, the
- * file-table entry and how often it was pointed at the new extent. */
+ * file-table entry and how often it was pointed at the new extent.
+ * args=end: the end state of the last demo race (see top): car<i>=rank,
+ * laps to go, armour, segments to finish, x, y, z. */
 static int demo_command(const char *args, char *reply, int cap)
 {
-    (void)args;
+    if (args && !strcmp(args, "end")) return end_state_reply(reply, cap);
     int n = 0;
     for (int slot = 0; slot < 3 && n < cap; ++slot)
         n += snprintf(reply + n, (size_t)(cap - n),

@@ -12,11 +12,8 @@
 ## Next steps, in order
 
 1. Review and accept RA01/RA10; make the first commit (AGENTS.md: only when asked).
-2. **RA02**: the AOT overlay profile, so a fresh build has native RACE/MENUS
-   without a play-and-compile pass. Today `build.py --overlays` compiles
-   whatever the runtime captured; a fresh clone runs the overlays
-   interpreted (about 43% speed in races) until the background compiler
-   catches up.
+2. **RA02** (done 2026-12-02): `recomp/aot/overlays.json` and the static
+   shard give native RACE/MENUS on a fresh build.
 3. **RA11**: hot-function census to choose the next ports by measured cost.
 4. Exercise `SegPlaneIntersect` (main `0x8001476C`): its callers did not
    run on L.A. Track 1 in any session run (0 calls). It passes the host oracle

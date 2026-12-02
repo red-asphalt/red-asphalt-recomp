@@ -250,7 +250,15 @@ def main() -> int:
         log("decomp checkout not found; using the tracked seed list (set RA_DECOMP_ROOT to refresh)")
 
     marker = RECOMP / "generated" / "SLUS_002.82_dispatch.c"
-    if args.regen or not marker.exists():
+    # RA02: generate also builds the audited static overlay shard that
+    # aot/overlays.json declares (native RACE / MENUS from the first visit).
+    static_shard = RECOMP / "generated" / "overlays_static.c"
+    aot_profile = RECOMP / "aot" / "overlays.json"
+    shard_stale = aot_profile.exists() and (
+        not static_shard.exists() or aot_profile.stat().st_mtime > static_shard.stat().st_mtime)
+    if shard_stale and marker.exists():
+        log("static overlay shard missing or older than aot/overlays.json: running generate")
+    if args.regen or not marker.exists() or shard_stale:
         logs = RECOMP / "build-logs"
         logs.mkdir(exist_ok=True)
         run([py, "psxrecomp/psxrecomp_cli.py", "generate", "--config", "game.toml",

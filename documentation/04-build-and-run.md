@@ -67,7 +67,7 @@ They need Python 3 on PATH.
 | check submodules, apply `recomp/patches/*.patch` | patched framework checkout |
 | find the disc in `game/` | `.cue` path |
 | `import_decomp.py` (when the decomp checkout exists) | seeds, `decomp_index.json` |
-| `psxrecomp_cli.py generate` | `recomp/disc/` (staged dump), `recomp/generated/` |
+| `psxrecomp_cli.py generate` | `recomp/disc/` (staged dump), `recomp/generated/`, and the audited static RACE / MENUS shard `generated/overlays_static*.c` from `recomp/aot/overlays.json` (RA02); rerun when the shard is missing or older than the profile |
 | CMake configure + Ninja build | `recomp/build/Red_Asphalt_Recompiled.exe` |
 | `psxrecomp_cli.py rebuild` (staging only) | `build/overlay_toolchain/` with `compiler.txt` naming MinGW gcc, so overlays the runtime meets are compiled in the background |
 | `--overlays` | compiles every captured overlay (`build/overlay_captures.json`) into gcc shards under `build/cache/` now |
@@ -111,10 +111,12 @@ framework pin.
 - Hot-function census: `census.py` plays DEMO0 and ranks guest functions
   by host time and guest cycles with their decomp state
   (documentation/08-hot-function-census.md).
-- First play of a fresh build: overlays run interpreted (races at about 43%
-  speed) until the background compiler has built shards. After one session,
-  `build.py --overlays` compiles every captured overlay at once (RA02 will
-  do this from the disc).
+- RACE / MENUS are native from the first visit: Generate builds them from
+  the disc into a static shard linked into the executable (RA02). After the
+  decomp gains functions, `tools/local/aot_profile.py` rewrites
+  `recomp/aot/overlays.json` (`--check` reports whether it is current); the
+  next build regenerates the shard. `build.py --overlays` still compiles
+  anything else the runtime captured.
 - Crash and freeze reports: `psx_crash.txt`, `psx_last_run_report.json` in
   `recomp/build/`.
 

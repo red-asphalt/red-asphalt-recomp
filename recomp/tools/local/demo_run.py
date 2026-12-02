@@ -35,8 +35,7 @@ import demo_scr  # noqa: E402
 START, CROSS, LEFT, DOWN = 0xFFF7, 0xBFFF, 0xFF7F, 0xFFBF
 RACE_GUARD_ADDR, RACE_GUARD_WORD = 0x8007D764, 0x93820A8E
 PHASE, RACE_STATE, DEMO_ACTIVE = 0x800543A0, 0x800543A4, 0x80054E22
-DEMO_FRAME_INDEX, DEMO_ENTRY_INDEX = 0x800566C8, 0x800566F8
-CAR_TABLE, KILLS = 0x8005DB28, 0x80098E18
+DEMO_FRAME_INDEX = 0x800566C8
 
 
 def prepare(src: str) -> tuple[Path | None, str]:
@@ -49,6 +48,11 @@ def prepare(src: str) -> tuple[Path | None, str]:
     out = BUILD / "demo_custom.scr"
     out.write_bytes(demo_scr.build_script(p.read_text(encoding="utf-8"), None))
     return out, f"{p.name} -> {out.name}"
+
+
+def parse_end_state(reply: str) -> dict[str, str]:
+    """`mod_cmd name=ra_demo args=end`: key=value fields (src/ra/demo.c)."""
+    return dict(item.split("=", 1) for item in reply.split() if "=" in item)
 
 
 def start_demo(c) -> int:
@@ -94,7 +98,6 @@ def one_run(args, scr: Path | None, run_no: int) -> str:
         c = rdbg.connect(4470, wait=90)
         frame = lambda: int(c.call("frame").get("frame", 0))
         rd = lambda a, n: bytes.fromhex(c.call("read_ram", addr=f"0x{a:08X}", len=n).get("hex", ""))
-        u32 = lambda a: struct.unpack("<I", rd(a, 4))[0]
         s32 = lambda a: struct.unpack("<i", rd(a, 4))[0]
 
         def wait(n):
@@ -107,7 +110,7 @@ def one_run(args, scr: Path | None, run_no: int) -> str:
         t0 = start_demo(c)
         if scr:
             print(f"[demo] plugin: {c.call('mod_cmd', name='ra_demo').get('reply', '?')}", flush=True)
-        racing_at, cars, last, shot_done = None, [], None, not args.shot
+        racing_at, shot_done = None, not args.shot
         half = struct.unpack("<h", rd(0x800566AC, 2))[0] // 2  # frame total / 2
         while True:
             st = s32(RACE_STATE)
@@ -117,29 +120,29 @@ def one_run(args, scr: Path | None, run_no: int) -> str:
                 break
             if frame() - t0 > 12000:
                 raise SystemExit("the demo did not end within 12,000 frames")
-            last = st
             if not shot_done and struct.unpack("<h", rd(DEMO_FRAME_INDEX, 2))[0] >= half:
                 c.call("present_shot" if args.hidden_window else "screenshot", path=f"demo_mid{run_no}.png")
                 shot_done = True
             wait(5)
-        end_frame = frame()
-        fi = struct.unpack("<h", rd(DEMO_FRAME_INDEX, 2))[0]
-        ei = struct.unpack("<h", rd(DEMO_ENTRY_INDEX, 2))[0]
-        kills = struct.unpack("<3h", rd(KILLS, 6))
-        for slot, e in enumerate(struct.unpack("<7I", rd(CAR_TABLE, 28))):
-            if not e:
-                continue
-            b = u32(e + 0x34)
-            body = rd(b, 0x40)
-            pos = struct.unpack("<3i", rd(b + 0x47C, 12))
-            cars.append((slot, body[0x1C], body[0x1D], struct.unpack_from("<h", body, 0x08)[0],
-                         struct.unpack_from("<h", body, 0x24)[0], pos))
+        # The end state comes from the demo plugin, which copies it on every
+        # racing VBlank inside the emulation (exact last racing frame); reading
+        # guest memory from here after the race ends raced the teardown.
+        wait(10)
+        end = parse_end_state(c.call("mod_cmd", name="ra_demo", args="end").get("reply", ""))
+        if end.get("racing") != "0" or not end.get("races") or end["races"] == "0":
+            raise SystemExit(f"the demo plugin reported no finished demo race: {end}")
+        fi, ei = int(end["frame"]), int(end["entries"])
+        kills = tuple(int(x) for x in end["kills"].split(","))
+        cars = []
+        for key in sorted(k for k in end if k.startswith("car")):
+            v = [int(x) for x in end[key].split(",")]
+            cars.append((int(key[3:]), v[0], v[1], v[2], v[3], tuple(v[4:7])))
         if scr:
             want = len(demo_scr.parse(scr.read_bytes())["pads"])
             if ei != want:
                 raise SystemExit(f"the game did not play {scr.name}: {ei} entries used, the file has {want}")
         digest = hashlib.sha1(repr((fi, ei, kills, cars)).encode()).hexdigest()[:16]
-        print(f"[demo] run {run_no}: racing {end_frame - racing_at} frames, demo frame {fi}, entries {ei}, "
+        print(f"[demo] run {run_no}: racing {end['racing_vblanks']} frames, demo frame {fi}, entries {ei}, "
               f"kills / P2 kills / deaths {kills}")
         for slot, rank, laps, armour, to_finish, pos in cars:
             print(f"[demo]   slot {slot}: rank {rank}, laps to go {laps}, armour {armour}, "

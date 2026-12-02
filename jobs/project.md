@@ -36,6 +36,29 @@ Add a `words` check on the loader. Then build the static overlay shard during
 Acceptance: `aot_overlay_pipeline.py` audit passes. A first race on a fresh
 cache shows no overlay interpreter time in the run report.
 
+### Status (2026-12-02): Review
+
+- `recomp/aot/overlays.json`, written by `tools/local/aot_profile.py` from
+  the disc and the decomp: RACE.BIN / MENUS.BIN as `fixed_address_files` at
+  0x8005DE90, the decomp's 490 / 238 function entries, its 29 / 45
+  jump-table labels as `dispatch_entries` (a RACE case label inside the race
+  state machine, 0x8007BF48, was the only overlay code left interpreted
+  without them), a `words` check on OverlayLoad (0x8001F8AC: code, the two
+  load-address words, "OVRL" / ".BIN" / ".SDA"), disc SHA-256, strict
+  bounds, `static_output` `generated/overlays_static.c`.
+- Generate builds the static shard (11,546 audited variants, 4 files;
+  AOT_STATIC_AUDIT.json: all pairs valid, every guard matches the disc
+  bytes); CMake links it (`GAME_OVERLAY_STATIC_C`); build.py reruns
+  generate when the shard is missing or older than the profile.
+- Evidence: with the DLL cache and captures moved aside, DEMO0 (menus and a
+  full race) ran at 60 frames/s with 0 overlay addresses interpreted.
+  Custom demo and DEMO0 end states are identical with the static shard and
+  with `PSX_OVERLAY_NATIVE_OFF=1` (interpreter only): d565c3dcd9d90e28,
+  3489cbcdcb7672d5. Smoke race diffcheck 4,035 / 4,035.
+- Left: two OpenBIOS routines the BIOS installs in low RAM (0x27B4,
+  0x281C; interrupt / event handling) stay interpreted, about 1.2% of host
+  time; the framework's BIOS resident recipe covers SCPH-1001 only.
+
 ## RA03 - Boot and soak matrix
 
 Exercise attract mode, every menu, each track and car, a full championship
