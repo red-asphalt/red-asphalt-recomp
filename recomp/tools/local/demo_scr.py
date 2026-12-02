@@ -34,7 +34,8 @@ Script format (text; '#' starts a comment; times are steps, or seconds
 with an 's' suffix, counted from the start of racing):
 
   base demo0            # record image from DEMO0.SCR on the disc (or: base file x.scr)
-  set world 0           # optional record fields: world, track, driver, car
+  set world 0           # optional record fields: world (0 LA, 1 Hell, 2 Neo, 3 Cloud,
+                        # 4 Arena), track (0..5; arena 0), driver, car
   0      hold Cross     # from here on, hold these buttons (replaces the set)
   2.0s   tap Square     # press for one step, then back to the held set
   3.0s   hold Cross Left

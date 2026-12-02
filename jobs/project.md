@@ -42,6 +42,29 @@ Exercise attract mode, every menu, each track and car, a full championship
 save and load (test card copies), and two-player split-screen. Record any
 unknown dispatches in `recomp/seeds/extra_seeds.txt` with evidence.
 
+### Status (2026-12-02): In progress
+
+- Track matrix through custom demo files (world / track set in the demo's
+  record image, `hold Cross`, 12 s each, headless): every track on the
+  disc loads and races: worlds 0..3 x tracks 0..5 (T1..T6.TK in `LA123` /
+  `LA456`, `HELL...`, `NEO...`, `CLOUD...`) and the arena (world 4, track
+  0; `ARENA123` has T1 only, so arena tracks 1..3 are not in the game).
+  Racing began 584..724 frames after the demo started; screenshots show
+  each world's scenery; `unknown_dispatch_log` total 0 after every boot
+  (menus, loads and races included), so `extra_seeds.txt` stays empty.
+- World names from the files each race loaded: 0 Los Angeles, 1 Hell,
+  2 Neo, 3 Cloud, 4 Arena (TRINITY / POD).
+- Save and load on a test card (`--memcard-dir`): new career, profile set
+  to cash 777 / EXP 42, OPTIONS > SAVE (card slot 1, empty block, name
+  entry, SAVE: "SAVING FILE..."; the card then holds `BASLUS-00282`);
+  fresh boot, title LOAD GAME, card slot 1, the file: the record came back
+  with cash 777, EXP 42, driver 0, and the world menu opened (phase 4).
+  The name-entry grid needs held presses (about 15 frames) to move.
+- Attract mode: the three demos play in order (RA30 demo pass).
+- Open: two-player (the title keeps TWO PLAYER unavailable with a port-2
+  pad injected through the debug server; to be looked at with RA28), each
+  car (the matrix used DEMO0's car), a full championship run.
+
 ## RA04 - CI
 
 GitHub Actions on Windows and Linux: Python tool tests, `import_decomp.py

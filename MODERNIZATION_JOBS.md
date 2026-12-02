@@ -33,7 +33,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | --- | --- | --- | --- |
 | RA01 | project | Windows bootstrap: repo layout, pinned framework, build.py/run.py, first boot | Review |
 | RA02 | project | Native RACE/MENUS from first visit: AOT overlay profile from disc + decomp entry points | Ready |
-| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | Ready |
+| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | In progress (all 25 tracks race, 0 unknown dispatches; card save / load round trip; 2P, cars, championship open) |
 | RA04 | project | CI: tools and host tests on Windows and Linux (no disc) | Ready |
 | RA05 | project | Linux and macOS build validation | Ready |
 | RA06 | project | Player release: bundled zip, recomp-ui first-run disc picker | Ready |

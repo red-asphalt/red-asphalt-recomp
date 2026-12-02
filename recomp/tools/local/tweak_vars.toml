@@ -414,7 +414,7 @@ widget = "label"
 
 [[var]]
 group = "Career (player 1)"
-name = "World (0 Los Angeles)"
+name = "World (0 LA, 1 Hell, 2 Neo, 3 Cloud, 4 Arena)"
 base = "abs"
 offset = 0x80099948
 type = "s32"
@@ -422,7 +422,7 @@ widget = "label"
 
 [[var]]
 group = "Career (player 1)"
-name = "Races done"
+name = "Track in the world (0..5)"
 base = "abs"
 offset = 0x8009994C
 type = "s16"

@@ -136,8 +136,8 @@
 
 /* ---- Career profile (game record, main BSS) ------------------------------ */
 #define RA_GAME_RECORD       0x80099948u /* 0x98 bytes: header + two 0x40-byte profiles */
-#define RA_REC_WORLD         0x00u /* int: world, 0 Los Angeles (demos: 0, 1, 2) */
-#define RA_REC_RACES_DONE    0x04u /* s16: races done; +1 when the results screens are left */
+#define RA_REC_WORLD         0x00u /* int: world, 0 Los Angeles 1 Hell 2 Neo 3 Cloud 4 Arena */
+#define RA_REC_TRACK         0x04u /* s16: track in the world, 0..5 (T1..T6); next one after a race */
 #define RA_REC_PROFILE_P1    0x0Cu /* profile of player 1 (MENUS pointer 0x80054B2C) */
 #define RA_REC_PROFILE_P2    0x4Cu /* profile of player 2, same layout */
 #define RA_PROF_CASH_K       0x00u /* u16: cash in thousands (150 at the start) */

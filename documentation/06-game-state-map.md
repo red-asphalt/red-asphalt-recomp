@@ -75,6 +75,7 @@ press, then a race, the pause menu and the results):
 | 13 | Results, then TOTAL CHAOS POINTS; back to 3 | MENUS |
 | 8 | A demo race (OPTIONS > DEMO) | RACE |
 | 5 | OPTIONS, back from a demo | MENUS |
+| 4 | World menu after LOAD GAME from the title | MENUS |
 
 Other values in the loop's code (2, 6, 7, 9, 0x11, 0x12, 20) were not
 reached (two-player, trial, save and load paths).
@@ -464,8 +465,8 @@ screen and after it); **screen** = the value matched what a screen showed.
 
 | Record offset | Profile offset | Type | Meaning | Evidence |
 | --- | --- | --- | --- | --- |
-| +0x00 | - | int | World: 0 Los Angeles; the three demos carry 0, 1 and 2 and race in three different worlds; the damage code special-cases 4 (five worlds, so probably the ARENA) | route; demo (screenshots); decomp |
-| +0x04 | - | s16 | Races done: 0 -> 1 when the results screens are left | race |
+| +0x00 | - | int | World: 0 Los Angeles, 1 Hell, 2 Neo, 3 Cloud, 4 Arena (the damage code special-cases 4) | RA03 (the files each world's races load: LADR / HELLDR / NEODR / CLOUDDR / TRINITY) |
+| +0x04 | - | s16 | Track within the world, 0..5 (T1..T6); advances to the next track when the results screens are left | race; RA03 (a demo record with track 0..5 loaded T1..T6.TK) |
 | +0x0C | +0x00 | u16 | Cash in thousands (150 at the start, 50 after buying the $100,000 car, 120 after a $50,000 prize and a $20,000 lap bonus) | route; race; screen (CASH 150,000) |
 | +0x0E | +0x02 | u16 | Experience points (5 at the start, 8 after a race that paid 3) | race; screen (EXPERIENCE POINTS 5); decomp (spent by `Menus_StatUpgradeBuy`) |
 | +0x10 | +0x04 | u8 | Driving level 0..8 (screen shows level + 1) | route; screen; decomp |
@@ -558,7 +559,6 @@ the decomp project:
 - L1 with a weapon that sets a target (+0x40), and the L2 / R2 drive flags.
 - Phases 2, 6, 7, 9, 0x11, 0x12, 20 (two-player, trial, load / save
   paths); QUIT from the pause menu.
-- The names of worlds 1..4 (the demos show worlds 1 and 2).
 - Track: the draw range in `func_8007ECFC`, the segment flags, how the fog
   entry index is chosen (entries 1..3 hold a much nearer fog).
 - Kind numbers for the other weapon names in the shop text; what makes
