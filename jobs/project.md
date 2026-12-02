@@ -65,6 +65,24 @@ unknown dispatches in `recomp/seeds/extra_seeds.txt` with evidence.
   pad injected through the debug server; to be looked at with RA28), each
   car (the matrix used DEMO0's car), a full championship run.
 
+### Status (2026-12-02): part 2
+
+- Cars (record +0x2C, demo files on L.A. track 1, one boot each where an
+  earlier failure could cascade): cars 0..5 and 7..10 race, each with its
+  own armour maximum (1280..2240), engine maximum (288..407) and weapon
+  pair (car 0 = BOMBACK, kinds 5 / 13). Cars 6, 11, 12, 13 do not start a
+  race there; 11 and 13 load `POD.CDF` (arena material), so they look like
+  arena or special vehicles rather than a fault. No unknown dispatches.
+- Championship progression: with 2,000,000 chaos points (written to the
+  profile) the world menu's NEXT WORLD moved the career from world 0 to 1
+  ("VARKON 7", Hell's name in the menus): globe transition, the new world
+  menu, the first track's loading screen ("Varkon I", boss "BoneDaddie")
+  and a race there. TRIAL from the same column runs a solo race (phase 10).
+  No unknown dispatches. A full championship (every race won) is not
+  automated.
+- Two-player: see RA28 (the mode is a link-cable game, which the framework
+  does not emulate).
+
 ## RA04 - CI
 
 GitHub Actions on Windows and Linux: Python tool tests, `import_decomp.py

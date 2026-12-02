@@ -76,6 +76,7 @@ press, then a race, the pause menu and the results):
 | 8 | A demo race (OPTIONS > DEMO) | RACE |
 | 5 | OPTIONS, back from a demo | MENUS |
 | 4 | World menu after LOAD GAME from the title | MENUS |
+| 10 | TRIAL (solo race) | RACE |
 
 Other values in the loop's code (2, 6, 7, 9, 0x11, 0x12, 20) were not
 reached (two-player, trial, save and load paths).

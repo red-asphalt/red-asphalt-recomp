@@ -33,7 +33,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | --- | --- | --- | --- |
 | RA01 | project | Windows bootstrap: repo layout, pinned framework, build.py/run.py, first boot | Review |
 | RA02 | project | Native RACE/MENUS from first visit: AOT overlay profile from disc + decomp entry points | Ready |
-| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | In progress (all 25 tracks race, 0 unknown dispatches; card save / load round trip; 2P, cars, championship open) |
+| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | Review (all 25 tracks and 10 cars race, NEXT WORLD and TRIAL work, card save / load round trip, 0 unknown dispatches; 2P is a link-cable mode, see RA28) |
 | RA04 | project | CI: tools and host tests on Windows and Linux (no disc) | Ready |
 | RA05 | project | Linux and macOS build validation | Ready |
 | RA06 | project | Player release: bundled zip, recomp-ui first-run disc picker | Ready |
@@ -51,7 +51,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA25 | audio | CD-DA music and mix quality | In progress (race music restored; looping, volume, mix open) |
 | RA26 | qol | Fast loads and intro/FMV skip | Review (Modernized CD reads 8x: race load 11.9 -> 4.7 s; movies already skip with Start) |
 | RA27 | qol | Quick restart race and pause-menu options | Review (Modernized: Select + Start restarts through the game's own pause-menu RESTART; --quick-restart off) |
-| RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Research |
+| RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Parked (owner, 2026-12-02: the game's 2P is a link-cable mode needing SIO1 link emulation; left out for now) |
 | RA30 | research | Game state map: cars, race state, camera, from decomp evidence | In progress (race, career, weapons / kills, game flow and track passes done: documentation/06-game-state-map.md; track draw range, two-player / trial paths open) |
 | RA31 | research | Chase camera research (distance, height, FOV) | Review (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
 
