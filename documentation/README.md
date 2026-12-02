@@ -10,6 +10,7 @@
 | [05-native-ports-and-validation](05-native-ports-and-validation.md) | Adding a port; the differential checker; what checks prove |
 | [06-game-state-map](06-game-state-map.md) | Race state in memory: cars, player car, weapons, camera, controls, with evidence (RA30) |
 | [07-decisions-and-risks](07-decisions-and-risks.md) | Dated decisions and open risks |
+| [08-hot-function-census](08-hot-function-census.md) | Where a race's time goes, by guest function and decomp state; port queue (RA11) |
 | [09-handoff](09-handoff.md) | Where the last session stopped and what to do next |
 
 Job descriptions are in [`../jobs/`](../jobs/) and the backlog in

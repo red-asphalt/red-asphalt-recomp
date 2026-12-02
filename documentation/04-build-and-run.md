@@ -106,7 +106,11 @@ framework pin.
   `demo_run.py drive.txt --runs 2 [--turbo] [--shot]` builds, plays and
   compares the end state of two runs. Built files hold a retail demo's
   record image: keep them in `recomp/build/`, out of the repository.
-  Tests: `python recomp/tests/tools/test_demo_scr.py`.
+  Tests: `python recomp/tests/tools/test_demo_scr.py`. `--turbo` speeds up
+  headless runs only; a window stays at 60 frames/s.
+- Hot-function census: `census.py` plays DEMO0 and ranks guest functions
+  by host time and guest cycles with their decomp state
+  (documentation/08-hot-function-census.md).
 - First play of a fresh build: overlays run interpreted (races at about 43%
   speed) until the background compiler has built shards. After one session,
   `build.py --overlays` compiles every captured overlay at once (RA02 will

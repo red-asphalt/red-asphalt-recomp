@@ -33,6 +33,22 @@ sampling profiler on the runtime). Join the result with
 `recomp/decomp_index.json` (matched / port / asm) to produce a ranked port
 queue in `documentation/`.
 
+### Status (2026-12-02)
+
+- `recomp/tools/local/census.py` plays DEMO0 (or a custom demo) and joins
+  host time (every host sampler record, named with the executable's
+  symbols; RACE shards from `phase_hot`) and guest cycles (`gcp_ring`)
+  with `decomp_index.json`. Results and port queue:
+  documentation/08-hot-function-census.md.
+- The race holds 60 frames/s; recompiled game code is about 3% of host
+  time (RACE shards 2.6%), runtime memory access 7.6%, the rest mostly
+  driver and waits. Ports would not speed the race up.
+- By guest cycles the queue is led by `0x8001B764` (20.8%, flag-0 mesh
+  renderer) and `MeshRender` (4.3%); hot code is mostly asm in the decomp.
+- Open: the BIOS share of guest cycles (21.9%, OpenBIOS changeThread /
+  exception path) is not split further; TCP turbo does not speed up a
+  windowed run (framework).
+
 ## RA12 - RACE collision and physics ports
 
 Port the leaf collision and physics routines RACE calls most often, starting

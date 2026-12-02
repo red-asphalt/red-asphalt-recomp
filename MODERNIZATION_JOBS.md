@@ -38,7 +38,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA05 | project | Linux and macOS build validation | Ready |
 | RA06 | project | Player release: bundled zip, recomp-ui first-run disc picker | Ready |
 | RA10 | bridge | Native-port pipeline: registry, differential checker, oracle tests; first two geometry ports | Review |
-| RA11 | bridge | Hot-function census: rank guest functions by host time in a race, joined with decomp state | Ready |
+| RA11 | bridge | Hot-function census: rank guest functions by host time in a race, joined with decomp state | Review (census.py; race not CPU bound: game code under 6% of host time; queue led by the two mesh renderers; documentation/08) |
 | RA12 | bridge | Port RACE collision and physics leaf routines (guarded overlay ports) | Ready |
 | RA13 | bridge | Compile decomp NON_MATCHING port bodies in place (psx_mem API, guest-call thunks) | Research |
 | RA14 | bridge | Validation for impure ports (callee record/replay, lockstep) | Research |

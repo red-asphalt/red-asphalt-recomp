@@ -23,6 +23,7 @@ python recomp/tools/local/race_state.py             # live race state (needs --d
 python recomp/tools/local/run.py --tweak              # game + tweak panel (live variables, camera)
 python recomp/tools/local/demo_scr.py info 0          # decode a demo (DEMO0..2.SCR on the disc)
 python recomp/tools/local/demo_run.py recomp/tools/local/demos/example_drive.txt --runs 2 --turbo  # repeatable race
+python recomp/tools/local/census.py                   # hot-function census of a demo race (RA11)
 ```
 
 Double-click launchers for these modes live in `launch/` (`Menu.bat`).

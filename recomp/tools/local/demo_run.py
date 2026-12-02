@@ -51,6 +51,36 @@ def prepare(src: str) -> tuple[Path | None, str]:
     return out, f"{p.name} -> {out.name}"
 
 
+def start_demo(c) -> int:
+    """Drive the menus from boot to OPTIONS > DEMO (slot 0) and wait until
+    the demo race is loaded. Returns the frame the DEMO entry was chosen."""
+    frame = lambda: int(c.call("frame").get("frame", 0))
+    rd = lambda a, n: bytes.fromhex(c.call("read_ram", addr=f"0x{a:08X}", len=n).get("hex", ""))
+
+    def wait(n):
+        t = frame() + n
+        while frame() < t:
+            time.sleep(0.03)
+
+    def press(b, after):
+        c.call("press", buttons=b, frames=4)
+        wait(after)
+
+    while frame() < 2400:
+        time.sleep(0.3)
+    press(START, 240); press(START, 600); press(CROSS, 900)
+    press(LEFT, 60); press(CROSS, 120)
+    for _ in range(9):
+        press(DOWN, 20)
+    press(CROSS, 30)
+    t0 = frame()
+    while not (struct.unpack("<I", rd(RACE_GUARD_ADDR, 4))[0] == RACE_GUARD_WORD and rd(DEMO_ACTIVE, 1)[0] == 1):
+        if frame() - t0 > 3000:
+            raise SystemExit("the demo did not start (menu route failed?)")
+        wait(10)
+    return t0
+
+
 def one_run(args, scr: Path | None, run_no: int) -> str:
     cmd = [sys.executable, str(HERE / "run.py"), "--debug"]
     if args.vanilla:
@@ -72,24 +102,9 @@ def one_run(args, scr: Path | None, run_no: int) -> str:
             while frame() < t:
                 time.sleep(0.03)
 
-        def press(b, after):
-            c.call("press", buttons=b, frames=4)
-            wait(after)
-
         if args.turbo:
             c.call("turbo", on=1)
-        while frame() < 2400:
-            time.sleep(0.3)
-        press(START, 240); press(START, 600); press(CROSS, 900)
-        press(LEFT, 60); press(CROSS, 120)
-        for _ in range(9):
-            press(DOWN, 20)
-        press(CROSS, 30)
-        t0 = frame()
-        while not (u32(RACE_GUARD_ADDR) == RACE_GUARD_WORD and rd(DEMO_ACTIVE, 1)[0] == 1):
-            if frame() - t0 > 3000:
-                raise SystemExit("the demo did not start (menu route failed?)")
-            wait(10)
+        t0 = start_demo(c)
         if scr:
             print(f"[demo] plugin: {c.call('mod_cmd', name='ra_demo').get('reply', '?')}", flush=True)
         racing_at, cars, last, shot_done = None, [], None, not args.shot
@@ -148,7 +163,7 @@ def main() -> int:
     ap.add_argument("--runs", type=int, default=1, help="play it this many times and compare the digests")
     ap.add_argument("--vanilla", action="store_true")
     ap.add_argument("--hidden-window", action="store_true", help="OpenGL in a hidden window (default headless)")
-    ap.add_argument("--turbo", action="store_true", help="run faster than real time (guest timing unchanged)")
+    ap.add_argument("--turbo", action="store_true", help="run faster than real time (guest timing unchanged; headless only, a window stays at 60 frames/s)")
     ap.add_argument("--shot", action="store_true", help="screenshot halfway through the demo (build/demo_midN.png)")
     a = ap.parse_args()
     scr, label = prepare(a.demo)
