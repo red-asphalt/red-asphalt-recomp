@@ -1,0 +1,271 @@
+# Red Asphalt (SLUS-00282) - progressive function names (RA30).
+# Discover -> label here -> use PSX_FN_* from host code
+# (python ../psxrecomp/tools/new_project_layout/sync_symbols.py from recomp/).
+# See psxrecomp/docs/SYMBOLS.md. Data addresses and field offsets live in
+# src/ra/ra_state.h; evidence for both in documentation/06-game-state-map.md.
+#
+# status: confirmed = checked in a live run (behaviour observed or changed);
+#         guessed   = the matching decomp's description, not yet checked live.
+# RACE and MENUS load at the same base (0x8005DE90), so overlay names carry a
+# Race_ / Menus_ prefix and are only valid while that overlay is resident.
+# emit stays false: names only, no AOT or hook ownership.
+
+[[func]]
+pc = 0x8003DD38
+name = "BootEntry"
+emit = false
+status = "confirmed"
+note = "PS-X EXE header pc0"
+
+[[func]]
+pc = 0x80011C98
+name = "GameModeReset"
+emit = false
+status = "guessed"
+note = "decomp: resets the game record D_80099948 (career profiles: $150,000, 5 EXP, no driver or car) and mode flags"
+
+[[func]]
+pc = 0x8001D8F8
+name = "MeshRender"
+emit = false
+status = "confirmed"
+note = "track / car / prop mesh renderer; its screen-X rejects are the RA20 cull sites"
+
+[[func]]
+pc = 0x8001F8AC
+name = "OverlayLoad"
+emit = false
+status = "confirmed"
+note = "loads RACE.BIN / MENUS.BIN to 0x8005DE90"
+
+[[func]]
+pc = 0x800239EC
+name = "VBlankCallback"
+emit = false
+status = "guessed"
+note = "decomp: pad ring D_80093F0C, frame counters, task wake-up"
+
+[[func]]
+pc = 0x800344C8
+name = "DrawOTag"
+emit = false
+status = "confirmed"
+note = "SDK libgpu DrawOTag; RA20 HUD wrap"
+
+[[func]]
+pc = 0x800675BC
+name = "Race_HudFill"
+emit = false
+status = "confirmed"
+note = "fills the HUD record from the HUD car: speed, gauges, weapons, radar"
+
+[[func]]
+pc = 0x8006B094
+name = "Race_ApplyPad"
+emit = false
+status = "confirmed"
+note = "one pad entry -> car controls via button map 0x80048E10; Start pauses"
+
+[[func]]
+pc = 0x8006EFA0
+name = "Race_CameraToggleView"
+emit = false
+status = "confirmed"
+note = "Select: camera view chase <-> bumper (CamRec +0x00)"
+
+[[func]]
+pc = 0x80076DC4
+name = "Race_AiWeaponFireTest"
+emit = false
+status = "guessed"
+note = "decomp: weapon AI fire decision for one car"
+
+[[func]]
+pc = 0x8007A25C
+name = "Race_SpawnNextCar"
+emit = false
+status = "guessed"
+note = "decomp: links the next car element and starts it"
+
+[[func]]
+pc = 0x8007D764
+name = "Race_FeedPads"
+emit = false
+status = "confirmed"
+note = "feeds each frame's pad entries to Race_ApplyPad: live samples, or the demo file while 0x80054E22 is set (demo indices checked live)"
+
+[[func]]
+pc = 0x8007E91C
+name = "Race_TrackPathFill"
+emit = false
+status = "guessed"
+note = "decomp: fills the 0xF8-byte track path record for a segment"
+
+[[func]]
+pc = 0x80063628
+name = "Menus_CursorStep"
+emit = false
+status = "guessed"
+note = "decomp: steps a menu cursor"
+
+[[func]]
+pc = 0x80019564
+name = "CameraApplyProjection"
+emit = false
+status = "confirmed"
+note = "SetGeomScreen(camera +0x196), geometry offset, view matrix from +0x19C"
+
+[[func]]
+pc = 0x8006D7D8
+name = "Race_CameraUpdate"
+emit = false
+status = "confirmed"
+note = "per-frame race camera: eye = car - distance * dir + height * up (RA31)"
+
+[[func]]
+pc = 0x8006F010
+name = "Race_CameraSetView"
+emit = false
+status = "confirmed"
+note = "view switch: height / D_80054BB0 = 130 near, 180 far; calls Race_CameraSetProjection"
+
+[[func]]
+pc = 0x8006F198
+name = "Race_CameraSetProjection"
+emit = false
+status = "confirmed"
+note = "camera +0x196 / +0x198 = 250 chase, 325 bumper (field of view)"
+
+[[func]]
+pc = 0x8006F1B8
+name = "Race_CameraSetDistance"
+emit = false
+status = "confirmed"
+note = "chase distance D_80054BB4 = 399 near, 720 far; called every frame"
+
+[[func]]
+pc = 0x8006F1DC
+name = "Race_CameraNitroZoom"
+emit = false
+status = "guessed"
+note = "decomp: while boosting, eases the projection and distance in, then back"
+
+[[func]]
+pc = 0x80067B58
+name = "Menus_StatUpgradeBuy"
+emit = false
+status = "guessed"
+note = "decomp: buys the next Driving / Aggression / Tactical level with experience points (prices 0x80076F84); levels and EXP checked live"
+
+[[func]]
+pc = 0x80067C08
+name = "Menus_StatUpgradeRefund"
+emit = false
+status = "guessed"
+note = "decomp: gives back the last stat level's EXP price"
+
+[[func]]
+pc = 0x80061764
+name = "Menus_CharacterScreenInput"
+emit = false
+status = "guessed"
+note = "decomp: character screen confirm: moves the cursor or buys Driving (+0x10), Tactical (+0x12), Aggression (+0x11)"
+
+[[func]]
+pc = 0x800832D8
+name = "Race_WeaponHit"
+emit = false
+status = "confirmed"
+note = "stores a pending hit on the target body (+0x30 kind, +0x31 attacker, +0x34 damage); flags 0x10180 block it; traced at 0x80083314"
+
+[[func]]
+pc = 0x80065870
+name = "Race_CarUpdate"
+emit = false
+status = "confirmed"
+note = "per-car frame update: applies pending damage to the armour (0x80065B30), wrecks the car at 0 (0x80065B5C)"
+
+[[func]]
+pc = 0x80069A80
+name = "Race_CarWreck"
+emit = false
+status = "confirmed"
+note = "wrecks a car: body flag 2, explosion, wreck timer +0x0E = 60 (traced at 0x80069B0C)"
+
+[[func]]
+pc = 0x80069B28
+name = "Race_CarWreckUpdate"
+emit = false
+status = "confirmed"
+note = "counts the wreck down, respawns the car and counts kills / deaths in 0x80098E18[3]; first demo's two kills written at 0x80069D78"
+
+[[func]]
+pc = 0x8006A538
+name = "Race_CarReset"
+emit = false
+status = "confirmed"
+note = "resets a car; restores the armour to its maximum on respawn (traced at 0x8006A854 / 0x8006A8B8)"
+
+[[func]]
+pc = 0x8001157C
+name = "GameMainLoop"
+emit = false
+status = "guessed"
+note = "decomp asm: the phase loop over 0x800543A0 (jump table 0x800100AC); phase values checked live"
+
+[[func]]
+pc = 0x800704BC
+name = "Race_PauseMenuInput"
+emit = false
+status = "confirmed"
+note = "pause menu pad handler: cursor 0x80056498, state 0x80056494; RESTART checked live (39 frames)"
+
+[[func]]
+pc = 0x8001B3D0
+name = "FogSet"
+emit = false
+status = "confirmed"
+note = "fog distance -> 0x80054840; when nonzero sets the far colour (0x8003A340) and the GTE fog start (0x80038DE8); header writes changed the image"
+
+[[func]]
+pc = 0x8007ECFC
+name = "Race_RenderFrame"
+emit = false
+status = "confirmed"
+note = "race frame render: track fog from the header, then one MeshRender call per frame with a stack list (fntrace ra 0x8007F094)"
+
+[[func]]
+pc = 0x80079BFC
+name = "Race_StatsReset"
+emit = false
+status = "confirmed"
+note = "zeroes the race statistics 0x80098E08..0x80098E21 (kills / deaths included) at race start; traced at 0x80079C20"
+
+[[func]]
+pc = 0x8007D5D4
+name = "Race_DemoLoad"
+emit = false
+status = "confirmed"
+note = "loads SPLASH/DEMOn.SCR: record image over 0x80099948, per-frame counts and pad entries; sets 0x80054E22 (checked live for all three demos)"
+
+[[func]]
+pc = 0x8007D73C
+name = "Race_DemoFree"
+emit = false
+status = "guessed"
+note = "decomp: frees the demo file and clears 0x80054E22"
+
+[[func]]
+pc = 0x80023EE0
+name = "FileFind"
+emit = false
+status = "confirmed"
+note = "looks a file name up in the game's own file table 0x80049260 (name, LBA, size) for the selected directory; changing a table entry changed the file the game loaded (custom demos)"
+
+[[func]]
+pc = 0x80023FF4
+name = "DirSelect"
+emit = false
+status = "guessed"
+note = "decomp: finds a directory name in the 34-entry table 0x80049190 and selects it for FileFind"
+

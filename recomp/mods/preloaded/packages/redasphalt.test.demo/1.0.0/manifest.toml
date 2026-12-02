@@ -1,0 +1,22 @@
+format_version = 5
+id = "redasphalt.test.demo"
+version = "1.0.0"
+name = "Red Asphalt custom demo files (test tooling)"
+author = "Red Asphalt Recompiled"
+description = "Swaps SPLASH/DEMO0..2.SCR for files built by tools/local/demo_scr.py when RA_DEMO_FILE0..2 is set (run.py --demo-file, demo_run.py). Does nothing otherwise."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLUS-00282"
+
+[[feature]]
+id = "demo"
+name = "Custom demo files hook"
+description = "Activation hook for custom demo files; inert unless RA_DEMO_FILE0..2 is set."
+group = "Developer"
+default_enabled = true
+
+[[plugin]]
+feature = "demo"
+id = "ra.demo"

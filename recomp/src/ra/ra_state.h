@@ -1,0 +1,167 @@
+/* ra_state.h - Red Asphalt race state map (RA30), for native code and tools.
+ *
+ * Guest addresses and field offsets settled from two sources: the matching
+ * decomp's headers (carelem.h, camrec.h, race.h, race_800675BC.c,
+ * race_8006B094.c) and live runs under the debug server (read, drive,
+ * write and watch the HUD). Every entry names its evidence in
+ * documentation/06-game-state-map.md; "decomp" alone means not yet checked
+ * live. Main-EXE addresses are fixed; RACE addresses are valid only while
+ * the RACE overlay is resident (check before reading, as presentation.c does).
+ */
+#ifndef RA_STATE_H
+#define RA_STATE_H
+
+/* ---- Game flow (main small data, whole session) ------------------------ */
+#define RA_PHASE             0x800543A0u /* int: 0 boot, 1 title, 3 world menu, 11 race, 13 results */
+#define RA_PHASE_RACE        11u
+#define RA_PHASE_RESULTS     13u
+#define RA_PHASE_DEMO        8u  /* OPTIONS > DEMO race; 5 = OPTIONS after it */
+
+/* ---- Demo playback (RACE; files SPLASH/DEMO0..2.SCR) --------------------- */
+#define RA_DEMO_ACTIVE       0x80054E22u /* u8: 1 while a demo plays */
+#define RA_DEMO_FRAME_COUNTS 0x800566F0u /* s8 *: entries per frame */
+#define RA_DEMO_FRAME_INDEX  0x800566C8u /* s16 */
+#define RA_DEMO_FRAME_TOTAL  0x800566ACu /* s16 */
+#define RA_DEMO_ENTRIES      0x800566B4u /* 8-byte pad entries */
+#define RA_DEMO_ENTRY_INDEX  0x800566F8u /* s16 */
+#define RA_DEMO_ENTRY_TOTAL  0x800566A4u /* s16 */
+#define RA_SIM_STEPS         0x800549ECu /* int: pad entries / simulation steps this frame */
+
+/* ---- The game's own file table (main data; FileFind 0x80023EE0) --------- */
+#define RA_FILE_TABLE        0x80049260u /* {char name[16]; u32 lba; u32 size;}, 0x18 bytes each */
+#define RA_FILE_DIR_FIRST    0x80049218u /* s16[34]: first file index per directory */
+#define RA_RACE_STATE        0x800543A4u /* int: 6 loading, 0 flyover, 1 racing, 2 paused, 3 restarting, 5 finish, 8 over */
+#define RA_RACE_STATE_PAUSED 2u
+#define RA_RACE_STATE_RESTART 3u
+#define RA_VOLUME_EFFECTS    0x80054398u /* u16: 0..127 */
+#define RA_VOLUME_MUSIC      0x8005439Au /* u16: 0..127 */
+
+/* ---- Overlay memory (OverlayLoad 0x8001F8AC: X.SDA + X.BIN pair) --------- */
+#define RA_OVL_SDA           0x80054AA8u /* overlay small data ($gp variables) */
+#define RA_OVL_BSS           0x8005626Cu /* overlay BSS, cleared at each overlay load */
+#define RA_OVL_BIN           0x8005DE90u /* overlay code and data */
+
+/* ---- Race pause menu (RACE overlay BSS) ---------------------------------- */
+#define RA_PAUSE_MENU_STATE  0x80056494u /* int: 7 list, 2 volume, 5 tunes, 12 quit?, 1 restart chosen */
+#define RA_PAUSE_CURSOR      0x80056498u /* int: 0 CONTINUE 1 RESTART 2 VOLUME 3 RADAR 4 INDICATORS 5 TUNE 6 QUIT */
+
+/* ---- Race globals (RACE overlay unless noted) --------------------------- */
+#define RA_LAP_SECONDS       0x80054D18u /* int: current lap time, whole seconds; 0 at the line */
+#define RA_SKULL_COUNTDOWN   0x80056404u /* int: HUD skull counter, seconds; about 120 at the line */
+#define RA_HUD_CAR           0x80056520u /* struct CarElem *: the car the HUD shows (player 1) */
+#define RA_CAR_ELEMS         0x8005D9A0u /* struct CarElem[7], stride 0x38 (RACE overlay BSS) */
+#define RA_CAR_ELEM_SIZE     0x38u
+#define RA_CAR_TABLE         0x8005DB28u /* struct CarElem *[7]; null = empty slot */
+#define RA_CAR_SLOTS         7
+#define RA_CAMERA            0x800999F0u /* struct CamRec, 0x1C0 bytes (main BSS, persistent) */
+#define RA_CAM_DISTANCE_VAR  0x80054BB4u /* int: chase distance, 399 near / 720 far (RACE) */
+#define RA_CAM_HEIGHT_VAR    0x80054BACu /* int: chase height, 130 near / 180 far (RACE) */
+#define RA_BUTTON_MAPS       0x80048E10u /* 11 control presets x 9 u16 masks (18 bytes) */
+
+/* ---- Car element (CarElem, 0x38 bytes) --------------------------------- */
+#define RA_ELEM_ID           0x00u /* int: slot index */
+#define RA_ELEM_CONTROL      0x04u /* void *: human cars only; byte +0 = control preset */
+#define RA_ELEM_AI           0x08u /* void *: AI cars only */
+#define RA_ELEM_HUD          0x0Cu /* void *: HUD record (human cars only) */
+#define RA_ELEM_DIST         0x10u /* int[7]: pairwise distance to car i, -1 = not tracked */
+#define RA_ELEM_BODY         0x34u /* void *: the car body (below) */
+
+/* ---- Car body (elem +0x34, about 0x6F0 bytes, heap) --------------------- */
+#define RA_BODY_FLAGS        0x000u /* int: input flags (8 fire, 0x10 alt fire, 0x100000 nitro) */
+#define RA_BODY_ARMOUR       0x008u /* s16: armour now (HUD ARMOR bars) */
+#define RA_BODY_ARMOUR_MAX   0x00Au /* s16: armour maximum (320 on the test car) */
+#define RA_BODY_NITRO        0x00Cu /* s16: nitro charges (HUD NITRO) */
+#define RA_BODY_WRECK_TIMER  0x00Eu /* s16: 60 at a wreck, 30 after the respawn, counts down */
+#define RA_BODY_RANK         0x01Cu /* u8: race position, 1 = leader (HUD RANK) */
+#define RA_BODY_LAPS_TO_GO   0x01Du /* u8: decrements at each start-line crossing */
+#define RA_BODY_TO_LINE      0x022u /* s16: segments left to the start line in this lap */
+#define RA_BODY_TO_FINISH    0x024u /* s16: segments left to the finish; ranks sort by it */
+#define RA_BODY_WEAPON1      0x028u /* RaceWeapon *: first weapon slot */
+#define RA_BODY_WEAPON2      0x02Cu /* RaceWeapon *: second weapon slot */
+#define RA_BODY_HIT_KIND     0x030u /* s8: pending hit's weapon kind, -1 none */
+#define RA_BODY_HIT_ATTACKER 0x031u /* s8: attacker's car slot of the last hit */
+#define RA_BODY_LAST_KIND    0x033u /* s8: weapon kind of the last hit */
+#define RA_BODY_HIT_DAMAGE   0x034u /* s16: pending damage */
+#define RA_BODY_TARGET       0x040u /* s8: L1 target slot (decomp: lane), -1 none */
+#define RA_BODY_DRIVE        0x360u /* CarDrive block (race.h) */
+#define RA_BODY_SPEED        0x466u /* s16: speed; HUD shows speed * 360000 / 369600 */
+#define RA_BODY_ENGINE       0x468u /* s16: engine revs (rises with throttle) */
+#define RA_BODY_POS          0x47Cu /* int[3]: world position x, y, z */
+#define RA_BODY_POS_PREV     0x48Cu /* int[3]: position copy (decomp: motion) */
+#define RA_BODY_FORWARD      0x4B4u /* int[3]: forward unit vector (4096 = 1.0) */
+#define RA_BODY_SIDE         0x4D4u /* int[3]: side unit vector */
+#define RA_BODY_ENGINE_MAX   0x506u /* s16: engine gauge maximum (250 on the test car) */
+#define RA_BODY_GEAR         0x50Au /* u8: gear, 0 .. 4 */
+
+/* ---- Live weapon record (RaceWeapon, 0x80 bytes, 15 at RACE 0x80059808) - */
+#define RA_WEAPONS           0x80059808u
+#define RA_WEAPON_TYPE       0x00u /* int: weapon kind, row of D_80087870[20] */
+#define RA_WEAPON_DAMAGE     0x08u /* u16: damage per hit (x1.5 when +0x12 is set) */
+#define RA_WEAPON_AMMO       0x0Au /* s16: decomp name; 5..31 by kind, unchanged when firing */
+#define RA_WEAPON_CHARGE     0x13u /* s8: 0 .. 100; drops by the cost when fired, recharges */
+#define RA_WEAPON_COST       0x14u /* s8: charge per use (Fazer 5, Optical 100) */
+#define RA_WEAPON_OWNER      0x20u /* s8: owner's car slot */
+
+/* ---- Kills and deaths (main BSS) ---------------------------------------- */
+#define RA_KILLS_P1          0x80098E18u /* s16: wrecks credited to player 1 (HUD KILLS) */
+#define RA_KILLS_P2          0x80098E1Au /* s16: wrecks credited to player 2 */
+#define RA_DEATHS_P1         0x80098E1Cu /* s16: player 1's wrecks */
+#define RA_SLOT_P1           0x80054AA0u /* int: player 1's car slot (0) */
+#define RA_SLOT_P2           0x800549E8u /* int: player 2's car slot (1) */
+
+/* ---- Track data (RACE) -------------------------------------------------- */
+#define RA_TRACK_HEAD        0x800566A0u /* TrackHead *: 0x188-byte header of the track pack */
+#define RA_TRACK_SEGS        0x800566F4u /* TrackSeg *: segment table, 0x3C bytes each */
+#define RA_TRACK_LINKS       0x800565FCu /* s16 pairs: junctions (pit lane in / out) */
+#define RA_HEAD_SEG_COUNT    0x12u /* u16 */
+#define RA_HEAD_COLOURS      0x20u /* RGBx table */
+#define RA_HEAD_FOG          0x80u /* {u16 colour index, u16 fog distance}[k] */
+#define RA_SEG_SIZE          0x3Cu
+#define RA_SEG_KIND          0x00u /* u8: 0 road, 64 corner, 8 pit lane, 1 end */
+#define RA_SEG_NEXT          0x04u /* s16 */
+#define RA_SEG_PREV          0x06u /* s16 */
+#define RA_SEG_TO_LINE       0x08u /* u16: segments to the start line */
+#define RA_SEG_LEFT          0x0Cu /* int[3]: left edge point */
+#define RA_SEG_RIGHT         0x1Cu /* int[3]: right edge point */
+#define RA_FOG_NOW           0x80054840u /* u16: fog distance in use (main; rewritten every frame) */
+
+/* ---- Camera record (CamRec) --------------------------------------------- */
+#define RA_CAM_VIEW          0x000u /* u8: 1 near chase, 2 far chase, 0 bumper; Select cycles 1 -> 0 -> 2 */
+#define RA_CAM_CAR           0x158u /* void *: followed car body; writing it moves the view */
+#define RA_CAM_PROJECTION    0x196u /* s16: GTE screen distance (field of view): 250 chase, 325 bumper */
+#define RA_CAM_PROJECTION_REST 0x198u /* s16: its resting value (nitro zoom eases away and back) */
+#define RA_CAM_FROM          0x19Cu /* int[3]: eye */
+#define RA_CAM_TO            0x1A8u /* int[3]: look-at point */
+#define RA_CAM_ROLL          0x1B4u /* int: roll (GsRVIEW2 rz) */
+
+/* ---- Career profile (game record, main BSS) ------------------------------ */
+#define RA_GAME_RECORD       0x80099948u /* 0x98 bytes: header + two 0x40-byte profiles */
+#define RA_REC_WORLD         0x00u /* int: world, 0 Los Angeles (demos: 0, 1, 2) */
+#define RA_REC_RACES_DONE    0x04u /* s16: races done; +1 when the results screens are left */
+#define RA_REC_PROFILE_P1    0x0Cu /* profile of player 1 (MENUS pointer 0x80054B2C) */
+#define RA_REC_PROFILE_P2    0x4Cu /* profile of player 2, same layout */
+#define RA_PROF_CASH_K       0x00u /* u16: cash in thousands (150 at the start) */
+#define RA_PROF_EXP          0x02u /* u16: experience points (5 at the start) */
+#define RA_PROF_DRIVING      0x04u /* u8: Driving level 0..8 (screen shows +1) */
+#define RA_PROF_AGGRESSION   0x05u /* u8: Aggression level 0..8 */
+#define RA_PROF_TACTICAL     0x06u /* u8: Tactical level 0..8 */
+#define RA_PROF_POINTS       0x08u /* int: chaos points */
+#define RA_PROF_POINTS2      0x0Cu /* u32: chaos points, second copy */
+#define RA_PROF_CAR_SEL      0x10u /* u8: selected car (decomp) */
+#define RA_PROF_INDICATORS   0x12u /* u8: pause menu INDICATORS option (1 default) */
+#define RA_PROF_RADAR_ALL    0x13u /* u8: pause menu RADAR option: radar shows every car (checked live) */
+#define RA_PROF_DRIVER       0x18u /* int: driver, -1 none (0 Handsome Jack Bloodwheel) */
+#define RA_PROF_CAR_OWNED    0x20u /* int: owned car, -1 none (0 BOMBACK) */
+#define RA_PROF_OPTIONS      0x24u /* int[6]: probably car upgrade levels (demos: 3,3,3,3,3,0) */
+
+/* ---- Results screen (MENUS phase; RACE pointers live here during a race) -- */
+#define RA_RES_CASH_PRIZE_K  0x80056288u /* int: CASH PRIZE shown, thousands */
+#define RA_RES_CASH_BONUS_K  0x8005628Cu /* int: CASH BONUS shown, thousands */
+#define RA_RES_LAP_BONUS_K   0x80056290u /* int: LAP BONUS shown, thousands */
+#define RA_RES_KILLS_SHOWN   0x80056298u /* int: KILLS shown (counts up to RA_KILLS_P1) */
+#define RA_RES_DEATHS_SHOWN  0x8005629Cu /* int: DEATHS shown (counts up to RA_DEATHS_P1) */
+#define RA_RES_EXP_EARNED    0x800562A0u /* int: EXP. POINTS earned */
+#define RA_RES_POINTS_NEEDED 0x800562A4u /* int: POINTS NEEDED TO ADVANCE */
+#define RA_STAT_PRICES       0x80076F84u /* MENUS int[8]: EXP price of the next level */
+
+#endif

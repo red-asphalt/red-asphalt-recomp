@@ -1,0 +1,46 @@
+{
+  "format_version": 1,
+  "game": {
+    "name": "Red Asphalt",
+    "id": "SLUS-00282",
+    "boot_exe": "SLUS_002.82"
+  },
+  "marketing": {
+    "description": "",
+    "publisher": "Interplay",
+    "year": "1997",
+    "region": "USA",
+    "players": 2
+  },
+  "rom_identity": {
+    "cue_name": "Red Asphalt(NTSC).cue",
+    "bin_name": "Red Asphalt(NTSC).img",
+    "track_counts": [
+      10
+    ],
+    "require_cue": true,
+    "data_track": {
+      "size": 743777664,
+      "md5": "b9963a90cfc33186f31b815661be8fc5",
+      "sha1": "e390a2f5ecf3e1923fa85032df8f6519a4908f34",
+      "crc32": "4dc5b507"
+    },
+    "disc_fp": "1ac18a80c64098d65d6d33f50dff08132fb75330b74a49ba5697cc2a1a23910a"
+  },
+  "exe": {
+    "load_address": "0x80010000",
+    "entry_pc": "0x8003DD38",
+    "text_size": "0x00044800",
+    "stack_base": "0x801FFFF0"
+  },
+  "seeds": {
+    "count": 671,
+    "source": "boot_exe_jal"
+  },
+  "warnings": [],
+  "notes": [
+    "entry_pc/load_address/text_size/stack_base taken from PS-X EXE header.",
+    "seeds are first-pass boot-EXE JAL targets (+ entry); expect to grow as overlays / runtime paths are discovered.",
+    "required_disc_fp is psxrecomp-toc-v1 (matches runtime DiscIdentity)."
+  ]
+}

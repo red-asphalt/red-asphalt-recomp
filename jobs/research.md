@@ -1,0 +1,121 @@
+# Research jobs
+
+## RA30 - Game state map
+
+From the decomp's evidence (unit headers `main.h`, `race.h`, `menus.h`,
+`carelem.h`, `camrec.h`, `racepath.h` and behaviour notes), write a map of
+the race state: car records, the player car, race progress, the camera
+record, and the per-phase SDA reuse at `0x80054AA8`. Write it to
+`documentation/` with addresses keyed by unit, plus a matching `symbols.toml`
+entry per settled name.
+
+### Status (2026-12-01)
+
+- Race pass: [documentation/06-game-state-map.md](../documentation/06-game-state-map.md),
+  `recomp/src/ra/ra_state.h`, `recomp/symbols.toml` (14 functions, 6
+  confirmed live), live reader `recomp/tools/local/race_state.py`.
+- Proved live: car table and HUD car, armour, nitro, rank, laps to go,
+  speed, gear, position, weapon charge, lap seconds, skull counter, camera
+  view and followed car, control preset 0.
+- Open: kills, weapon 1 firing, L1 / L2 / R2 actions, menus, the SDA reuse
+  at `0x80054AA8`; two decomp labels to report (see the document).
+
+### Status (2026-12-02): career pass
+
+- Mapped the game record `0x80099948`: per-player profile (cash in
+  thousands, experience points, Driving / Aggression / Tactical levels with
+  their titles, chaos points, driver, owned car, radar flag) and the
+  results-screen counters (prize, bonuses, EXP earned, points needed).
+- Proved by a menu route with a capture after every press and one race won
+  from a race-start state; writes checked on the results screen.
+- Tweak panel: a "Career (player 1)" group (cash, EXP, the three stats,
+  points, radar flag).
+- Correction: the decomp's profile `cash` (+0x02) is experience points.
+- Open: kill / death counters (weapons pass), the six option words.
+
+### Status (2026-12-02): weapons and damage pass
+
+- Damage path traced: `Race_WeaponHit` stores a pending hit (kind,
+  attacker slot, damage), `Race_CarUpdate` applies it, `Race_CarWreck` /
+  `Race_CarWreckUpdate` wreck, respawn and count; armour restored by
+  `Race_CarReset`.
+- Kills / deaths: `0x80098E18` (P1 kills), `0x80098E1A` (P2 kills),
+  `0x80098E1C` (P1 deaths); written values showed on the HUD tally and the
+  results screen.
+- Weapon record: damage per hit +0x08, charge cost +0x14, owner +0x20.
+  BOMBACK: Fazer (kind 5) and Optical (kind 13). Weapon 1 does fire
+  (pass 1 said it did not).
+- Tweak panel: weapon damage and cost, kills and deaths.
+- Open: L1 needs a targeting weapon; kind-to-name mapping; flags 0x80 /
+  0x100 / 0x10000.
+
+### Status (2026-12-02): game flow pass
+
+- Phase word `0x800543A0` (0 boot, 1 title, 3 world menu, 11 race, 13
+  results) and the full race-state list (3 restarting, 5 finish, 8 over).
+- Pause menu mapped (`Race_PauseMenuInput`): cursor, state, volumes; its
+  RADAR / INDICATORS options are profile +0x1F / +0x1E.
+- RESTART exists in the original and takes 39 frames (no reload): the RA27
+  entry point.
+- Overlay memory layout: SDA `0x80054AA8`, BSS `0x8005626C` (cleared per
+  load), BIN `0x8005DE90`; the race tables live in RACE's BSS.
+- Open: untried phases (two-player, trial, load / save), QUIT.
+
+### Status (2026-12-02): track pass
+
+- Track pack: header `0x800566A0` (segment count, colour table, fog
+  entries), segment table `0x800566F4` (0x3C bytes: kind, flags, next /
+  prev, distance to the line, edges, up vector). L.A. track 1: 249-segment
+  lap plus a pit lane (249..263) joined through `0x800565FC`.
+- Correction: car body +0x22 / +0x24 are segments left to the line / to
+  the finish (rank order), not a segment number.
+- Fog: `FogSet` (`0x8001B3D0`) from the header each frame; writes changed
+  the image (RA24 input). Draw range still open (in `Race_RenderFrame`).
+- Tweak panel: Track group (fog distance and colour index) via a new
+  `track` base.
+
+### Status (2026-12-02): demo (owner tip)
+
+- OPTIONS > DEMO plays recorded races (phase 8). The first demo scores two
+  kills at fixed frames: the live write trace caught both increments in
+  `Race_CarWreckUpdate` (now confirmed) and the reset in
+  `Race_StatsReset` (`0x80079BFC`). It is the reproducible kill test.
+- Demo format decoded (`Race_DemoLoad` / `Race_FeedPads`): record image,
+  per-frame entry counts, 8-byte pad entries; all three files parse
+  exactly, and all three demos played in order with the playback indices
+  matching the files. Record +0x00 is the world (corrected).
+- Open: the names of worlds 1..4.
+
+### Status (2026-12-02): custom demos
+
+- `demo_scr.py` (decode / export / build from scripts), `demo_run.py`
+  (play + end-state digest), `run.py --demo-file`, plugin `src/ra/demo.c`
+  (package `redasphalt.test.demo`, inert without the option).
+- Found: the game's own file table (`0x80049260`, `FileFind`
+  `0x80023EE0`); disc-file relocation needs its entry updated.
+- Checked: custom script played to its exact length, two runs identical
+  (headless and OpenGL), a no-input control stayed on the line; tests in
+  `recomp/tests/tools/test_demo_scr.py`.
+
+## RA31 - Chase camera
+
+Locate the chase-camera computation (camera record, `camrec.h`) and its
+parameters: distance, height, look-ahead, FOV. Prerequisite for RA20 and any
+camera options.
+
+### Status (2026-12-01)
+
+- Mapped in documentation/06-game-state-map.md (Chase camera): distance
+  `0x80054BB4` (399 / 720), height `0x80054BAC` (130 / 180), screen
+  distance camera +0x196 (250 chase, 325 bumper), the per-frame camera
+  `0x8006D7D8` and its three setters.
+- Options: `run.py --camera-distance PCT --camera-height PCT --camera-fov DEG`
+  (`recomp/src/ra/camera.c`, Modernized only, nothing registered at the
+  original values). Verified from a fresh boot with screenshots.
+- Tweak panel (`run.py --tweak`, `tools/local/tweak.py` + `tweak_vars.toml`):
+  live sliders for the camera and the mapped variables. Tested against a
+  race: reads all 28 rows, writes take effect, Lock holds a value, the
+  camera command changes distance, height and FOV at once.
+- Open: choose Modernized defaults with the owner; check edge pop-in at
+  wide fields of view (the track renderer may cull by angle); look-ahead
+  of the chase views (computed through the track probe, not a constant).

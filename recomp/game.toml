@@ -1,0 +1,110 @@
+# Red Asphalt (USA, SLUS-00282) - title configuration for PSXRecomp.
+#
+# Identity, digests and the TOC fingerprint were autofilled by
+# psxrecomp/tools/new_project_layout/probe_disc.py from the owned dump
+# (CloneCD .img/.ccd/.sub with a 10-track .cue: data track + 9 CD-DA tracks).
+# Re-run tools/local/build.py --reprobe after changing the reference dump.
+
+[game]
+name = "Red Asphalt"
+id = "SLUS-00282"
+players = 2
+exe = "disc/SLUS_002.82"
+disc = "disc/Red Asphalt(NTSC).cue"
+# PS-X EXE header: pc0 0x8003DD38, t_addr 0x80010000, t_size 0x44800.
+load_address = "0x80010000"
+entry_pc = "0x8003DD38"
+text_size = "0x00044800"
+stack_base = "0x801FFFF0"
+
+# Digests are for the whole CloneCD image (all tracks share one .img file).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "Red Asphalt(NTSC).img"
+cue_name = "Red Asphalt(NTSC).cue"
+boot_exe = "SLUS_002.82"
+known_sizes = [743777664]
+known_md5 = [
+  "b9963a90cfc33186f31b815661be8fc5",
+]
+known_sha1 = [
+  "e390a2f5ecf3e1923fa85032df8f6519a4908f34",
+]
+known_crc32 = [
+  "4dc5b507",
+]
+
+[recompiler]
+# Merged seed list: disc-probe JAL targets + the matching decomp's function
+# boundaries (975 main-EXE entries) + runtime discoveries (seeds/extra_seeds.txt).
+# Regenerate with tools/local/import_decomp.py; never edit ghidra_funcs.txt.
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "Red Asphalt Recompiled"
+memcard_dir = "saves"
+debug_port = 4470
+# Red Asphalt streams two code overlays into 0x8005DE90 (RACE.BIN, MENUS.BIN),
+# loaded by the main-EXE overlay loader at 0x8001F8AC. The SDA window
+# 0x80054AA8..0x80056263 is repurposed between them (RACE.SDA / MENUS.SDA).
+# Both are whole, unrelocated file images, so the native cache converges fast.
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+# RA21 Modernized look: 4x internal resolution (960 lines; sharper polygon
+# edges in races, 2D screens unchanged) with xBR texture upscaling (sharp,
+# smoothed edges, no blur; owner's choice 2026-11-30). The player's saved
+# settings win over these; run.py --vanilla forces native 1x, nearest and no
+# PGXP through the environment. Bilinear blurs the 2D menus and HUD; "stable"
+# equals nearest here (no PGXP provenance); the original sampling is
+# run.py --texture-filter nearest. PGXP vertex/texture
+# correction stays off: without PGXP-built renderers it reaches about 13% of
+# vertices and 3% of textured triangles (RA21 evidence, jobs/graphics.md).
+internal_resolution = "4x"
+texture_filtering = "xbr"
+# Opening window: 1280 wide, so 1280x720 at 16:9 and 1280x960 at 4:3 (owner's
+# choice 2026-12-01). The player's saved window_width wins over this.
+window_width = 1280
+
+# RA20 Modernized widescreen. Inert at 4:3 (Vanilla and --widescreen off).
+# The ra.widescreen plugin (mods/preloaded) selects the aspect; the runtime
+# then renders the wider view natively (no squash, 1:1 present).
+# gte_game_mode treats frames with a 3D world (the race) as gameplay, so the
+# front end, movies and other 2D screens stay 4:3.
+[widescreen]
+gte_game_mode = true
+
+# Main-EXE mesh renderer func_8001D8F8 (track, cars, props) trivially rejects a
+# polygon when every projected vertex is left of x=0 or right of x=320. In the
+# wide view that culled polygons in the revealed side columns, so geometry there
+# popped in and out. Widened to the wide edges (identity at 4:3). Quads: SX0 is
+# 0x5C(s0), SX1..3 at 0x08/0x10/0x18(s1); triangles: SX0..2 at 0x08/0x10/0x18(s1).
+[widescreen.cull]
+bgez_sites = [
+  "0x8001DEE4", "0x8001DEF4", "0x8001DF04",   # quad: bgez SX0/SX1/SX2, keep
+  "0x8001E454", "0x8001E464",                 # tri:  bgez SX0/SX1, keep
+]
+bltz_sites = [
+  "0x8001DF14",                               # quad: bltz SX3, reject
+  "0x8001E474",                               # tri:  bltz SX2, reject
+]
+slti_sites = [
+  "0x8001DEE8", "0x8001DF24", "0x8001DF38", "0x8001DF4C", "0x8001DF60",  # quad: slti v0,v0,0x140
+  "0x8001E458", "0x8001E484", "0x8001E498", "0x8001E4AC",                # tri:  slti v0,v0,0x140
+]
+
+[controller]
+# Digital pad by default so an off-centre analog stick cannot inject a held
+# direction into the menus. The game supports analog wheels natively
+# (MENUS CTCONFIG calibration, MENUS 0x800705C4).
+default_mode = "digital"
+
+# Online mount gate: digests + track count + TOC fingerprint (docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 10
+required_disc_fp = "1ac18a80c64098d65d6d33f50dff08132fb75330b74a49ba5697cc2a1a23910a"

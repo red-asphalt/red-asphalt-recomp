@@ -1,0 +1,61 @@
+# Modernization jobs
+
+The canonical backlog for Red Asphalt Recompiled. Job descriptions and
+acceptance criteria are in [`jobs/`](jobs/). Work happens one selected job at
+a time and is logged in `jobs/log-YYYY-MM.md`.
+
+## Vision
+
+A native Windows (and later Linux/macOS) Red Asphalt that:
+
+1. **Plays the original faithfully** (Vanilla): the recompiled game, unchanged.
+2. **Grows readable source function by function** (the hybrid bridge): each
+   guest function can move from generated C to a native port written from the
+   matching decomp, verified against the original by differential testing,
+   until the game logic is readable C.
+3. **Adds a Modernized profile on top**: widescreen, high resolution, smooth
+   presentation, modern controls and quality-of-life options. Vanilla stays
+   one flag away.
+
+## Rules
+
+- Status values: `Ready`, `In progress`, `Review` (implemented, awaiting
+  acceptance), `Done`, `Blocked`, `Research`.
+- A job is `Done` only after its acceptance criteria pass and the user accepts
+  it. Record the evidence (commands, counts, captures) in the job log.
+- Native-port jobs follow AGENTS.md "Native ports: rules"; checks prove
+  exercised paths only.
+- Enhancements never change Vanilla.
+
+## Jobs
+
+| ID | Category | Job | Status |
+| --- | --- | --- | --- |
+| RA01 | project | Windows bootstrap: repo layout, pinned framework, build.py/run.py, first boot | Review |
+| RA02 | project | Native RACE/MENUS from first visit: AOT overlay profile from disc + decomp entry points | Ready |
+| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | Ready |
+| RA04 | project | CI: tools and host tests on Windows and Linux (no disc) | Ready |
+| RA05 | project | Linux and macOS build validation | Ready |
+| RA06 | project | Player release: bundled zip, recomp-ui first-run disc picker | Ready |
+| RA10 | bridge | Native-port pipeline: registry, differential checker, oracle tests; first two geometry ports | Review |
+| RA11 | bridge | Hot-function census: rank guest functions by host time in a race, joined with decomp state | Ready |
+| RA12 | bridge | Port RACE collision and physics leaf routines (guarded overlay ports) | Ready |
+| RA13 | bridge | Compile decomp NON_MATCHING port bodies in place (psx_mem API, guest-call thunks) | Research |
+| RA14 | bridge | Validation for impure ports (callee record/replay, lockstep) | Research |
+| RA15 | bridge | Coverage report: decomp state x native ports x runtime reach | Ready |
+| RA20 | graphics | Widescreen 16:9 (races native-wide, HUD at the wide edges; edge culling audit, 2P open) | Review |
+| RA21 | graphics | Internal resolution and texture filtering presets | Review (Modernized 4x xBR, Vanilla 1x nearest; nearest option) |
+| RA22 | graphics | Higher frame rate: race sim is fixed-step at 30 frames/s; 60 needs interpolation | Parked (owner: stay at 30, 2026-11-30) |
+| RA23 | controls | Modern input: SDL gamepads with analog steering, keyboard map, rumble | Ready |
+| RA24 | graphics | Draw distance and fog research | Research |
+| RA25 | audio | CD-DA music and mix quality | In progress (race music restored; looping, volume, mix open) |
+| RA26 | qol | Fast loads and intro/FMV skip | Review (Modernized CD reads 8x: race load 11.9 -> 4.7 s; movies already skip with Start) |
+| RA27 | qol | Quick restart race and pause-menu options | Research (the original pause menu's RESTART restarts in 39 frames; a shortcut can drive it) |
+| RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Research |
+| RA30 | research | Game state map: cars, race state, camera, from decomp evidence | In progress (race, career, weapons / kills, game flow and track passes done: documentation/06-game-state-map.md; track draw range, two-player / trial paths open) |
+| RA31 | research | Chase camera research (distance, height, FOV) | Review (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
+
+Details and acceptance criteria: [project](jobs/project.md),
+[bridge](jobs/bridge.md), [graphics](jobs/graphics.md),
+[controls](jobs/controls.md), [audio](jobs/audio.md), [qol](jobs/qol.md),
+[multiplayer](jobs/multiplayer.md), [research](jobs/research.md).

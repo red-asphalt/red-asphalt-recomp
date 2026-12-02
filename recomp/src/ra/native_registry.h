@@ -1,0 +1,97 @@
+/* native_registry.h - native C ports of individual Red Asphalt guest functions.
+ *
+ * The hybrid model (documentation/01-architecture-and-roadmap.md):
+ *
+ *   generated C (PSXRecomp)  runs every function by default, never hand-edited
+ *   native port (this layer) replaces ONE guest function with readable C,
+ *                            ported from the matching decomp's reconstructed C
+ *                            (matched or NON_MATCHING port body), and is
+ *                            verified against the original by diffcheck.c
+ *
+ * A port is a function `int fn(CPUState *cpu)` with the func_override ABI:
+ * arguments in cpu->gpr[4..7] (5th+ at $sp+16...), result in cpu->gpr[2],
+ * return 1 when it completed every caller-visible effect, or 0 to DECLINE
+ * (the original runs) - and a decline must leave guest state untouched, so
+ * ports validate every guest span and every special case before their first
+ * write.
+ *
+ * Ports are listed in RA_NATIVE_PORTS (native/ports.def) and selected at run
+ * time:
+ *   RA_PROFILE=vanilla        no ports, no enhancements (faithful original)
+ *   RA_NATIVE=0|off           Modernized without native ports
+ *   RA_NATIVE=all (default)   every accepted port (not RA_PORT_OPT_IN ones)
+ *   RA_NATIVE=everything      every port, including opt-in ones
+ *   RA_NATIVE=0x8001448C,...  only the listed addresses or names
+ *   RA_NATIVE_CHECK=N         differential check: every call for the first
+ *                             RA_NATIVE_CHECK_WARMUP (default 4096) calls of
+ *                             each port, then every Nth call (N>=1; 0 = off)
+ */
+#ifndef RA_NATIVE_REGISTRY_H
+#define RA_NATIVE_REGISTRY_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct CPUState;
+typedef int (*RANativeFn)(struct CPUState *cpu);
+
+/* The port performs no guest calls, no device I/O and no syscalls: running
+ * it and then the original from the same state is harmless, so it can be
+ * differentially checked. Ports without this flag are never checked. */
+#define RA_PORT_PURE 0x1u
+/* Not yet accepted (no in-game differential check over exercised calls):
+ * registered only when named in RA_NATIVE or with RA_NATIVE=everything. */
+#define RA_PORT_OPT_IN 0x2u
+
+typedef struct RANativePort {
+    uint32_t    address;        /* guest entry (KSEG0) */
+    const char *unit;           /* "main", "menus" or "race" (overlay identity) */
+    const char *name;           /* readable name (func_XXXXXXXX alias in decomp) */
+    const char *decomp_source;  /* decomp file the port was written from */
+    RANativeFn  fn;
+    uint32_t    credit;         /* guest cycles charged per handled call */
+    uint32_t    flags;          /* RA_PORT_* */
+    uint32_t    dead_stack;     /* bytes below entry $sp the ORIGINAL uses as
+                                   its frame; excluded from the RAM compare */
+    uint32_t    guard[2];       /* first two original instruction words:
+                                   residency guard (overlays share addresses) */
+} RANativePort;
+
+/* Per-port counters (emulation thread only). */
+typedef struct RANativeStats {
+    uint64_t calls, handled, declined;
+    uint64_t checked, check_match, check_diverged, check_declined;
+    uint64_t orig_cycles_total, orig_cycles_samples;
+    uint32_t orig_cycles_min, orig_cycles_max;
+} RANativeStats;
+
+void ra_native_register_all(void);
+int  ra_native_enter(const RANativePort *port, struct CPUState *cpu);
+void ra_native_write_report(void);
+
+/* First divergences, kept for ra_native_report.json ("divergences"). */
+#define RA_DIVERGENCE_LOG 16
+typedef struct RADivergence {
+    const char *port;
+    uint64_t call;
+    uint32_t args[4], sp, ra;
+    int reg;                     /* first differing strict register, or -1 */
+    uint32_t reg_native, reg_original;
+    uint32_t ram_addr;           /* first differing byte address, or 0 */
+    uint32_t ram_bytes;          /* differing byte count (RAM, outside the dead frame) */
+    int decline_changed_state;
+} RADivergence;
+extern RADivergence g_ra_divergences[RA_DIVERGENCE_LOG];
+extern int g_ra_divergence_count;
+
+/* diffcheck.c */
+int  ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu);
+void ra_diffcheck_init(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

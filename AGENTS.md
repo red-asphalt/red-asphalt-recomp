@@ -1,0 +1,101 @@
+# Agent instructions
+
+Red Asphalt (USA, SLUS-00282) native PC recompilation, built on PSXRecomp.
+Companion project: the matching decompilation at `$RA_DECOMP_ROOT` (default
+`D:/Projects/RED-ASPHALT-PSX-decomp`), a separate repository with its own
+rules. Never edit it from this repository.
+
+Read first: `README.md`, `documentation/00-status.md`,
+`documentation/01-architecture-and-roadmap.md`, and the job board
+`MODERNIZATION_JOBS.md`.
+
+## What this tree is
+
+- `recomp/` is the title project root (CMake, `game.toml`, title code, tools,
+  tests). `recomp/psxrecomp` and `recomp/recomp-ui` are pinned upstream
+  submodules. Framework changes live only in
+  `recomp/patches/red-asphalt-framework.patch`, which `build.py` applies.
+- `recomp/generated/` is the recompiler's output, produced locally from the
+  player's disc. It is never committed and **never hand-edited**.
+- `recomp/src/ra/` is title code: profile selection, the native-port registry,
+  the differential checker, guest-memory access, native ports and enhancements.
+- `game/` holds the player's disc. Only `game/README.md` is tracked.
+
+## The three code tiers
+
+Every guest function runs in exactly one tier at a time:
+
+1. **Generated** - PSXRecomp's translation of the original MIPS (default).
+2. **Native port** - readable C in `recomp/src/ra/native/`, ported from the
+   decomp's matched C or NON_MATCHING port body, listed in
+   `recomp/src/ra/native/ports.def`, selected at run time (`RA_NATIVE`).
+3. **Enhancement** - intentional behavior changes (Modernized profile only).
+   They must never be confused with ports: a port claims equivalence, an
+   enhancement claims a deliberate difference.
+
+## Native ports: rules
+
+- Port only from evidence: the decomp's matched C (preferred), a NON_MATCHING
+  body with its recorded review, or the original instructions. Cite the decomp
+  file and address in the port's header comment and in `ports.def`.
+- Key every port by unit (main | menus | race) AND address. MENUS and RACE
+  overlay code share addresses, so set the residency guard words to the
+  original's first two instruction words.
+- Follow the C abstract-machine order of the source, including re-reads after
+  stores (outputs may alias inputs). Use `guest_mem.h` wraparound helpers; title
+  sources build with `-fwrapv`.
+- Declines must leave guest state untouched. Validate every guest span and
+  detect special divisions (`x / 0`, `INT_MIN / -1`) before the first store.
+- A port is accepted only after:
+  1. the host oracle test (`ra-native-test`: port vs the decomp's own C on
+     randomized and edge inputs) passes with 0 failures, and
+  2. an in-game differential run (`run.py --check 1`, then a sampled soak)
+     reports `check_diverged == 0` with a nonzero `checked` count over the
+     exercised paths, and
+  3. the negative control (`run.py --check 1 --fault`) is detected.
+  Record the counts in the job log. Checks prove exercised paths, not all
+  paths; say so.
+- Only `RA_PORT_PURE` ports (no guest calls, no device I/O) may be checked.
+  Impure ports need their own validation plan before they are enabled by
+  default.
+- Calibrate `credit_cycles` from the `original_cycles.avg` that a check run
+  writes to `ra_native_report.json`.
+
+## Game work
+
+- Modernized is the default profile. Vanilla (`run.py --vanilla`,
+  `RA_PROFILE=vanilla`) registers nothing and must stay exactly the recompiled
+  original.
+- Never hand-edit generated recompilation C, overwrite original media, or use
+  the player's memory cards. Use test copies for automated runs.
+- Prefer headless or hidden-window diagnostic runs with the debug server
+  (`run.py --debug`, `tools/local/rdbg.py`). Close a running game before a
+  build.
+- Seeds come from `recomp/tools/local/import_decomp.py`. Add runtime
+  discoveries to `recomp/seeds/extra_seeds.txt`, never to `ghidra_funcs.txt`.
+
+## Job board
+
+`MODERNIZATION_JOBS.md` is the canonical backlog. Job descriptions are in
+`jobs/<category>.md`. The dated session log is `jobs/log-YYYY-MM.md`. Asking
+for the job list does not start a job. Implement and test the selected job,
+then present it for review. Do not commit or push unless the user asks.
+
+## Git
+
+- Never commit retail media, BIOS, memory cards, `recomp/generated/`, build
+  output, captures, `research/`, or anything under `game/` except its README.
+- Small, exact native ports of individual routines are tracked title code.
+  Keep them narrow and purpose-built.
+- After framework edits, run `python recomp/tools/local/export_framework_patch.py`
+  and then `--check`.
+- Line endings: this repository and its submodules use `core.autocrlf=false`
+  (LF). Shell scripts and the framework's source hashes break under CRLF.
+
+## Writing
+
+- Use plain ASCII hyphen-minus `-`; no Unicode dashes in tracked text.
+- Do not quote the user in tracked files. Write `User accepted.` for
+  acceptance and paraphrase decisions in neutral technical wording.
+- Never write a personal home directory or account name into tracked files.
+  Use repository-relative paths, `~/`, or environment variables.

@@ -1,0 +1,22 @@
+format_version = 5
+id = "redasphalt.qol.loading"
+version = "1.0.0"
+name = "Red Asphalt fast loading (Modernized)"
+author = "Red Asphalt Recompiled"
+description = "Shortens Red Asphalt's loading screens in the Modernized profile: CD data reads 8x faster (movies and CD music keep authentic timing). run.py --fast-loads off restores authentic loading. The plugin does nothing in Vanilla."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLUS-00282"
+
+[[feature]]
+id = "loading"
+name = "Modernized fast loading hook"
+description = "Activation hook for the Modernized fast-loading option; inert unless that option is on."
+group = "Quality of Life"
+default_enabled = true
+
+[[plugin]]
+feature = "loading"
+id = "ra.loading"

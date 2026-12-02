@@ -1,0 +1,28 @@
+# Claude Code instructions
+
+Follow [AGENTS.md](AGENTS.md); it is the single source of agent rules for this
+repository. The `/continue-red-asphalt-recomp` skill lists the job board and
+waits for a choice.
+
+Quick commands (from the repository root, Windows PowerShell or Git Bash):
+
+```text
+python recomp/tools/local/build.py --jobs 12          # generate + build
+python recomp/tools/local/build.py --test             # + host oracle tests
+python recomp/tools/local/run.py                      # play (Modernized)
+python recomp/tools/local/run.py --vanilla            # play the original
+python recomp/tools/local/run.py --widescreen off     # Modernized at 4:3 (default 16:9)
+python recomp/tools/local/run.py --texture-filter nearest # original texture look (Modernized default xbr, 4x)
+python recomp/tools/local/run.py --camera-distance 120 --camera-fov 75 # chase camera (percent / degrees)
+python recomp/tools/local/build.py --overlays         # + compile captured overlays (gcc)
+python recomp/tools/local/smoke_race.py --hidden-window --check 1   # scripted race + diffcheck
+python recomp/tools/local/smoke_race.py --hidden-window --check 1 --fault  # negative control
+python recomp/tools/local/run.py --check 1 --debug    # play with differential checks
+python recomp/tools/local/rdbg.py mod_cmd name=ra_native
+python recomp/tools/local/race_state.py             # live race state (needs --debug run)
+python recomp/tools/local/run.py --tweak              # game + tweak panel (live variables, camera)
+python recomp/tools/local/demo_scr.py info 0          # decode a demo (DEMO0..2.SCR on the disc)
+python recomp/tools/local/demo_run.py recomp/tools/local/demos/example_drive.txt --runs 2 --turbo  # repeatable race
+```
+
+Double-click launchers for these modes live in `launch/` (`Menu.bat`).

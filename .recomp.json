@@ -1,0 +1,15 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Red Asphalt",
+  "system": "PS1",
+  "type": "recomp",
+  "original": { "region": "USA", "serial": "SLUS-00282" },
+  "project": "Red Asphalt Recompiled",
+  "status": "exploring",
+  "targets": ["Windows", "Linux"],
+  "toolchain": "Psxrecomp",
+  "approach": "Static recompilation of the PS1 executable and overlays, with function-by-function native ports from a companion matching decompilation, each verified by differential testing; faithful Vanilla mode plus an optional Modernized profile",
+  "help": ["Full-campaign playtesting", "Native ports of RACE physics", "Widescreen and HUD research"],
+  "tags": ["hybrid-decomp", "differential-testing", "windows"],
+  "notes": "Bring your own USA disc. Windows (MSYS2 MinGW-w64) is the primary development platform."
+}

@@ -1,0 +1,184 @@
+/* native_registry.c - registration, selection and statistics for native ports.
+ * See native_registry.h. */
+#include "native_registry.h"
+#include "ra.h"
+
+#include <ctype.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cpu_state.h"
+#include "func_override.h"
+#include "mod_plugins.h"
+#include "psx_cycles.h"
+
+/* Port descriptors, one per line of native/ports.def. */
+#define RA_PORT(sym, addr, unit, name, src, credit, flags, dead, g0, g1) \
+    int sym(struct CPUState *cpu);
+#include "native/ports.def"
+#undef RA_PORT
+
+static const RANativePort s_ports[] = {
+#define RA_PORT(sym, addr, unit, name, src, credit, flags, dead, g0, g1) \
+    { addr, unit, name, src, sym, credit, flags, dead, { g0, g1 } },
+#include "native/ports.def"
+#undef RA_PORT
+};
+#define RA_PORT_COUNT ((int)(sizeof s_ports / sizeof s_ports[0]))
+
+static RANativeStats s_stats[sizeof s_ports / sizeof s_ports[0]];
+static int s_enabled[sizeof s_ports / sizeof s_ports[0]];
+static uint32_t s_check_every;   /* 0 = no differential checks */
+static uint64_t s_check_warmup = 4096;
+
+/* One trampoline per port: func_override hands us only the CPU state. */
+#define RA_PORT(sym, addr, unit, name, src, credit, flags, dead, g0, g1) \
+    static int sym##_tramp(struct CPUState *cpu);
+#include "native/ports.def"
+#undef RA_PORT
+
+static const FuncOverrideFn s_tramps[] = {
+#define RA_PORT(sym, addr, unit, name, src, credit, flags, dead, g0, g1) sym##_tramp,
+#include "native/ports.def"
+#undef RA_PORT
+};
+
+enum {
+#define RA_PORT(sym, addr, unit, name, src, credit, flags, dead, g0, g1) sym##_index,
+#include "native/ports.def"
+#undef RA_PORT
+};
+
+#define RA_PORT(sym, addr, unit, name, src, credit, flags, dead, g0, g1) \
+    static int sym##_tramp(struct CPUState *cpu) { return ra_native_enter(&s_ports[sym##_index], cpu); }
+#include "native/ports.def"
+#undef RA_PORT
+
+static int selected(const RANativePort *p, const char *spec)
+{
+    if (spec && !strcmp(spec, "everything"))
+        return 1;
+    if (!spec || !*spec || !strcmp(spec, "all") || !strcmp(spec, "1") || !strcmp(spec, "on"))
+        return (p->flags & RA_PORT_OPT_IN) == 0;
+    if (!strcmp(spec, "0") || !strcmp(spec, "off") || !strcmp(spec, "none"))
+        return 0;
+    char buf[1024];
+    snprintf(buf, sizeof buf, "%s", spec);
+    for (char *tok = strtok(buf, ", "); tok; tok = strtok(NULL, ", ")) {
+        if (!strcmp(tok, p->name)) return 1;
+        char *end = NULL;
+        unsigned long a = strtoul(tok, &end, 16);
+        if (end && *end == '\0' && (uint32_t)a == p->address) return 1;
+    }
+    return 0;
+}
+
+static int stats_command(const char *args, char *reply, int cap)
+{
+    (void)args;
+    int n = snprintf(reply, (size_t)cap, "ra_native: %d ports, check_every=%u\n",
+                     RA_PORT_COUNT, (unsigned)s_check_every);
+    for (int i = 0; i < RA_PORT_COUNT && n < cap; i++) {
+        const RANativeStats *s = &s_stats[i];
+        n += snprintf(reply + n, (size_t)(cap - n),
+            "%s %s 0x%08X %-24s on=%d calls=%" PRIu64 " handled=%" PRIu64 " declined=%" PRIu64
+            " checked=%" PRIu64 " match=%" PRIu64 " diverged=%" PRIu64 "\n",
+            s_ports[i].unit, s_enabled[i] ? "+" : "-", (unsigned)s_ports[i].address,
+            s_ports[i].name, s_enabled[i], s->calls, s->handled, s->declined,
+            s->checked, s->check_match, s->check_diverged);
+    }
+    return 1;
+}
+
+void ra_native_register_all(void)
+{
+    const char *spec = getenv("RA_NATIVE");
+    const char *chk = getenv("RA_NATIVE_CHECK");
+    const char *warm = getenv("RA_NATIVE_CHECK_WARMUP");
+    s_check_every = chk ? (uint32_t)strtoul(chk, NULL, 0) : 0u;
+    if (warm) s_check_warmup = strtoull(warm, NULL, 0);
+    if (s_check_every) ra_diffcheck_init();
+
+    int on = 0;
+    for (int i = 0; i < RA_PORT_COUNT; i++) {
+        const RANativePort *p = &s_ports[i];
+        if (!selected(p, spec)) continue;
+        /* FO_CREDIT_SELF: ra_native_enter charges the port's credit itself,
+         * and a checked call runs the original, which charges its own. */
+        int rc = func_override_add_guarded(p->name, p->address, s_tramps[i],
+                                           p->guard, 2, FO_CREDIT_SELF);
+        if (rc != FO_OK) {
+            ra_log("native port %s (0x%08X) not registered: func_override error %d",
+                   p->name, (unsigned)p->address, rc);
+            continue;
+        }
+        s_enabled[i] = 1;
+        on++;
+    }
+    psx_mod_register_command("ra_native", stats_command);
+    ra_log("native ports: %d of %d enabled%s", on, RA_PORT_COUNT,
+           s_check_every ? " (differential check on)" : "");
+}
+
+int ra_native_enter(const RANativePort *port, struct CPUState *cpu)
+{
+    const int idx = (int)(port - s_ports);
+    RANativeStats *st = &s_stats[idx];
+    st->calls++;
+    if (s_check_every && (port->flags & RA_PORT_PURE) &&
+        (st->calls <= s_check_warmup || (st->calls % s_check_every) == 0)) {
+        return ra_diffcheck_run(port, st, cpu);
+    }
+    if (port->fn(cpu)) {
+        st->handled++;
+        if (port->credit) psx_advance_cycles(port->credit);
+        return 1;
+    }
+    st->declined++;
+    return 0;
+}
+
+void ra_native_write_report(void)
+{
+    const char *path = getenv("RA_NATIVE_REPORT");
+    if (!path || !*path) path = "ra_native_report.json";
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    fprintf(f, "{\n \"schema\": \"red-asphalt native ports v1\",\n \"check_every\": %u,\n \"ports\": [\n",
+            (unsigned)s_check_every);
+    for (int i = 0; i < RA_PORT_COUNT; i++) {
+        const RANativePort *p = &s_ports[i];
+        const RANativeStats *s = &s_stats[i];
+        const double avg = s->orig_cycles_samples ?
+            (double)s->orig_cycles_total / (double)s->orig_cycles_samples : 0.0;
+        fprintf(f,
+            "  {\"unit\": \"%s\", \"address\": \"0x%08X\", \"name\": \"%s\", \"decomp_source\": \"%s\","
+            " \"enabled\": %s, \"credit\": %u, \"calls\": %" PRIu64 ", \"handled\": %" PRIu64
+            ", \"declined\": %" PRIu64 ", \"checked\": %" PRIu64 ", \"check_match\": %" PRIu64
+            ", \"check_diverged\": %" PRIu64 ", \"check_declined\": %" PRIu64
+            ", \"original_cycles\": {\"samples\": %" PRIu64 ", \"min\": %u, \"avg\": %.1f, \"max\": %u}}%s\n",
+            p->unit, (unsigned)p->address, p->name, p->decomp_source,
+            s_enabled[i] ? "true" : "false", (unsigned)p->credit, s->calls, s->handled,
+            s->declined, s->checked, s->check_match, s->check_diverged, s->check_declined,
+            s->orig_cycles_samples, (unsigned)(s->orig_cycles_samples ? s->orig_cycles_min : 0u),
+            avg, (unsigned)s->orig_cycles_max, i + 1 < RA_PORT_COUNT ? "," : "");
+    }
+    fprintf(f, " ],\n \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
+    const int n = g_ra_divergence_count < RA_DIVERGENCE_LOG ? g_ra_divergence_count : RA_DIVERGENCE_LOG;
+    for (int i = 0; i < n; i++) {
+        const RADivergence *d = &g_ra_divergences[i];
+        fprintf(f,
+            "  {\"port\": \"%s\", \"call\": %" PRIu64 ", \"a0\": \"0x%08X\", \"a1\": \"0x%08X\","
+            " \"a2\": \"0x%08X\", \"a3\": \"0x%08X\", \"sp\": \"0x%08X\", \"ra\": \"0x%08X\","
+            " \"reg\": %d, \"reg_native\": \"0x%08X\", \"reg_original\": \"0x%08X\","
+            " \"ram_addr\": \"0x%08X\", \"ram_bytes\": %u, \"decline_changed_state\": %s}%s\n",
+            d->port, d->call, (unsigned)d->args[0], (unsigned)d->args[1], (unsigned)d->args[2],
+            (unsigned)d->args[3], (unsigned)d->sp, (unsigned)d->ra, d->reg, (unsigned)d->reg_native,
+            (unsigned)d->reg_original, (unsigned)d->ram_addr, (unsigned)d->ram_bytes,
+            d->decline_changed_state ? "true" : "false", i + 1 < n ? "," : "");
+    }
+    fprintf(f, " ]\n}\n");
+    fclose(f);
+}

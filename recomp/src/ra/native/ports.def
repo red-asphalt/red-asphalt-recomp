@@ -1,0 +1,26 @@
+/* Native port table. One line per ported guest function:
+ *
+ * RA_PORT(symbol, address, unit, name, decomp_source, credit_cycles, flags,
+ *         dead_stack_bytes, guard_word0, guard_word1)
+ *
+ * - symbol         the C function implementing the port (native/<unit>_*.c)
+ * - address/unit   guest entry and overlay identity (main | menus | race)
+ * - decomp_source  the matching-decomp file the port was written from
+ * - credit_cycles  guest cycles charged per handled call (calibrate from the
+ *                  "original_cycles" average a RA_NATIVE_CHECK run reports)
+ * - flags          RA_PORT_PURE when the port may be differentially checked;
+ *                  RA_PORT_OPT_IN until an in-game check has exercised it
+ * - dead_stack     frame bytes the ORIGINAL writes below its entry $sp
+ * - guard words    the original's first two instruction words (residency)
+ *
+ * Keep this list sorted by unit, then address. See
+ * documentation/05-native-ports-and-validation.md before adding a line.
+ */
+RA_PORT(ra_main_seg_intersect_xz, 0x8001448Cu, "main", "SegIntersectXZ",
+        "decomp/src/main/main_8001448C.c", 51u, RA_PORT_PURE, 0u,
+        0x8FAB0010u, 0x8FAC0014u)
+/* OPT_IN: host oracle 200,000/200,000; no in-game calls observed yet on
+ * L.A. Track 1 (callers not reached), so not accepted by default. */
+RA_PORT(ra_main_seg_plane_intersect, 0x8001476Cu, "main", "SegPlaneIntersect",
+        "decomp/src/main/main_8001476C.c", 104u, RA_PORT_PURE | RA_PORT_OPT_IN, 56u,
+        0x27BDFFC8u, 0x8FAF0048u)

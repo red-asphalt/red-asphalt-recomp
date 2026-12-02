@@ -1,0 +1,29 @@
+{
+  "cue_path": "Red Asphalt(NTSC).cue",
+  "cue_name": "Red Asphalt(NTSC).cue",
+  "bin_name": "Red Asphalt(NTSC).img",
+  "track_count": 10,
+  "data_track_size": 743777664,
+  "data_track_md5": "b9963a90cfc33186f31b815661be8fc5",
+  "data_track_sha1": "e390a2f5ecf3e1923fa85032df8f6519a4908f34",
+  "data_track_crc32": "4dc5b507",
+  "boot_exe": "SLUS_002.82",
+  "serial": "SLUS-00282",
+  "serial_exe": "SLUS_002.82",
+  "volume_id": "REDASPHALT",
+  "display_name": "Red Asphalt",
+  "load_address": "0x80010000",
+  "entry_pc": "0x8003DD38",
+  "text_size": "0x00044800",
+  "stack_base": "0x801FFFF0",
+  "require_cue": true,
+  "required_disc_fp": "1ac18a80c64098d65d6d33f50dff08132fb75330b74a49ba5697cc2a1a23910a",
+  "boot_exe_sha256": "44316298fa3c043d34288574ac18250efa86d13a1450e5788421dc7898f0346b",
+  "seed_count": 671,
+  "warnings": [],
+  "notes": [
+    "entry_pc/load_address/text_size/stack_base taken from PS-X EXE header.",
+    "seeds are first-pass boot-EXE JAL targets (+ entry); expect to grow as overlays / runtime paths are discovered.",
+    "required_disc_fp is psxrecomp-toc-v1 (matches runtime DiscIdentity)."
+  ]
+}

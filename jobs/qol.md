@@ -1,0 +1,68 @@
+# Quality-of-life jobs
+
+## RA26 - Fast loads and intro skip
+
+Evaluate the framework's turbo CD loading for Red Asphalt (load screens
+between MENUS and RACE). Add an optional skip for the intro FMVs. These play
+through the main-EXE streamed-screen task (install `0x80016054`, vsync
+consumer `0x8001620C`). Find the end-of-movie path first.
+
+### Status (2026-12-01)
+
+- Measured (L.A. track 1, from the pre-race NOW LOADING screen to the
+  flyover): authentic 617 frames / 11.9 s; CD data reads x4 336 / 5.8 s;
+  x8 284 / 4.7 s; instant 282 / 4.7 s; host pacing on top adds nothing.
+  The generic host-pacing detector alone: 615 frames / 5.7 s.
+- Shipped: `src/ra/loading.c` + package `redasphalt.qol.loading`, Modernized
+  default x8 (`psx_mod_set_disc_speed`), `run.py --fast-loads off` restores
+  authentic timing; Vanilla unchanged (619 frames).
+- Checks at x8: intro movies play the same frames at the same times (boot
+  timeline screenshots); race music streams (`cd_in` audible); scripted
+  race with the differential checker 3,493 / 3,493 matches.
+- Intro skip: the original already skips each movie with Start (main menu at
+  about frame 1,200 instead of 2,700+). The framework's FMV auto-skip is not
+  used: it fast-forwards on any XA/CD-DA streaming, which includes the race
+  music. An automatic title-owned skip needs the movie loop's Start check.
+- Open: the MENUS load after a race and at boot not timed separately; the
+  globe animation before the load (about 6 s) is presentation, not CD.
+
+### Fix (2026-12-02): after-race movie played too fast
+
+- Report: at x8 the animation in the right panel of the race results screen
+  ran too fast. It is `M_STR/AFTRMTH1.STR` (AFTRMTH1..4): MDEC video in a
+  plain Form 1 file, no XA audio, read in data mode `0x80`. The runtime kept
+  only XA streams at authentic timing, and the player decodes as sectors
+  arrive, so x8 reads played it about 6 to 7 times faster (sector 996 of
+  1,031 after 60 frames instead of about 150).
+- Fix (framework patch item 4): `cdrom.c` keeps authentic read timing while
+  the last delivered sector is STR video (header `0x80010160`) or marked
+  realtime in its XA subheader, and with it the hardware read semantics: the
+  accelerated-read hold (keep an unacknowledged sector instead of
+  overwriting it) is off for those sectors. With the timing alone the hold
+  came on top of the real period and the movie ran 3% slow. Derived from
+  the saved last sector, so a loaded state paces the same. Test
+  `cdrom_movie_pacing_test`.
+- Measured from a fresh boot, sectors read 1,500 frames after the movie
+  starts (the clip loops about every 420 frames): x8 before the fix far
+  ahead (996 after 60 frames); x8 fixed 640; fast loads off 650; 1x runs
+  from one savestate 646..650. Scripted race with the differential checker:
+  3,789 / 3,789 matches.
+- Found on the way: a savestate carries the CD speed it was saved with
+  (`g_disc_speed_divisor` / `g_game_divisor` are in the state, for netplay).
+  A state saved in Modernized and loaded in Vanilla reads at x8, and the
+  reverse at x1, until the next boot. Not changed; see the owner's call.
+
+## RA27 - Quick restart and pause options
+
+Research the race state machine for a safe "restart race" entry point and
+any pause-menu additions.
+
+### Research (2026-12-02, RA30 flow pass)
+
+- The original pause menu already has RESTART (`Race_PauseMenuInput`,
+  RACE `0x800704BC`): race state 2 -> 3 -> 0 -> 1 in 39 frames, no disc
+  load, lap clock / laps / segment reset. Cursor `0x80056498` (1 =
+  RESTART), menu state `0x80056494` (Cross stores the item number).
+- A Modernized quick-restart key can therefore drive the game's own path
+  (select RESTART while paused) instead of new restart code. See
+  documentation/06-game-state-map.md, Game flow.

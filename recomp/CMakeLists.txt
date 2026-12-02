@@ -1,0 +1,111 @@
+cmake_minimum_required(VERSION 3.20)
+# Red Asphalt (USA, SLUS-00282) - native recompilation on PSXRecomp.
+#
+# Layout: this directory is the title project root. psxrecomp/ and recomp-ui/
+# are pinned submodules. generated/ is produced locally from the player's own
+# disc by tools/local/build.py and is never committed. Title code lives in
+# src/ra/ (see documentation/01-architecture-and-roadmap.md).
+set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH
+    "Path to psxrecomp")
+if(NOT EXISTS "${PSXRECOMP_ROOT}/runtime/runtime.cmake")
+    message(FATAL_ERROR
+        "PSXRecomp runtime is missing: ${PSXRECOMP_ROOT}/runtime/runtime.cmake\n"
+        "Run: git submodule update --init --recursive")
+endif()
+
+project(red_asphalt_recomp LANGUAGES C CXX)
+
+# Optimize the generated instruction helpers for throughput while keeping
+# debug info (GNU/Clang only; MSVC keeps its defaults).
+foreach(_ra_lang C CXX)
+    if(CMAKE_${_ra_lang}_COMPILER_ID MATCHES "GNU|Clang" AND NOT MSVC)
+        string(REGEX REPLACE "(^| )-O2( |$)" "\\1-O3\\2"
+            CMAKE_${_ra_lang}_FLAGS_RELWITHDEBINFO "${CMAKE_${_ra_lang}_FLAGS_RELWITHDEBINFO}")
+    endif()
+endforeach()
+
+include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
+
+# Title mod catalog (Modernized profile packages). The framework stages it,
+# with its builtin psx.* packages, into <exe-dir>/mods/bundled.
+set(RA_PRELOADED_MODS "${CMAKE_CURRENT_SOURCE_DIR}/mods/preloaded")
+if(NOT IS_DIRECTORY "${RA_PRELOADED_MODS}")
+    set(RA_PRELOADED_MODS "NONE")
+endif()
+
+# Title sources compiled into the runtime (native replacements, the
+# differential checker, enhancements). Keep this list explicit.
+set(RA_TITLE_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/ra_main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native_registry.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/diffcheck.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/guest_mem.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/presentation.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/camera.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/loading.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/demo.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
+)
+# Native ports reproduce MIPS two's-complement arithmetic; never let the host
+# compiler treat signed overflow as undefined in title code.
+set_source_files_properties(${RA_TITLE_SOURCES} PROPERTIES COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
+
+psxrecomp_add_game_runtime(psx-runtime
+    PRELOADED_MODS_DIR "${RA_PRELOADED_MODS}"
+    WINDOW_TITLE "Red Asphalt Recompiled"
+    EXE_NAME "Red_Asphalt_Recompiled"
+    DEFAULT_GAME_CONFIG_PATH "game.toml"
+    MAX_PLAYERS 2
+    GEN_MARKER "generated/SLUS_002.82_dispatch.c"
+    GEN_FULL_GLOB "generated/SLUS_002.82_full_*.c"
+    EXTRAS_SOURCES ${RA_TITLE_SOURCES}
+)
+target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ra")
+
+# Stage runtime configs next to the exe for direct build/ launches.
+foreach(_ra_cfg game.toml game_options.toml)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_ra_cfg}")
+        add_custom_command(TARGET psx-runtime POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${CMAKE_CURRENT_SOURCE_DIR}/${_ra_cfg}"
+                "$<TARGET_FILE_DIR:psx-runtime>/${_ra_cfg}"
+            COMMENT "Staging ${_ra_cfg}"
+            VERBATIM)
+    endif()
+endforeach()
+
+# Host-only tests for title code (no disc, no generated C). The oracle for a
+# native port is the matching decomp's own matched C, compiled for the host
+# from RA_DECOMP_ROOT; without that checkout the oracle test is skipped.
+enable_testing()
+set(RA_DECOMP_ROOT "$ENV{RA_DECOMP_ROOT}" CACHE PATH "Red Asphalt matching-decomp checkout")
+if(NOT RA_DECOMP_ROOT)
+    set(RA_DECOMP_ROOT "D:/Projects/RED-ASPHALT-PSX-decomp")
+endif()
+set(_ra_oracle_srcs
+    "${RA_DECOMP_ROOT}/decomp/src/main/main_8001448C.c"
+    "${RA_DECOMP_ROOT}/decomp/src/main/main_8001476C.c")
+set(_ra_have_oracle ON)
+foreach(_s IN LISTS _ra_oracle_srcs)
+    if(NOT EXISTS "${_s}")
+        set(_ra_have_oracle OFF)
+    endif()
+endforeach()
+if(_ra_have_oracle)
+    add_library(ra-decomp-oracle STATIC EXCLUDE_FROM_ALL ${_ra_oracle_srcs})
+    target_include_directories(ra-decomp-oracle PRIVATE
+        "${RA_DECOMP_ROOT}/decomp/third_party/psyq-4.0/include")
+    target_compile_options(ra-decomp-oracle PRIVATE -fwrapv -w)
+    add_executable(ra-native-test EXCLUDE_FROM_ALL
+        tests/native/test_native_geometry.c
+        tests/native/guest_mem_stub.c
+        src/ra/guest_mem.c
+        src/ra/native/main_geometry.c)
+    target_include_directories(ra-native-test PRIVATE src/ra "${PSXRECOMP_ROOT}/runtime/include")
+    target_compile_definitions(ra-native-test PRIVATE RA_HOST_TEST=1)
+    target_compile_options(ra-native-test PRIVATE -fwrapv)
+    target_link_libraries(ra-native-test PRIVATE ra-decomp-oracle)
+    add_test(NAME ra_native_geometry COMMAND ra-native-test)
+else()
+    message(STATUS "red-asphalt: decomp checkout not found at ${RA_DECOMP_ROOT}; oracle tests skipped")
+endif()

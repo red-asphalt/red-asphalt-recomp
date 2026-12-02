@@ -1,0 +1,16 @@
+# Example demo script for demo_scr.py / demo_run.py (format: demo_scr.py --help).
+# DEMO0's car and world (Los Angeles), 30 seconds: accelerate, fire weapon 1
+# every two seconds, weapon 2 once, one steering input.
+base demo0
+
+0       hold Cross
+2s      tap Square
+4s      tap Square
+5s      hold Cross Left
+5.5s    hold Cross
+6s      tap Square
+8s      tap Square
+10s     tap Triangle
+12s     tap Square
+14s     tap Square
+30s     end

@@ -1,0 +1,5 @@
+# Hand-maintained recompiler seeds: main-EXE function entries found at run
+# time (unknown-dispatch reports, freeze dumps) that neither the disc probe
+# nor the matching decomp lists. One 0x8XXXXXXX address per line, each with
+# a comment naming the evidence. import_decomp.py merges this file into
+# ghidra_funcs.txt; regenerate with build.py --regen afterwards.

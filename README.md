@@ -1,0 +1,79 @@
+# Red Asphalt Recompiled
+
+A native PC version of **Red Asphalt** (PlayStation, 1997, USA SLUS-00282),
+built by static recompilation with
+[PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp). Windows is
+the primary platform; Linux and macOS are planned.
+
+It plays the original game faithfully (`--vanilla`), and a Modernized
+profile is the default. **No game data is included.** You need your own USA
+disc.
+
+## The hybrid approach
+
+This project works alongside a separate **matching decompilation** of Red
+Asphalt, which reconstructs C that recompiles to the original PS1 bytes. The
+two meet function by function:
+
+```text
+ original disc ---> PSXRecomp ---> generated C (all of the game, unreadable, never edited)
+                                         |
+ matching decomp ---> native ports ------+---> runs instead of the generated function,
+ (readable C)        (src/ra/native)          checked against the original as it runs
+```
+
+- The whole game runs from day one, from generated C.
+- Each function the decomp has reconstructed can move to a readable native
+  port. Every port is verified twice: against the decomp's own C on the host
+  (oracle test), and against the original machine code in game (differential
+  check). Then it can be changed, optimized or extended.
+- The decomp's function boundaries also feed the recompiler (seeds), and its
+  memory-access API is implemented here, so its port bodies compile into
+  this runtime.
+
+See [architecture and roadmap](documentation/01-architecture-and-roadmap.md)
+and [the hybrid bridge](documentation/03-hybrid-decomp-bridge.md).
+
+## Build and play (Windows)
+
+```powershell
+git clone --recurse-submodules <this repository> red-asphalt-recomp
+cd red-asphalt-recomp
+```
+
+Install MSYS2 MinGW-w64 and Python 3.11+, and set LF checkouts
+([build notes](documentation/04-build-and-run.md)). Put your own Red Asphalt
+(USA) dump in `game/`. Then:
+
+```powershell
+python recomp/tools/local/build.py --jobs 12
+python recomp/tools/local/run.py              # Modernized
+python recomp/tools/local/run.py --vanilla    # the original game
+```
+
+On Windows you can also double-click `launch/Menu.bat` (or one of the
+`launch/Play*.bat` files).
+
+## Documentation
+
+- [Documentation index](documentation/README.md)
+- [Current status](documentation/00-status.md)
+- [Modernization jobs](MODERNIZATION_JOBS.md), the backlog; details in [`jobs/`](jobs/)
+- [Agent rules](AGENTS.md)
+
+## Credits
+
+- **[PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp)**, the PS1
+  static recompiler and runtime, by Matthew Stanley (mstan) and the
+  RetroPortingToolkit team (PolyForm Noncommercial 1.0.0, with the
+  permissions in its PERMISSIONS.md). Framework changes for this title are in
+  `recomp/patches/`. Third-party components it bundles (including PCSX-Redux's
+  OpenBIOS, MIT) are listed in its THIRD_PARTY_ATTRIBUTION.md.
+- **[recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui)** (MIT), the
+  launcher and in-game UI.
+- The **Duke Nukem: Time to Kill** recompilation by MusicMonsterMod, whose
+  project structure, job board and differential-testing practice this project
+  follows.
+
+Red Asphalt is a trademark of its owners. This project is not affiliated with
+them and distributes none of their data.

@@ -1,0 +1,110 @@
+# Build and run
+
+## Windows (primary)
+
+Prerequisites:
+
+- **MSYS2 MinGW-w64** (`mingw-w64-x86_64` toolchain, CMake, Ninja). In an
+  MSYS2 shell:
+
+  ```sh
+  pacman -S --needed mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake \
+                     mingw-w64-x86_64-ninja mingw-w64-x86_64-ccache
+  ```
+
+  `build.py` finds it at `$RA_MINGW`, `D:/Tools/msys64/mingw64` or
+  `C:/msys64/mingw64` and puts its `bin` **first** on `PATH` for every step.
+  A different `libstdc++-6.dll` earlier on `PATH` makes the recompiler exit
+  silently (psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md).
+- **Python 3.11+** (the framework's overlay tools need 3.11).
+- **Git** with LF checkouts in this repository:
+
+  ```sh
+  git clone --recurse-submodules <url> red-asphalt-recomp
+  cd red-asphalt-recomp
+  git config core.autocrlf false
+  git submodule foreach --recursive "git config core.autocrlf false"
+  git submodule foreach --recursive "git rm -q --cached -r . && git reset -q --hard"
+  ```
+
+  A global `core.autocrlf=true` converts framework scripts to CRLF. That
+  breaks the bash tools and changes the framework's source hashes.
+
+- Network on the first configure: CMake downloads SDL 3.4.10 (pinned
+  SHA-256) unless it is vendored.
+
+Build:
+
+```powershell
+python recomp/tools/local/build.py --jobs 12
+```
+
+First build: generating the C takes about 10 s. Compiling the runtime
+(2.7 million lines of generated C at `-O3`) takes tens of minutes.
+Incremental title-code builds take seconds.
+
+Run:
+
+```powershell
+python recomp/tools/local/run.py              # Modernized
+python recomp/tools/local/run.py --vanilla    # the original, this launch only
+python recomp/tools/local/run.py --widescreen 21:9   # 16:9 (default) | 16:10 | 21:9 | auto | off
+python recomp/tools/local/run.py --resolution 1080p  # Modernized: native | 2x..8x | 720p | 1080p | 4k | display (default 4x)
+python recomp/tools/local/run.py --texture-filter nearest  # Modernized: xbr (default) | nearest (original) | bilinear
+python recomp/tools/local/run.py --camera-distance 120 --camera-height 110 --camera-fov 75  # chase camera (RA31)
+python recomp/tools/local/run.py --tweak   # + debug server, live camera, tweak panel window
+python recomp/tools/local/run.py --fast-loads off   # authentic CD loading (Modernized default: 8x reads)
+```
+
+On Windows the `launch/` folder has double-click launchers for the same
+modes (`Menu.bat` lists them all, plus build and the scripted test race).
+They need Python 3 on PATH.
+
+## What build.py does
+
+| Step | Output |
+| --- | --- |
+| check submodules, apply `recomp/patches/*.patch` | patched framework checkout |
+| find the disc in `game/` | `.cue` path |
+| `import_decomp.py` (when the decomp checkout exists) | seeds, `decomp_index.json` |
+| `psxrecomp_cli.py generate` | `recomp/disc/` (staged dump), `recomp/generated/` |
+| CMake configure + Ninja build | `recomp/build/Red_Asphalt_Recompiled.exe` |
+| `psxrecomp_cli.py rebuild` (staging only) | `build/overlay_toolchain/` with `compiler.txt` naming MinGW gcc, so overlays the runtime meets are compiled in the background |
+| `--overlays` | compiles every captured overlay (`build/overlay_captures.json`) into gcc shards under `build/cache/` now |
+| `--test` | host oracle tests (`ra-native-test`, ctest `ra_*`) |
+
+Use `--regen` after changing seeds, `game.toml` recompiler settings or the
+framework pin.
+
+## Debugging
+
+- `run.py --debug` enables the TCP debug server on `127.0.0.1:4470`
+  (`[runtime] debug_port`). `tools/local/rdbg.py` sends one command:
+  `ping`, `screenshot path=x.png`, `press ...`, `mod_cmd name=ra_native`,
+  `quit`. The full protocol is in psxrecomp/docs/TCP_COMMANDS.md.
+- Headless: `run.py --debug -- --headless`. Headless uses the software
+  renderer at the player's internal resolution (4x), so races run at about
+  half speed. For timing, use a hidden OpenGL window: `-- --hidden-window`.
+- Scripted race: `smoke_race.py [--hidden-window] [--check N] [--fault]
+  [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
+  races L.A. Track 1 and prints the frame rate and the native-port report.
+  Its waits are in guest frames, so the route does not depend on host speed.
+- Repeatable races: custom demo files. `demo_scr.py build drive.txt -o
+  drive.scr` builds one from a timeline script (`demo_scr.py --help` has
+  the format; `tools/local/demos/example_drive.txt` is an example);
+  `run.py --demo-file 0=drive.scr` plays it as OPTIONS > DEMO;
+  `demo_run.py drive.txt --runs 2 [--turbo] [--shot]` builds, plays and
+  compares the end state of two runs. Built files hold a retail demo's
+  record image: keep them in `recomp/build/`, out of the repository.
+  Tests: `python recomp/tests/tools/test_demo_scr.py`.
+- First play of a fresh build: overlays run interpreted (races at about 43%
+  speed) until the background compiler has built shards. After one session,
+  `build.py --overlays` compiles every captured overlay at once (RA02 will
+  do this from the disc).
+- Crash and freeze reports: `psx_crash.txt`, `psx_last_run_report.json` in
+  `recomp/build/`.
+
+## Linux / macOS
+
+The same scripts are intended to work: system GCC or Clang, CMake 3.20+,
+Ninja and pkg-config. They are not validated yet (job RA05).

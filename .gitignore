@@ -1,0 +1,98 @@
+# Track implementation source, patches, tools and documentation.
+# Original media, generated game code, player data and build output stay local.
+
+# --- Original game / retail media (never commit) ---
+/game/*
+!/game/README.md
+*.img
+*.sub
+*.ccd
+*.bin
+*.BIN
+*.cue
+*.iso
+*.chd
+*.ecm
+*.mds
+*.mdf
+*.pbp
+*.toc
+
+# BIOS, memory cards, save data.
+SCPH*.BIN
+SCPH*.bin
+*.mcd
+*.mcr
+*.mcs
+*.gme
+*.vmp
+memcard*
+*.pst
+
+# --- Title project: local inputs and outputs ---
+/recomp/disc/
+/recomp/generated/
+/recomp/saves/
+/recomp/build/
+/recomp/build-*/
+/recomp/*.log
+/recomp/analysis/
+/recomp/aot-work/
+/recomp/.cache/
+/research/
+
+# --- Python / tools ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# --- Build / runtime output ---
+build/
+build-*/
+out/
+dist/
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+*.pdb
+*.ilk
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+.ninja_deps
+.ninja_log
+
+# --- Diagnostics and captures ---
+*.log
+*.bmp
+*.dmp
+psx_crash.txt
+psx_last_run_report.json
+psx_screenshot*.png
+psx_freeze_heartbeat.json
+psx_*dump*
+starvation_dump.jsonl
+overlay_captures.json
+overlay_captures.json.d/
+ra_native_report.json
+/documentation/captures/
+
+# --- Personal / editor ---
+.env
+.env.*
+.idea/
+.vscode/
+.vs/
+.claude/*
+!.claude/skills/
+!.claude/skills/**
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
