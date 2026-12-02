@@ -35,6 +35,10 @@
 #define RA_RACE_STATE_RESTART 3u
 #define RA_VOLUME_EFFECTS    0x80054398u /* u16: 0..127 */
 #define RA_VOLUME_MUSIC      0x8005439Au /* u16: 0..127 */
+#define RA_MUSIC_SELECTION   0x800543A9u /* u8: 0 random, 1..9 = CD track 2..10 */
+#define RA_MUSIC_COUNT       0x800543AAu /* s8: songs on the disc (9) */
+#define RA_MUSIC_RANDOM      0x80054858u /* u8: random mode */
+#define RA_MUSIC_STARTED     0x8005485Cu /* u8: music started (Music_Resume plays) */
 
 /* ---- Overlay memory (OverlayLoad 0x8001F8AC: X.SDA + X.BIN pair) --------- */
 #define RA_OVL_SDA           0x80054AA8u /* overlay small data ($gp variables) */

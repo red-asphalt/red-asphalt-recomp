@@ -269,3 +269,45 @@ emit = false
 status = "guessed"
 note = "decomp: finds a directory name in the 34-entry table 0x80049190 and selects it for FileFind"
 
+
+[[func]]
+pc = 0x800209CC
+name = "Music_Play"
+emit = false
+status = "confirmed"
+note = "CdlPlay of music selection 0x800543A9 (random when 0x80054858 is set) at TOC entry 0x80093A8C[track]; selection 1 played disc track 2 (RA25)"
+
+[[func]]
+pc = 0x80020B48
+name = "Music_Resume"
+emit = false
+status = "guessed"
+note = "decomp: CdlPlay with no position once music has started (unpause)"
+
+[[func]]
+pc = 0x80020A9C
+name = "Music_Update"
+emit = false
+status = "confirmed"
+note = "per race frame (RACE 0x8007CD34): CdlNop status; replays Music_Play when the play bit drops. Restarted track 10 at the disc end (RA25)"
+
+[[func]]
+pc = 0x80020928
+name = "Music_NextTrack"
+emit = false
+status = "guessed"
+note = "decomp: selection + 1, wraps to 1 at the track count 0x800543AA (not in random mode); called at race end"
+
+[[func]]
+pc = 0x8002090C
+name = "Music_SetRandom"
+emit = false
+status = "guessed"
+note = "decomp: random mode = (selection == 0); called by the pause menu CHANGE TUNE and the options"
+
+[[func]]
+pc = 0x800281E0
+name = "CdVolumeSet"
+emit = false
+status = "guessed"
+note = "decomp: SPU CD input volume = (a0 << 8, a1 << 8) through the common attributes; the race passes the music volume 0x8005439A before Music_Play"

@@ -28,6 +28,26 @@ index 52f9afc6..8f4a0ce5 100644
  )
  
  function(psxrecomp_check_all_tests_registered)
+diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
+index 87ec5e19..28773d82 100644
+--- a/runtime/include/cdrom.h
++++ b/runtime/include/cdrom.h
+@@ -288,6 +288,15 @@ typedef struct CDROMDebugState {
+     uint64_t accel_consumer_waits;
+     uint64_t accel_consumer_wait_cycles;
+     uint8_t  int1_pending_now;
++    /* CD-DA playback (Play): the track playing, the next sector's LBA, the
++     * track's start and end (the next track's pregap, or the disc end), and
++     * the sectors delivered since boot. */
++    uint8_t  cdda_playing;
++    int32_t  cdda_track;
++    uint32_t cdda_lba;
++    uint32_t cdda_track_start;
++    uint32_t cdda_track_end;
++    uint64_t cdda_sectors_played;
+ } CDROMDebugState;
+ 
+ typedef struct CDROMSectorDebugState {
 diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
 index c8e07198..4c398feb 100644
 --- a/runtime/include/mod_plugins.h
@@ -73,7 +93,7 @@ index cd711a57..5552bb37 100644
      const uint32_t uv = words[2] & 0xFFFFu;
      return (words[4] & 0xFFFFu) == uv && (words[6] & 0xFFFFu) == uv &&
 diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
-index 921b6e01..cb15fe55 100644
+index 921b6e01..16f27c10 100644
 --- a/runtime/src/cdrom.c
 +++ b/runtime/src/cdrom.c
 @@ -615,14 +615,37 @@ static int apply_speed(int delay) {
@@ -124,6 +144,44 @@ index 921b6e01..cb15fe55 100644
 +     * and play the movie slower than the original (3% in Red Asphalt). */
 +    if (last_sector_is_movie()) return 0;
      return g_disc_speed_divisor != 1;   /* 0 = instant, >1 = divided */
+ }
+ 
+@@ -3406,6 +3433,14 @@ void cdrom_debug_snapshot(CDROMDebugState* out) {
+     out->last_sector_frame = last_sector_frame;
+     out->last_sector_mode = last_sector_mode;
+     out->last_sector_have_raw = last_sector_have_raw;
++    out->cdda_playing = (uint8_t)cdda_playing;
++    out->cdda_track = cdda_track;
++    out->cdda_lba = cdda_lba;
++    if (iso_handle && cdda_track > 0) {
++        out->cdda_track_start = iso_cdda_track_start_lba(iso_handle, cdda_track);
++        out->cdda_track_end = cdda_track_end_lba(cdda_track);
++    }
++    out->cdda_sectors_played = cdda_sectors_played;
+ }
+ 
+ uint64_t cdrom_debug_get_trace(const CDROMTraceEntry** out_entries) {
+diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
+index 45ed18ad..3dd7a595 100644
+--- a/runtime/src/debug_server.c
++++ b/runtime/src/debug_server.c
+@@ -6375,6 +6375,8 @@ static void handle_cdrom_state(int id, const char *json)
+              "\"pending\":{\"cmd\":\"0x%02X\",\"active\":%d,\"delay\":%d,\"phase\":%d},"
+              "\"last_sector\":{\"lba\":%d,\"size\":%d,\"frame\":%u,"
+              "\"mode\":\"0x%02X\",\"have_raw\":%u},"
++             "\"cdda\":{\"playing\":%u,\"track\":%d,\"lba\":%u,"
++             "\"track_start\":%u,\"track_end\":%u,\"sectors_played\":%llu},"
+              "\"i_stat\":\"0x%08X\"}",
+              id, (unsigned long long)s.seq, s.has_disc,
+              s.index_reg, s.stat_reg, s.request_reg, s.irq_enable, s.irq_flag,
+@@ -6398,6 +6400,9 @@ static void handle_cdrom_state(int id, const char *json)
+              s.pending_phase,
+              s.last_sector_lba, s.last_sector_size, s.last_sector_frame,
+              s.last_sector_mode, s.last_sector_have_raw,
++             s.cdda_playing, s.cdda_track, s.cdda_lba,
++             s.cdda_track_start, s.cdda_track_end,
++             (unsigned long long)s.cdda_sectors_played,
+              s.i_stat);
  }
  
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c

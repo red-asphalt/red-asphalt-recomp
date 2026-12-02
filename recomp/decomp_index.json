@@ -5326,8 +5326,8 @@
    "functions": 238,
    "counts": {
     "matched": 188,
-    "port": 5,
-    "asm": 45
+    "port": 6,
+    "asm": 44
    },
    "rows": [
     {
@@ -5553,7 +5553,8 @@
     {
      "address": "0x800624C4",
      "name": "func_800624C4",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/menus/menus_800624C4.c"
     },
     {
      "address": "0x80062798",
@@ -6719,8 +6720,8 @@
    "functions": 490,
    "counts": {
     "matched": 415,
-    "port": 20,
-    "asm": 55
+    "port": 21,
+    "asm": 54
    },
    "rows": [
     {
@@ -8393,7 +8394,8 @@
     {
      "address": "0x800767EC",
      "name": "func_800767EC",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/race/race_800767EC.c"
     },
     {
      "address": "0x80076BD4",

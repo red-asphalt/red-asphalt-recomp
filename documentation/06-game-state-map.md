@@ -178,13 +178,45 @@ RESTART, VOLUME, RADAR, INDICATORS, CHANGE TUNE, QUIT.
 | `0x80056494` | Menu state: 7 the list, 2 volume panel, 5 tune list, 12 quit question, 6 quit, 0 / 13 resume; Cross on an item stores its number (1 = restart) | decomp; flow run (7 when paused, 1 after Cross on RESTART) |
 | `0x8005439A` | Music volume 0..127 (VOLUME panel, upper row) | decomp |
 | `0x80054398` | Effects volume 0..127 (also the menu sounds) | decomp |
-| `0x800543A9` / `0x800543AA` | Chosen tune / last tune index (CHANGE TUNE) | decomp |
+| `0x800543A9` / `0x800543AA` | Music selection (0 random, 1..9) / track count (9 on this disc) | music runs (RA25) |
 
 RESTART is already in the original and needs no reload: race state
 2 -> 3 -> 0 -> 1 in 39 frames, with the lap clock, laps to go (4) and the
 track segment back at their start values. Modernized quick restart (RA27,
 `src/ra/restart.c`: Select + Start) drives this path: the pause from
 `Race_ApplyPad`, then cursor 1 and a Cross press for `Race_PauseMenuInput`.
+
+### Race music (CD audio)
+
+The nine songs are CD audio tracks 2..10. Music selection `0x800543A9`
+1..9 plays disc track selection + 1 (`Music_Play` 0x800209CC: CdlPlay at
+the TOC entry `0x80093A8C[track]`); 0 is random (`0x80054858`, set by
+`Music_SetRandom` 0x8002090C). The race state machine (RACE 0x8007A6FC)
+sets the CD input volume to the music volume (`CdVolumeSet` 0x800281E0,
+volume << 8) and starts the track, resumes it after a pause
+(`Music_Resume` 0x80020B48), and moves the selection to the next song at
+race end (`Music_NextTrack` 0x80020928, wraps to 1).
+
+The game leaves the drive mode at 0 (no auto-pause), so at the end of a
+song the drive plays on into the next track, as the hardware does
+(psx-spx: Setmode bit 1 auto-pause is the only stop at a track end).
+`Music_Update` (0x80020A9C, every race frame) polls the drive status and
+calls `Music_Play` again when the play bit drops, which happens only at
+the disc end.
+
+| Address | Meaning | Evidence |
+| --- | --- | --- |
+| `0x800543A9` | Music selection: 0 random, 1..9 = disc track 2..10 | music run: 1 played track 2 |
+| `0x800543AA` | Track count (TOC tracks - 1): 9 | music run |
+| `0x80054858` | Random mode (selection was 0) | decomp |
+| `0x8005485C` | Music started (Music_Resume plays only after this) | music run (1 from race start) |
+| `0x80054860` | Play bit last frame (Music_Update) | music run (0x80 while playing) |
+
+Checked live (`cdrom_state` reports `cdda`): selection 1 played track 2,
+then the drive went on to track 3 at its end; with selection 9 (track 10,
+the last) the drive stopped at the disc end and `Music_Update` started
+track 10 again (17,504 sectors played over 14,114 to the end plus 3,386
+from the start).
 
 ### Overlay memory
 

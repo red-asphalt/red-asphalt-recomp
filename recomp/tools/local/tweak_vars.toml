@@ -460,6 +460,18 @@ note = "the game applies it when the pause menu's VOLUME panel closes"
 
 [[var]]
 group = "Race"
+name = "Music selection (0 random, n = CD track n + 1)"
+base = "abs"
+offset = 0x800543A9
+type = "u8"
+widget = "slider"
+min = 0
+max = 9
+race = false
+note = "the next race (or the pause menu's CHANGE TUNE) plays it; a song runs on into the next one"
+
+[[var]]
+group = "Race"
 name = "Effects volume"
 base = "abs"
 offset = 0x80054398
