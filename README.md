@@ -94,6 +94,13 @@ Controls page. `run.py --analog-steering off`, `--rumble off` and
 - **[Duke Nukem: Time to Kill Recompiled](https://github.com/MusicMonsterMod/duke-nukem-time-to-kill-recomp)**
   by MusicMonsterMod, whose project structure, job board and
   differential-testing practice this project follows.
+- **[Dedok179](https://www.youtube.com/@Dedok179/videos)**, whose Red Asphalt
+  mods (a two-player mode, a multiplayer project, playable LA car, switchable
+  slots) and work on other PS1 games inspired this project. Dedok179 also
+  runs the [Red Asphalt fan community](https://vk.ru/red__asphalt), which
+  shares footage of the game's earlier versions and other material about it,
+  and publishes PS1 tools on [GitHub](https://github.com/Dedok179). See
+  [references](documentation/10-references.md).
 
 ## License
 

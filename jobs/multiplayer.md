@@ -32,3 +32,9 @@ scratch.
 Decision (owner, 2026-12-02): two-player is left out for now; RA28 is
 parked. SIO1 link emulation between two instances is the route if it is
 picked up again.
+
+Prior art: Dedok179 has shown a
+[two-player mode](https://www.youtube.com/watch?v=0Wf_MkcQ6kw) and a
+[multiplayer project](https://www.youtube.com/watch?v=6mg6Zr_d_vA) for the
+original game ([references](../documentation/10-references.md)). Study how
+they drive the second car before choosing a route.

@@ -12,6 +12,7 @@
 | [07-decisions-and-risks](07-decisions-and-risks.md) | Dated decisions and open risks |
 | [08-hot-function-census](08-hot-function-census.md) | Where a race's time goes, by guest function and decomp state; port queue (RA11) |
 | [09-handoff](09-handoff.md) | Where the last session stopped and what to do next |
+| [10-references](10-references.md) | Outside material: footage of earlier versions, community mods (prior art) |
 
 Job descriptions are in [`../jobs/`](../jobs/) and the backlog in
 [`../MODERNIZATION_JOBS.md`](../MODERNIZATION_JOBS.md).
