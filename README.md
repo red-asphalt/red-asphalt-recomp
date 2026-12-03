@@ -93,5 +93,16 @@ Controls page. `run.py --analog-steering off`, `--rumble off` and
   by MusicMonsterMod, whose project structure, job board and
   differential-testing practice this project follows.
 
+## License
+
+This repository's own code and documentation are under the
+[MIT License](LICENSE). Third-party licenses remain applicable:
+[PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm
+Noncommercial 1.0.0) and
+[recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui) (MIT) keep their
+own licenses, and the framework changes in `recomp/patches/` modify PSXRecomp
+and are subject to its license. The root MIT notice does not relicense those
+dependencies, and it grants nothing in the original game.
+
 Red Asphalt is a trademark of its owners. This project is not affiliated with
 them and distributes none of their data.
