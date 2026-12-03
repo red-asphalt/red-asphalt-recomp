@@ -15,6 +15,8 @@ a temporary worktree), so a stale or hand-edited patch is caught.
 from __future__ import annotations
 
 import argparse
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,13 +30,34 @@ PATCHES = {
 }
 
 
-def git(*args: str, cwd: Path) -> str:
+def git(*args: str, cwd: Path, env: dict[str, str] | None = None) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True,
-                          text=True, encoding="utf-8").stdout
+                          text=True, encoding="utf-8", env=env).stdout
+
+
+def submodule_diff(sub: Path) -> str:
+    """Every local change in sub against its pin, new files included.
+
+    `git diff HEAD` alone misses untracked files, so a file the patch adds
+    was exported only if it happened to be staged, and --check failed on a
+    fresh checkout where build.py had just applied the patch. Stage everything
+    into a throwaway copy of the index instead; the real index is untouched.
+    """
+    index = Path(git("rev-parse", "--git-path", "index", cwd=sub).strip())
+    if not index.is_absolute():
+        index = sub / index
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
+        if index.exists():
+            shutil.copyfile(index, env["GIT_INDEX_FILE"])
+        else:
+            git("read-tree", "HEAD", cwd=sub, env=env)
+        git("add", "-A", cwd=sub, env=env)
+        return git("diff", "--cached", "--binary", "HEAD", cwd=sub, env=env)
 
 
 def check_one(sub: Path, patch: Path) -> int:
-    diff = git("diff", "--binary", "HEAD", cwd=sub)
+    diff = submodule_diff(sub)
     tracked = patch.read_text(encoding="utf-8") if patch.exists() else ""
     if tracked != diff:
         print(f"{patch.name} is stale: re-run export_framework_patch.py", file=sys.stderr)
@@ -62,7 +85,7 @@ def main() -> int:
         if args.check:
             rc |= check_one(sub, patch)
             continue
-        diff = git("diff", "--binary", "HEAD", cwd=sub)
+        diff = submodule_diff(sub)
         if not diff:
             if patch.exists():
                 patch.unlink()

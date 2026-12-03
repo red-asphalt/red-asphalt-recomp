@@ -128,6 +128,51 @@ GitHub Actions on Windows and Linux: Python tool tests, `import_decomp.py
 `export_framework_patch.py --check`, and a configure-only CMake smoke test
 without generated C. No disc and no retail data in CI.
 
+### Status (2026-12-03): Review
+
+`.github/workflows/ci.yml`, on every push to `main`, every pull request and
+by hand:
+
+- **Tool checks** (Ubuntu): `build.py --patches-only`,
+  `export_framework_patch.py --check`, `import_decomp.py --check-stored`,
+  the tool unit tests and a compile of every tool.
+- **Windows** (MSYS2 MinGW-w64) and **Linux** (Ubuntu 24.04 GCC): configure,
+  build and host tests. Without generated C, PSXRecomp builds its setup host
+  (the launcher plus every title source), so this goes past the planned
+  configure-only smoke test. The decomp oracle test (`ra_native_geometry`)
+  needs the decomp checkout and is not registered in CI; `ra_input` runs.
+
+New for CI:
+
+- `build.py --patches-only`: check the submodules, apply `recomp/patches/`,
+  stop. Needs only git.
+- `import_decomp.py --check-stored`: without the decomp, checks that
+  `decomp_funcs.txt` lists exactly `decomp_index.json`'s main-EXE entries
+  and that `ghidra_funcs.txt` is their merge with the probe and extra seeds.
+  Negative control: a seed added to `extra_seeds.txt` without a re-import is
+  reported stale.
+
+Fixed on the way:
+
+- `export_framework_patch.py` read `git diff HEAD`, which skips untracked
+  files. A file the patch adds was exported only if it happened to be
+  staged, and `--check` failed on every fresh checkout. It now stages
+  everything into a throwaway index (the real one is untouched). Re-exported:
+  the framework patch now carries `runtime/tests/test_ws_wide_copy_rows.c`
+  (RA20's test, missing from the tracked patch until now). Release manifests
+  record a new patch hash from here on.
+- `build.py --test` without the decomp no longer asks for `ra-native-test`,
+  a target CMake does not define then.
+
+Verified locally on a fresh checkout without `recomp/generated/` or the
+decomp: the tool checks pass; Windows (MSYS2 GCC, 12 jobs) builds the setup
+host in about 5 minutes and `ra_input` passes; Linux (an Ubuntu 24.04
+container, the workflow's apt packages) configures, builds the setup host and
+passes `ra_input`. At 6 parallel jobs in a 2 GB container the Linux compiler
+ran out of memory; at 2 jobs it built. GitHub runners have 16 GB.
+
+Open: the first run on GitHub.
+
 ## RA05 - Linux and macOS
 
 Validate `build.py`/`run.py` on Linux (GCC/Clang) and macOS (Apple Clang).

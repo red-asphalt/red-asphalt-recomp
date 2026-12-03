@@ -146,6 +146,23 @@ executable alone runs Modernized (16:9 by default); the .bat sets the same
 variables as `run.py --vanilla`. Players pick their disc on first run. There
 is no in-launcher Vanilla / Modernized switch yet.
 
+## Continuous integration (RA04)
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on every push
+to `main` and every pull request, with no disc, no retail data and no decomp
+checkout. The same checks locally:
+
+```text
+python recomp/tools/local/build.py --patches-only            # apply recomp/patches/ (git only)
+python recomp/tools/local/export_framework_patch.py --check  # patches current, apply to the pins
+python recomp/tools/local/import_decomp.py --check-stored    # tracked seed files agree
+python -m unittest discover -s recomp/tests/tools -p "test_*.py"
+```
+
+The Windows and Linux jobs configure without `recomp/generated/`, so
+PSXRecomp builds its setup host (`psx-runtime`: the launcher with every
+title source compiled in) and the host tests (`ctest -R "^ra_"`).
+
 ## Linux / macOS
 
 The same scripts are intended to work: system GCC or Clang, CMake 3.20+,

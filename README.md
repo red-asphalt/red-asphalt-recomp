@@ -1,5 +1,7 @@
 # Red Asphalt Recompiled
 
+[![CI](https://github.com/red-asphalt/red-asphalt-recomp/actions/workflows/ci.yml/badge.svg)](https://github.com/red-asphalt/red-asphalt-recomp/actions/workflows/ci.yml)
+
 A native PC version of **Red Asphalt** (PlayStation, 1997, USA SLUS-00282),
 built by static recompilation with
 [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp). Windows is

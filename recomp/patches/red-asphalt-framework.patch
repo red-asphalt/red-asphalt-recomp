@@ -821,6 +821,76 @@ index 47a10f50..84c24d1e 100644
      test_rejections(W);
      test_reset_and_savestate(W);
      test_render_pass_checkpoint(W);
+diff --git a/runtime/tests/test_ws_wide_copy_rows.c b/runtime/tests/test_ws_wide_copy_rows.c
+new file mode 100644
+index 00000000..2765c4f1
+--- /dev/null
++++ b/runtime/tests/test_ws_wide_copy_rows.c
+@@ -0,0 +1,64 @@
++/* gr_wide_copy_rows on the software backend: a VRAM->VRAM copy of a whole
++ * display buffer carries the native-wide margins (canonical VRAM has none).
++ * Two display buffers stacked in y share one wide surface (base x 0), as in a
++ * game that fades by copying the front buffer into the back buffer and
++ * darkening it each frame. */
++#ifdef NDEBUG
++#undef NDEBUG
++#endif
++#include <assert.h>
++#include <stdio.h>
++#include <string.h>
++#include "../src/gpu_sw_renderer.c"
++
++int g_ws_bd_stretch_on, g_ws_bd_stretch_pct;
++int psx_ws_prim_in_backdrop(void) { return 0; }
++int g_psx_vram_dirty_tracking;
++void gpu_vram_dirty_mark_row_impl(uint32_t y) { (void)y; }
++void gpu_vram_dirty_mark_rect(int x, int y, int w, int h) {
++    (void)x; (void)y; (void)w; (void)h;
++}
++void gpu_vram_dirty_mark_all(void) {}
++
++static uint16_t native[1024 * 512];
++
++static uint16_t px(int x, int y) { return g_wide_cur[(size_t)y * 426 + (size_t)x]; }
++
++int main(void) {
++    sw_renderer_init(native);
++    sw_wide_configure(426, 53);
++    sw_wide_set_target(0);
++    sw_wide_clear(0, 0, 512, 0);
++
++    /* Front buffer (rows 0..239): a colour in each margin and the centre. */
++    sw_set_draw_area(0, 0, 319, 239);
++    sw_set_draw_offset(0, 0);
++    sw_draw_flat_rect(-53, 20, 10, 4, 0x001F);   /* left margin  */
++    sw_draw_flat_rect(330, 20, 10, 4, 0x03E0);   /* right margin */
++    sw_draw_flat_rect(100, 20, 10, 4, 0x7C00);   /* centre       */
++    assert(px(0, 20) == 0x001F && px(383, 20) == 0x03E0 && px(153, 20) == 0x7C00);
++    assert(px(0, 276) == 0 && px(383, 276) == 0);
++
++    /* Copy the front buffer onto the back buffer (rows 256..495). */
++    sw_wide_copy_rows(0, 0, 0, 256, 240);
++    assert(px(0, 276) == 0x001F);
++    assert(px(383, 276) == 0x03E0);
++    assert(px(153, 276) == 0x7C00);
++    assert(px(0, 20) == 0x001F);                /* the source is unchanged */
++
++    /* Overlapping rows in one surface are refused (undefined as a copy). */
++    sw_wide_clear(0, 256, 240, 0);
++    sw_wide_copy_rows(0, 0, 0, 100, 240);
++    assert(px(0, 120) == 0);
++
++    /* A source surface that was never mirrored has nothing to carry. */
++    sw_wide_copy_rows(512, 0, 0, 256, 240);
++    assert(px(0, 276) == 0);
++
++    /* Rows past the bottom of VRAM are not a buffer copy. */
++    sw_wide_copy_rows(0, 0, 0, 400, 240);
++    assert(px(0, 420) == 0);
++
++    puts("ws_wide_copy_rows: margins and centre carried, overlap / missing source / wrap refused PASS");
++    return 0;
++}
 diff --git a/tools/prepare_disc.py b/tools/prepare_disc.py
 index 9b2befb8..51850b64 100644
 --- a/tools/prepare_disc.py

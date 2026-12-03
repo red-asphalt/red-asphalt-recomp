@@ -1,0 +1,102 @@
+# RA04 - CI. No disc, no retail data and no decomp checkout here: the game C
+# is generated locally from the player's disc, so CI builds PSXRecomp's
+# setup host (the launcher plus every title source) and runs the host tests.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tool checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Apply the framework patches
+        run: python recomp/tools/local/build.py --patches-only
+      - name: Framework patches match the submodules and apply to the pins
+        run: python recomp/tools/local/export_framework_patch.py --check
+      - name: Tracked seed files agree with each other
+        run: python recomp/tools/local/import_decomp.py --check-stored
+      - name: Tool tests
+        run: python -m unittest discover -s recomp/tests/tools -p "test_*.py" -v
+      - name: Tools compile
+        run: python -m compileall -q recomp/tools
+
+  windows:
+    name: Windows build (setup host) and host tests
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      # The framework's source hashes and shell scripts break under CRLF.
+      - name: Keep LF line endings
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-pkgconf mingw-w64-x86_64-vulkan-headers mingw-w64-x86_64-shaderc
+      - name: Apply the framework patches
+        shell: pwsh
+        run: python recomp/tools/local/build.py --patches-only
+      - name: Configure
+        run: |
+          cmake -S recomp -B recomp/build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPSX_STATIC_RUNTIME=ON -DPSX_PYTHON="$(cygpath -m "$pythonLocation")/python.exe"
+      - name: Build
+        run: cmake --build recomp/build-ci --target psx-runtime ra-input-test
+      - name: Host tests
+        run: ctest --test-dir recomp/build-ci -R "^ra_" --output-on-failure
+
+  linux:
+    name: Linux build (setup host) and host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config \
+            libgl1-mesa-dev libxtst-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev \
+            libasound2-dev libpulse-dev libudev-dev libvulkan-dev glslc
+      - name: Apply the framework patches
+        run: python3 recomp/tools/local/build.py --patches-only
+      - name: Configure
+        run: cmake -S recomp -B recomp/build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build recomp/build-ci --target psx-runtime ra-input-test
+      - name: Host tests
+        run: ctest --test-dir recomp/build-ci -R "^ra_" --output-on-failure

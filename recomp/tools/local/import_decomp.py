@@ -22,6 +22,7 @@ documentation/03-hybrid-decomp-bridge.md).
 
 Usage:
   python recomp/tools/local/import_decomp.py [--decomp PATH] [--check]
+  python recomp/tools/local/import_decomp.py --check-stored   # no decomp needed (CI)
 """
 from __future__ import annotations
 
@@ -149,7 +150,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--decomp", default=DEFAULT_DECOMP, help="matching-decomp repository root")
     ap.add_argument("--check", action="store_true", help="exit 1 if outputs would change")
+    ap.add_argument("--check-stored", action="store_true",
+                    help="without the decomp: exit 1 if the tracked outputs disagree with each other")
     args = ap.parse_args()
+
+    if args.check_stored:
+        return check_stored()
 
     decomp = Path(args.decomp)
     if not (decomp / "decomp").is_dir():
@@ -158,21 +164,7 @@ def main() -> int:
 
     index, main_entries = build(decomp)
     seeds_dir = RECOMP / "seeds"
-    decomp_seeds = "\n".join(
-        ["# Main-EXE function entries from the matching decomp (split asm + C sources).",
-         "# Written by tools/local/import_decomp.py; do not edit by hand."]
-        + [f"0x{a:08X}" for a in main_entries]) + "\n"
-
-    merged = set(main_entries)
-    merged |= read_seed_file(seeds_dir / "probe_jal_seeds.txt")
-    merged |= read_seed_file(seeds_dir / "extra_seeds.txt")
-    merged = {a for a in merged if MAIN_LO <= a < MAIN_HI}
-    merged_text = "\n".join(
-        ["# Recompiler seed list (merged; written by tools/local/import_decomp.py).",
-         "# Sources: probe_jal_seeds.txt (disc probe JAL scan), decomp_funcs.txt",
-         "# (matching-decomp boundaries), extra_seeds.txt (runtime discoveries).",
-         "# Edit extra_seeds.txt, never this file."]
-        + [f"0x{a:08X}" for a in sorted(merged)]) + "\n"
+    decomp_seeds, merged_text, merged_count = seed_texts(main_entries)
     index_text = json.dumps(index, indent=1) + "\n"
 
     outputs = {
@@ -192,8 +184,50 @@ def main() -> int:
     for unit, u in index["units"].items():
         c = u["counts"]
         print(f"{unit:6s} {u['functions']:5d} functions: matched C {c['matched']}, port C {c['port']}, asm {c['asm']}")
-    print(f"seeds: {len(main_entries)} decomp main entries, {len(merged)} merged")
+    print(f"seeds: {len(main_entries)} decomp main entries, {merged_count} merged")
     return 0
+
+
+def seed_texts(main_entries: list[int]) -> tuple[str, str, int]:
+    """decomp_funcs.txt and the merged ghidra_funcs.txt for these entries."""
+    seeds_dir = RECOMP / "seeds"
+    decomp_seeds = "\n".join(
+        ["# Main-EXE function entries from the matching decomp (split asm + C sources).",
+         "# Written by tools/local/import_decomp.py; do not edit by hand."]
+        + [f"0x{a:08X}" for a in main_entries]) + "\n"
+
+    merged = set(main_entries)
+    merged |= read_seed_file(seeds_dir / "probe_jal_seeds.txt")
+    merged |= read_seed_file(seeds_dir / "extra_seeds.txt")
+    merged = {a for a in merged if MAIN_LO <= a < MAIN_HI}
+    merged_text = "\n".join(
+        ["# Recompiler seed list (merged; written by tools/local/import_decomp.py).",
+         "# Sources: probe_jal_seeds.txt (disc probe JAL scan), decomp_funcs.txt",
+         "# (matching-decomp boundaries), extra_seeds.txt (runtime discoveries).",
+         "# Edit extra_seeds.txt, never this file."]
+        + [f"0x{a:08X}" for a in sorted(merged)]) + "\n"
+    return decomp_seeds, merged_text, len(merged)
+
+
+def check_stored() -> int:
+    """Without the decomp: do the tracked outputs agree with each other?
+
+    decomp_funcs.txt must list exactly decomp_index.json's main-EXE entries,
+    and ghidra_funcs.txt must be the merge of decomp_funcs.txt, the probe
+    seeds and extra_seeds.txt. Catches a hand edit, or an extra_seeds.txt
+    change that was not followed by a re-import."""
+    index = json.loads((RECOMP / "decomp_index.json").read_text(encoding="utf-8"))
+    main_entries = sorted(a for a in (int(r["address"], 16) for r in index["units"]["main"]["rows"])
+                          if MAIN_LO <= a < MAIN_HI)
+    decomp_seeds, merged_text, merged_count = seed_texts(main_entries)
+    seeds_dir = RECOMP / "seeds"
+    expected = {seeds_dir / "decomp_funcs.txt": decomp_seeds, seeds_dir / "ghidra_funcs.txt": merged_text}
+    stale = [p for p, t in expected.items() if not p.exists() or p.read_text(encoding="utf-8") != t]
+    for p in stale:
+        print(f"stale: {p.relative_to(RECOMP).as_posix()} (re-run import_decomp.py with the decomp)")
+    if not stale:
+        print(f"seed files consistent: {len(main_entries)} decomp main entries, {merged_count} merged")
+    return 1 if stale else 0
 
 
 if __name__ == "__main__":

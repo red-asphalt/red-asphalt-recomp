@@ -16,6 +16,7 @@ toolchain.
 Usage:
   python recomp/tools/local/build.py [--jobs N] [--disc PATH] [--regen]
                                      [--build-type RelWithDebInfo] [--test]
+  python recomp/tools/local/build.py --patches-only   # step 1 only (CI, no disc)
 """
 from __future__ import annotations
 
@@ -232,7 +233,14 @@ def main() -> int:
     ap.add_argument("--verify-image", action="store_true", help="hash the whole disc image (slow)")
     ap.add_argument("--overlays", action="store_true",
                     help="also compile all captured overlays to native shards now")
+    ap.add_argument("--patches-only", action="store_true",
+                    help="check the submodules, apply recomp/patches/ and stop (needs only git)")
     args = ap.parse_args()
+
+    if args.patches_only:
+        check_submodules()
+        apply_patches(dict(os.environ))
+        return 0
 
     env = toolchain_env()
     check_submodules()
@@ -282,7 +290,11 @@ def main() -> int:
     if args.overlays:
         compile_captured_overlays(env, args.jobs)
     if args.test:
-        run(["cmake", "--build", str(BUILD_DIR), "--target", "ra-native-test", "ra-input-test"], env)
+        # ra-native-test exists only when CMake found the decomp oracle sources.
+        targets = ["ra-input-test"]
+        if (decomp_root / "decomp" / "src" / "main" / "main_8001448C.c").exists():
+            targets.insert(0, "ra-native-test")
+        run(["cmake", "--build", str(BUILD_DIR), "--target", *targets], env)
         run(["ctest", "--test-dir", str(BUILD_DIR), "-R", "^ra_", "--output-on-failure"], env)
     exe = next(iter(sorted(BUILD_DIR.glob("Red_Asphalt_Recompiled*"))), None)
     log(f"done: {exe if exe else 'build finished'}")
