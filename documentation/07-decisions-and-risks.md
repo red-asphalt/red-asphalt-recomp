@@ -4,7 +4,7 @@
 
 | Date | Decision | Why |
 | --- | --- | --- |
-| 2026-11-30 | Build on upstream RetroPortingToolKit/psxrecomp (`c6d850a1`), not the Alexbeav fork the Duke project pins | Upstream is 3,000+ commits ahead, supports Windows/MinGW, and ships the function-override tier and `psx_mod_set_function_replacement` the hybrid bridge needs (the Duke project added a native-function table in its own framework patch) |
+| 2026-11-30 | Build on upstream RetroPortingToolKit/psxrecomp (`c6d850a1`), not the Alexbeav fork the [Duke project](https://github.com/MusicMonsterMod/duke-nukem-time-to-kill-recomp) pins | Upstream is 3,000+ commits ahead, supports Windows/MinGW, and ships the function-override tier and `psx_mod_set_function_replacement` the hybrid bridge needs (the Duke project added a native-function table in its own framework patch) |
 | 2026-11-30 | Keep `recomp/generated/` local, not committed | Generated C is a translation of the retail executable; same policy as the Duke project. Upstream's bundled-release flow commits it; revisit in RA06 |
 | 2026-11-30 | Title code registers through `func_override` (direct, always-on in Modernized) rather than mod packages | Simplest path that covers static, overlay and interpreted code alike; package gating for UI toggles can come later |
 | 2026-11-30 | Native ports are checked against the original at run time (diffcheck) and against the decomp's C on the host (oracle test) | An AI-written port is only as trustworthy as its checks; both checks have negative controls |

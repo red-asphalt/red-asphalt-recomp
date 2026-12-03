@@ -105,3 +105,7 @@ then present it for review. Do not commit or push unless the user asks.
   acceptance and paraphrase decisions in neutral technical wording.
 - Never write a personal home directory or account name into tracked files.
   Use repository-relative paths, `~/`, or environment variables.
+- Draw every diagram (architecture, data flow, pipelines, state machines,
+  sequences) as a fenced `mermaid` block, which GitHub renders. No ASCII-art
+  diagrams; keep `text` blocks for commands and program output.
+- Credit or cite another project with a link to it, never by name alone.

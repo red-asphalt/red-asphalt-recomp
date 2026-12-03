@@ -13,22 +13,16 @@ rules (AGENTS.md there), and this repository never edits it.
 
 ## Execution model
 
-```text
- owned disc (game/)
-      |
-      v
- PSXRecomp recompiler  --->  recomp/generated/*.c   (MIPS -> C, local, never edited)
-      |                          |
-      |                          v
-      |                 native runtime (PSXRecomp): GPU, GTE, SPU, CD-ROM, DMA,
-      |                 interrupts, OpenBIOS kernel, overlay cache + interpreter
-      |                          |
-      v                          v
- seeds from the decomp   dispatcher ---> function-override tier (title code)
- (import_decomp.py)                         |
-                                            +--> native port (src/ra/native)  [Modernized]
-                                            |      optional differential check
-                                            +--> enhancement hooks            [Modernized]
+```mermaid
+flowchart TD
+    disc["Owned disc<br/>game/"] --> recompiler["PSXRecomp recompiler"]
+    seeds["Seeds from the decomp<br/>import_decomp.py"] -- "function boundaries" --> recompiler
+    recompiler --> generated["recomp/generated/*.c<br/>MIPS to C, local, never edited"]
+    generated --> runtime["Native runtime (PSXRecomp)<br/>GPU, GTE, SPU, CD-ROM, DMA, interrupts,<br/>OpenBIOS kernel, overlay cache + interpreter"]
+    runtime --> dispatcher["Dispatcher"]
+    dispatcher --> overrides["Function-override tier<br/>title code"]
+    overrides --> port["Native port<br/>src/ra/native, Modernized<br/>optional differential check"]
+    overrides --> hooks["Enhancement hooks<br/>Modernized"]
 ```
 
 Each guest function call passes through the dispatcher. PSXRecomp consults

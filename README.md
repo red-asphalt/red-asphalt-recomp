@@ -15,11 +15,12 @@ This project works alongside a separate **matching decompilation** of Red
 Asphalt, which reconstructs C that recompiles to the original PS1 bytes. The
 two meet function by function:
 
-```text
- original disc ---> PSXRecomp ---> generated C (all of the game, unreadable, never edited)
-                                         |
- matching decomp ---> native ports ------+---> runs instead of the generated function,
- (readable C)        (src/ra/native)          checked against the original as it runs
+```mermaid
+flowchart LR
+    disc["Original disc"] --> psxrecomp["PSXRecomp"]
+    psxrecomp --> generated["Generated C<br/>all of the game, unreadable, never edited"]
+    decomp["Matching decomp<br/>readable C"] --> ports["Native ports<br/>src/ra/native"]
+    ports -- "runs instead of the generated function,<br/>checked against the original as it runs" --> generated
 ```
 
 - The whole game runs from day one, from generated C.
@@ -88,9 +89,9 @@ Controls page. `run.py --analog-steering off`, `--rumble off` and
   OpenBIOS, MIT) are listed in its THIRD_PARTY_ATTRIBUTION.md.
 - **[recomp-ui](https://github.com/RetroPortingToolKit/recomp-ui)** (MIT), the
   launcher and in-game UI.
-- The **Duke Nukem: Time to Kill** recompilation by MusicMonsterMod, whose
-  project structure, job board and differential-testing practice this project
-  follows.
+- **[Duke Nukem: Time to Kill Recompiled](https://github.com/MusicMonsterMod/duke-nukem-time-to-kill-recomp)**
+  by MusicMonsterMod, whose project structure, job board and
+  differential-testing practice this project follows.
 
 Red Asphalt is a trademark of its owners. This project is not affiliated with
 them and distributes none of their data.
