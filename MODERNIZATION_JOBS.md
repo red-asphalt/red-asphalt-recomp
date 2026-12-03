@@ -31,29 +31,29 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 
 | ID | Category | Job | Status |
 | --- | --- | --- | --- |
-| RA01 | project | Windows bootstrap: repo layout, pinned framework, build.py/run.py, first boot | Review |
-| RA02 | project | Native RACE/MENUS from first visit: AOT overlay profile from disc + decomp entry points | Review (static shard from the disc, audited; fresh cache races at 60 frames/s with no overlay code interpreted; same end states as the interpreter) |
-| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | Review (all 25 tracks and 10 cars race, NEXT WORLD and TRIAL work, card save / load round trip, 0 unknown dispatches; 2P is a link-cable mode, see RA28) |
+| RA01 | project | Windows bootstrap: repo layout, pinned framework, build.py/run.py, first boot | Done |
+| RA02 | project | Native RACE/MENUS from first visit: AOT overlay profile from disc + decomp entry points | Done (static shard from the disc, audited; fresh cache races at 60 frames/s with no overlay code interpreted; same end states as the interpreter) |
+| RA03 | project | Boot and soak matrix: attract, menus, every track, 2P split-screen, saves | Done (all 25 tracks and 10 cars race, NEXT WORLD and TRIAL work, card save / load round trip, 0 unknown dispatches; 2P is a link-cable mode, see RA28) |
 | RA04 | project | CI: tools and host tests on Windows and Linux (no disc) | Ready |
 | RA05 | project | Linux and macOS build validation | Ready |
-| RA06 | project | Player release: bundled zip, recomp-ui first-run disc picker | Review (local Windows zip via tools/local/package_release.py; verified, boots Modernized and Original; owner play test open) |
-| RA10 | bridge | Native-port pipeline: registry, differential checker, oracle tests; first two geometry ports | Review |
-| RA11 | bridge | Hot-function census: rank guest functions by host time in a race, joined with decomp state | Review (census.py; race not CPU bound: game code under 6% of host time; queue led by the two mesh renderers; documentation/08) |
+| RA06 | project | Player release: bundled zip, recomp-ui first-run disc picker | Done (local Windows zip via tools/local/package_release.py; v0.1.0 accepted by the owner's play test, 2026-12-03) |
+| RA10 | bridge | Native-port pipeline: registry, differential checker, oracle tests; first two geometry ports | Done |
+| RA11 | bridge | Hot-function census: rank guest functions by host time in a race, joined with decomp state | Done (census.py; race not CPU bound: game code under 6% of host time; queue led by the two mesh renderers; documentation/08) |
 | RA12 | bridge | Port RACE collision and physics leaf routines (guarded overlay ports) | Ready |
 | RA13 | bridge | Compile decomp NON_MATCHING port bodies in place (psx_mem API, guest-call thunks) | Research |
 | RA14 | bridge | Validation for impure ports (callee record/replay, lockstep) | Research |
 | RA15 | bridge | Coverage report: decomp state x native ports x runtime reach | Ready |
-| RA20 | graphics | Widescreen 16:9 (races native-wide, HUD at the wide edges; edge culling audit, 2P open) | Review |
-| RA21 | graphics | Internal resolution and texture filtering presets | Review (Modernized 4x xBR, Vanilla 1x nearest; nearest option) |
+| RA20 | graphics | Widescreen 16:9 (races native-wide, HUD at the wide edges; edge culling audit, 2P open) | Done |
+| RA21 | graphics | Internal resolution and texture filtering presets | Done (Modernized 4x xBR, Vanilla 1x nearest; nearest option) |
 | RA22 | graphics | Higher frame rate: race sim is fixed-step at 30 frames/s; 60 needs interpolation | Parked (owner: stay at 30, 2026-11-30) |
-| RA23 | controls | Modern input: SDL gamepads with analog steering, keyboard map, rumble | Review (gamepad as the game's NeGcon in races: stick steering, RT / LT gas / brake; arrow keys drive; damage rumble) |
-| RA24 | graphics | Draw distance and fog research | Review (view = per-segment visibility lists; Modernized also draws the next 15 segments' scenery; fog mapped; --draw-distance N) |
-| RA25 | audio | CD-DA music and mix quality | Review (race music restored; selection, song-to-song play and disc-end restart match the original; CD volume = music volume; ear check of the mix open) |
-| RA26 | qol | Fast loads and intro/FMV skip | Review (Modernized CD reads 8x: race load 11.9 -> 4.7 s; movies already skip with Start) |
-| RA27 | qol | Quick restart race and pause-menu options | Review (Modernized: Select + Start restarts through the game's own pause-menu RESTART; --quick-restart off) |
+| RA23 | controls | Modern input: SDL gamepads with analog steering, keyboard map, rumble | Done (gamepad as the game's NeGcon in races: stick steering, RT / LT gas / brake; arrow keys drive; damage rumble) |
+| RA24 | graphics | Draw distance and fog research | Done (view = per-segment visibility lists; Modernized also draws the next 15 segments' scenery; fog mapped; --draw-distance N) |
+| RA25 | audio | CD-DA music and mix quality | Done (race music restored; selection, song-to-song play and disc-end restart match the original; CD volume = music volume; owner ear check of the mix passed) |
+| RA26 | qol | Fast loads and intro/FMV skip | Done (Modernized CD reads 8x: race load 11.9 -> 4.7 s; movies already skip with Start) |
+| RA27 | qol | Quick restart race and pause-menu options | Done (Modernized: Select + Start restarts through the game's own pause-menu RESTART; --quick-restart off) |
 | RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Parked (owner, 2026-12-02: the game's 2P is a link-cable mode needing SIO1 link emulation; left out for now) |
 | RA30 | research | Game state map: cars, race state, camera, from decomp evidence | In progress (race, career, weapons / kills, game flow and track passes done: documentation/06-game-state-map.md; track draw range, two-player / trial paths open) |
-| RA31 | research | Chase camera research (distance, height, FOV) | Review (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
+| RA31 | research | Chase camera research (distance, height, FOV) | Done (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
 
 Details and acceptance criteria: [project](jobs/project.md),
 [bridge](jobs/bridge.md), [graphics](jobs/graphics.md),

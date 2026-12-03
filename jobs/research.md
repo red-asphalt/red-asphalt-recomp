@@ -119,3 +119,8 @@ camera options.
 - Open: choose Modernized defaults with the owner; check edge pop-in at
   wide fields of view (the track renderer may cull by angle); look-ahead
   of the chase views (computed through the track probe, not a constant).
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.

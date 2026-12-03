@@ -106,6 +106,11 @@ Stage 3 (2026-11-30, Review): edge culling and the pause menu.
   every captured fade frame (207, 159, 111, 63, 15, 0); smoke race and
   diffcheck unchanged.
 
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
+
 ## RA21 - Internal resolution and filtering presets
 
 Expose and test the framework's internal-resolution presets and texture
@@ -145,6 +150,11 @@ Done 2026-11-30 (Review).
 - Owner compared xBR with nearest in play and preferred xBR (2026-11-30):
   Modernized baseline is now `texture_filtering = "xbr"`; the original look
   is `--texture-filter nearest` (`launch/Play sharp textures.bat`, Menu X).
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
 
 ## RA22 - High-refresh presentation
 
@@ -220,3 +230,8 @@ Modernized and measure the cost.
   (40,000 units on L.A. 1, beyond the 15-segment reach, so the new scenery
   is not darkened); whether the segment flags select the fog entry
   (`func_8007F964` zone check; header +0x0C animates the fog index).
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.

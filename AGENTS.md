@@ -91,6 +91,12 @@ then present it for review. Do not commit or push unless the user asks.
   and then `--check`.
 - Line endings: this repository and its submodules use `core.autocrlf=false`
   (LF). Shell scripts and the framework's source hashes break under CRLF.
+- Commit messages follow Conventional Commits: `<type>(<scope>): <summary>`,
+  with type one of `feat`, `fix`, `perf`, `refactor`, `docs`, `test`,
+  `build`, `ci`, `chore`. Use the job ID as the scope when there is one,
+  for example `feat(RA20): keep the race end wide` or
+  `docs(jobs): mark the accepted Review jobs Done`. Keep the summary short,
+  imperative and lowercase after the colon; put details in the body.
 
 ## Writing
 

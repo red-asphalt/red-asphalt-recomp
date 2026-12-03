@@ -24,6 +24,11 @@ Acceptance:
   the disc in `game/`.
 - The game boots to the attract demo and menus in both profiles.
 
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
+
 ## RA02 - Native RACE/MENUS from first visit
 
 RACE.BIN and MENUS.BIN are whole, unrelocated images loaded at `0x8005DE90`
@@ -58,6 +63,11 @@ cache shows no overlay interpreter time in the run report.
 - Left: two OpenBIOS routines the BIOS installs in low RAM (0x27B4,
   0x281C; interrupt / event handling) stay interpreted, about 1.2% of host
   time; the framework's BIOS resident recipe covers SCPH-1001 only.
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
 
 ## RA03 - Boot and soak matrix
 
@@ -106,6 +116,11 @@ unknown dispatches in `recomp/seeds/extra_seeds.txt` with evidence.
 - Two-player: see RA28 (the mode is a link-cable game, which the framework
   does not emulate).
 
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03 (all items in the matrix play). Two-player
+stays with RA28 (link cable, parked).
+
 ## RA04 - CI
 
 GitHub Actions on Windows and Linux: Python tool tests, `import_decomp.py
@@ -125,8 +140,11 @@ picker, OpenBIOS, licenses; no generated C, no disc data. Decide the
 `generated/` policy first: upstream commits generated C for CI builds, while
 this project keeps it local.
 
-### Status (2026-12-02): Review
+### Status (2026-12-03): Done
 
+- Accepted 2026-12-03: the owner unzipped the clean public v0.1.0 package
+  (source 0e8d469, SHA-256 e68d69a9...), picked the disc, played; Modernized
+  and the Original launcher work.
 - Owner decision: local release zips; `generated/` stays uncommitted, no CI.
 - `packaging/release.toml` (static AOT, overlay toolchain shipped),
   `packaging/release/{VERSION, START_HERE.txt, Red Asphalt (Original).bat}`,
@@ -145,6 +163,5 @@ this project keeps it local.
   release booted headless to frame 1800 and exited normally: Modernized with
   16:9, x8 loads, input, restart, draw distance; overlay code native
   (+16,274 native, 0 interpreted); with the .bat's variables, Vanilla.
-- Open: an in-launcher Vanilla / Modernized switch (features would move to
-  activation plugins); the Linux AppImage (WSL); a release played by the
-  owner in a window.
+- Open (follow-ups, not RA06): an in-launcher Vanilla / Modernized switch
+  (features would move to activation plugins); the Linux AppImage (WSL).

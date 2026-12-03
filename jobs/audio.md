@@ -37,3 +37,7 @@ mix balance and resampling quality.
 - Map: documentation/06-game-state-map.md, "Race music (CD audio)".
 - Open, owner ear check: overall level of the music against the effects
   at the default volumes on a real speaker.
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, including the ear check of the mix.

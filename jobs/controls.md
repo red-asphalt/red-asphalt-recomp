@@ -56,3 +56,8 @@ proportional steering; Vanilla keeps digital-pad defaults.
   rumble.
 - Rebinding: the launcher's Controls page (framework); no title defaults
   mechanism exists, hence the in-race arrow-key mapping.
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.

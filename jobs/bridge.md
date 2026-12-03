@@ -25,6 +25,11 @@ Acceptance: oracle test 0 failures; in-game check with nonzero `checked`
 and 0 `diverged` for both ports over a race; the fault-injection run is
 detected; Vanilla shows 0 registered ports.
 
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
+
 ## RA11 - Hot-function census
 
 Profile a full race and the menus. Rank guest functions by inclusive and
@@ -48,6 +53,11 @@ queue in `documentation/`.
 - Open: the BIOS share of guest cycles (21.9%, OpenBIOS changeThread /
   exception path) is not split further; TCP turbo does not speed up a
   windowed run (framework).
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
 
 ## RA12 - RACE collision and physics ports
 

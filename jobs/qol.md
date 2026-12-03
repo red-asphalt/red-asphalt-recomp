@@ -52,6 +52,11 @@ consumer `0x8001620C`). Find the end-of-movie path first.
   A state saved in Modernized and loaded in Vanilla reads at x8, and the
   reverse at x1, until the next boot. Not changed; see the owner's call.
 
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
+
 ## RA27 - Quick restart and pause options
 
 Research the race state machine for a safe "restart race" entry point and
@@ -83,3 +88,8 @@ any pause-menu additions.
   pauses. DEMO0 ends with the same digest as before.
 - Pause-menu additions: none needed so far (the original has RESTART,
   VOLUME, RADAR, INDICATORS, CHANGE TUNE, QUIT).
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
+run.py options.
