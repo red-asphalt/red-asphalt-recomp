@@ -53,7 +53,9 @@ def submodule_diff(sub: Path) -> str:
         else:
             git("read-tree", "HEAD", cwd=sub, env=env)
         git("add", "-A", cwd=sub, env=env)
-        return git("diff", "--cached", "--binary", "HEAD", cwd=sub, env=env)
+        # --full-index: abbreviated blob ids grow with the object count, so a
+        # shallow CI clone (7 digits) and a full clone (8) wrote different text.
+        return git("diff", "--cached", "--binary", "--full-index", "HEAD", cwd=sub, env=env)
 
 
 def check_one(sub: Path, patch: Path) -> int:

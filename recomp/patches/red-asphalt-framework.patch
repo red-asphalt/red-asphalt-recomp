@@ -1,5 +1,5 @@
 diff --git a/cmake/SharedCoreIntegration.cmake b/cmake/SharedCoreIntegration.cmake
-index cff9a429..02004300 100644
+index cff9a429da582f1525e2224c035729b9407583dd..02004300e7b692cf0357b3492c6ab793a749d36d 100644
 --- a/cmake/SharedCoreIntegration.cmake
 +++ b/cmake/SharedCoreIntegration.cmake
 @@ -37,6 +37,22 @@ if(NOT TARGET recomp-audio::core)
@@ -26,7 +26,7 @@ index cff9a429..02004300 100644
  endif()
  
 diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
-index 2cddb1f6..8e9faf53 100644
+index 2cddb1f68d44c715f586d7f5bef49022f8badd64..8e9faf53fa3841fd0ef64d35a8fc077ca368b424 100644
 --- a/runtime/CMakeLists.txt
 +++ b/runtime/CMakeLists.txt
 @@ -1839,6 +1839,7 @@ add_test(NAME sio_dualshock_config_replies_test COMMAND sio_dualshock_config_rep
@@ -68,7 +68,7 @@ index 2cddb1f6..8e9faf53 100644
      # run report (docs/RUN_REPORT_CDROM.md).
      add_executable(cdrom_silent_read_counter_test tests/test_cdrom_silent_read_counter.c)
 diff --git a/runtime/check_test_registration.cmake b/runtime/check_test_registration.cmake
-index 52f9afc6..8f4a0ce5 100644
+index 52f9afc6eddf58b1f688489f9a154fc63c07c045..8f4a0ce5524c9462d1c05dbaa0dc7c55fe70a16d 100644
 --- a/runtime/check_test_registration.cmake
 +++ b/runtime/check_test_registration.cmake
 @@ -47,6 +47,8 @@ set(PSXRECOMP_TESTS_NOT_REGISTERED
@@ -81,7 +81,7 @@ index 52f9afc6..8f4a0ce5 100644
  
  function(psxrecomp_check_all_tests_registered)
 diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
-index 87ec5e19..28773d82 100644
+index 87ec5e19e5d63f410f8f596067c022acdd87bd09..28773d827801c667f0659d16aaa2ca3890ad29e8 100644
 --- a/runtime/include/cdrom.h
 +++ b/runtime/include/cdrom.h
 @@ -288,6 +288,15 @@ typedef struct CDROMDebugState {
@@ -101,7 +101,7 @@ index 87ec5e19..28773d82 100644
  
  typedef struct CDROMSectorDebugState {
 diff --git a/runtime/include/gpu_render.h b/runtime/include/gpu_render.h
-index 3cc0ff49..e24153fa 100644
+index 3cc0ff493127ff6a73e3694ae7758e2685064045..e24153faeaed27895ffbf63c6cff9e91365d36dd 100644
 --- a/runtime/include/gpu_render.h
 +++ b/runtime/include/gpu_render.h
 @@ -148,6 +148,13 @@ void gr_wide_disable_target(void);
@@ -127,7 +127,7 @@ index 3cc0ff49..e24153fa 100644
                                  int disp_y, int disp_h);
      /* Dump the ENTIRE wide compositor surface for base_x (all double-buffer
 diff --git a/runtime/include/gpu_sw_renderer.h b/runtime/include/gpu_sw_renderer.h
-index 653ff589..9e033614 100644
+index 653ff589214f6a695bb06cff7085b18407c7e054..9e0336149c0bcdc224fd9cd55e20ffba37870a08 100644
 --- a/runtime/include/gpu_sw_renderer.h
 +++ b/runtime/include/gpu_sw_renderer.h
 @@ -131,6 +131,7 @@ void sw_wide_set_view(int enabled, int shift, int pad_left, int pad_right);
@@ -139,7 +139,7 @@ index 653ff589..9e033614 100644
  void sw_wide_feedback_rect(int src_base, int src_x, int src_y, int dst_x, int dst_y,
                             int w, int h, int r, int g, int b, int raw, int semi);
 diff --git a/runtime/include/mod_plugins.h b/runtime/include/mod_plugins.h
-index c8e07198..4c398feb 100644
+index c8e071987dc692c9a9334cda97ec8432713651d2..4c398febb64baf1992f6d9c4b421b1c0275af94d 100644
 --- a/runtime/include/mod_plugins.h
 +++ b/runtime/include/mod_plugins.h
 @@ -453,9 +453,10 @@ void psx_mod_set_gte_sxy_tracking(int enabled);
@@ -157,7 +157,7 @@ index c8e07198..4c398feb 100644
   * boundaries stay put. Only the part outside the quad is drawn, right where
   * the packet executes, with its colour, CLUT, texture page and blend, so a
 diff --git a/runtime/include/ws_reveal_edge.h b/runtime/include/ws_reveal_edge.h
-index cd711a57..5552bb37 100644
+index cd711a57b7e8b09b33d8db955e3b95a89df2e71a..5552bb379be43a4ce3b448ded5b14c89406fc492 100644
 --- a/runtime/include/ws_reveal_edge.h
 +++ b/runtime/include/ws_reveal_edge.h
 @@ -30,14 +30,18 @@ static inline int ws_reveal_edge_from_anchor(int anchor) {
@@ -183,7 +183,7 @@ index cd711a57..5552bb37 100644
      const uint32_t uv = words[2] & 0xFFFFu;
      return (words[4] & 0xFFFFu) == uv && (words[6] & 0xFFFFu) == uv &&
 diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
-index 921b6e01..16f27c10 100644
+index 921b6e01947e26289aa2b69188ece9c7e715c060..16f27c108b0c4a2fb3fa85a86f45d801474e74f4 100644
 --- a/runtime/src/cdrom.c
 +++ b/runtime/src/cdrom.c
 @@ -615,14 +615,37 @@ static int apply_speed(int delay) {
@@ -252,7 +252,7 @@ index 921b6e01..16f27c10 100644
  
  uint64_t cdrom_debug_get_trace(const CDROMTraceEntry** out_entries) {
 diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
-index 45ed18ad..3dd7a595 100644
+index 45ed18ad069cef752772975ccc94630c5fda33ce..3dd7a59524f982217b923374394e9cde97384007 100644
 --- a/runtime/src/debug_server.c
 +++ b/runtime/src/debug_server.c
 @@ -6375,6 +6375,8 @@ static void handle_cdrom_state(int id, const char *json)
@@ -275,7 +275,7 @@ index 45ed18ad..3dd7a595 100644
  }
  
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
-index bb2dc73d..125e5581 100644
+index bb2dc73d66cd3ac708eb18432289f21a64e5ed69..125e5581ebbdc3fb2d90963e26b6de2638248213 100644
 --- a/runtime/src/gpu.c
 +++ b/runtime/src/gpu.c
 @@ -4118,6 +4118,22 @@ static void ws_nw_sync_target(void) {
@@ -350,7 +350,7 @@ index bb2dc73d..125e5581 100644
          }
  
 diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
-index ac8635cf..d71c9563 100644
+index ac8635cf845fc12575eef842ec744c77e2408429..d71c9563674d4a72a2305601a7f39ed16fad5552 100644
 --- a/runtime/src/gpu_gl_renderer.c
 +++ b/runtime/src/gpu_gl_renderer.c
 @@ -509,6 +509,7 @@ enum {
@@ -440,7 +440,7 @@ index ac8635cf..d71c9563 100644
          glb_wide_feedback_rect(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
                                 v[10], v[11]);
 diff --git a/runtime/src/gpu_render.c b/runtime/src/gpu_render.c
-index 5572f25f..0edaba08 100644
+index 5572f25f51ab97cc4215043906d750c4ed6b8786..0edaba08355003cfa34c7b8f54fc6bc25fcd688e 100644
 --- a/runtime/src/gpu_render.c
 +++ b/runtime/src/gpu_render.c
 @@ -56,6 +56,7 @@ static const GpuRenderBackend SW_BACKEND = {
@@ -463,7 +463,7 @@ index 5572f25f..0edaba08 100644
                             int w, int h, int r, int g, int b, int raw, int semi) {
      if (g_b->wide_feedback_rect)
 diff --git a/runtime/src/gpu_render_record.c b/runtime/src/gpu_render_record.c
-index 7c969e10..8c1391af 100644
+index 7c969e1076f8c5e9f67320e6eac8c333c3d58a49..8c1391af316b9ae864ed08268d808cc70b7b5178 100644
 --- a/runtime/src/gpu_render_record.c
 +++ b/runtime/src/gpu_render_record.c
 @@ -196,6 +196,9 @@ static void r_wide_clear(int base, int y, int h, uint16_t c) {
@@ -485,7 +485,7 @@ index 7c969e10..8c1391af 100644
      gr_backend_table_replace(&g_recording);
      gr_record_set_stop_hook(gr_record_stop);
 diff --git a/runtime/src/gpu_sw_renderer.c b/runtime/src/gpu_sw_renderer.c
-index 038d0640..3f1b3480 100644
+index 038d06401aa1c5a6247c3856e38236bc768c20f6..3f1b34803f58ababa924661f95816d2cec8a3b44 100644
 --- a/runtime/src/gpu_sw_renderer.c
 +++ b/runtime/src/gpu_sw_renderer.c
 @@ -1853,6 +1853,25 @@ void sw_wide_clear(int base_x, int y, int h, uint16_t color) {
@@ -515,7 +515,7 @@ index 038d0640..3f1b3480 100644
   * This provides a defined black void without disturbing guest-owned pixels. */
  void sw_wide_clear_margins(int base_x, int y, int h, uint16_t color, int sides) {
 diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
-index 376451ae..f32a4896 100644
+index 376451aed45c48a5e6c3de91bde648816c60cb06..f32a4896291a51eb411841892b784e920be779de 100644
 --- a/runtime/src/gpu_vk_renderer.c
 +++ b/runtime/src/gpu_vk_renderer.c
 @@ -3722,6 +3722,55 @@ static void vkb_wide_clear(int base_x, int y, int h, uint16_t color) {
@@ -584,7 +584,7 @@ index 376451ae..f32a4896 100644
  };
 diff --git a/runtime/tests/test_cdrom_movie_pacing.c b/runtime/tests/test_cdrom_movie_pacing.c
 new file mode 100644
-index 00000000..937ea32b
+index 0000000000000000000000000000000000000000..937ea32be0624794c1826b8dcc008f0ce05cbf05
 --- /dev/null
 +++ b/runtime/tests/test_cdrom_movie_pacing.c
 @@ -0,0 +1,68 @@
@@ -657,7 +657,7 @@ index 00000000..937ea32b
 +    return 0;
 +}
 diff --git a/runtime/tests/test_ws_reveal_edge.c b/runtime/tests/test_ws_reveal_edge.c
-index b265e5cf..6523bda8 100644
+index b265e5cf212c376265933ce4b4554e75bce34703..6523bda8bae31f91c132cabff68b38e7fcfba43f 100644
 --- a/runtime/tests/test_ws_reveal_edge.c
 +++ b/runtime/tests/test_ws_reveal_edge.c
 @@ -104,8 +104,17 @@ static void test_packets(void) {
@@ -681,7 +681,7 @@ index b265e5cf..6523bda8 100644
          uint32_t w[12] = {ops[i] << 24};
          for (uint32_t n = 1; n <= 12; n++) assert(!ws_reveal_edge_packet_ok(w, n));
 diff --git a/runtime/tests/test_ws_reveal_edge_exec.c b/runtime/tests/test_ws_reveal_edge_exec.c
-index 47a10f50..84c24d1e 100644
+index 47a10f501d07b4b2a516b334a2a55813a8e6d9be..84c24d1e5db22fc5750cbbb4df32fbb345391cca 100644
 --- a/runtime/tests/test_ws_reveal_edge_exec.c
 +++ b/runtime/tests/test_ws_reveal_edge_exec.c
 @@ -2,10 +2,10 @@
@@ -823,7 +823,7 @@ index 47a10f50..84c24d1e 100644
      test_render_pass_checkpoint(W);
 diff --git a/runtime/tests/test_ws_wide_copy_rows.c b/runtime/tests/test_ws_wide_copy_rows.c
 new file mode 100644
-index 00000000..2765c4f1
+index 0000000000000000000000000000000000000000..2765c4f13a76e23318de63bff6b5cb8130bbc330
 --- /dev/null
 +++ b/runtime/tests/test_ws_wide_copy_rows.c
 @@ -0,0 +1,64 @@
@@ -892,7 +892,7 @@ index 00000000..2765c4f1
 +    return 0;
 +}
 diff --git a/tools/prepare_disc.py b/tools/prepare_disc.py
-index 9b2befb8..51850b64 100644
+index 9b2befb8776da37e4bf2e3301096336284c79346..51850b647e1845e24f1ce454548f37009b58250d 100644
 --- a/tools/prepare_disc.py
 +++ b/tools/prepare_disc.py
 @@ -275,6 +275,12 @@ def list_cue_bins(cue_path: Path) -> list[Path]:
@@ -927,7 +927,7 @@ index 9b2befb8..51850b64 100644
          entries, files = extract_via(read_user_bin, bin_data, cfg.boot_exe)
          print(f"  root entries: {sorted(entries)[:24]}")
 diff --git a/tools/tests/test_disc_companion.py b/tools/tests/test_disc_companion.py
-index cfed8b74..ffd2bd4e 100644
+index cfed8b74e01677a3c0404bfdaf9057ec9f06dd6b..ffd2bd4e7208ddf5c2d62ab46c5bc9f83d4f7322 100644
 --- a/tools/tests/test_disc_companion.py
 +++ b/tools/tests/test_disc_companion.py
 @@ -141,6 +141,25 @@ class CompanionTests(unittest.TestCase):
