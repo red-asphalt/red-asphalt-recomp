@@ -171,7 +171,14 @@ container, the workflow's apt packages) configures, builds the setup host and
 passes `ra_input`. At 6 parallel jobs in a 2 GB container the Linux compiler
 ran out of memory; at 2 jobs it built. GitHub runners have 16 GB.
 
-Open: the first run on GitHub.
+On GitHub (run 47150642162, commit 3c4a561): tool checks 12 s, Linux
+4 min, Windows 8 min, all green. The first run had failed the patch check
+(abbreviated blob ids differ in a shallow clone); patches now use
+`--full-index`.
+
+### Status (2026-12-03): Done
+
+Accepted by the owner, 2026-12-03, after the green GitHub run.
 
 ## RA05 - Linux and macOS
 
