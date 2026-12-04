@@ -45,8 +45,8 @@ demos).
 
 ## Not yet
 
-- macOS: CI builds the setup host; no build from the disc or play test on a
-  Mac yet (RA05).
+- macOS: CI builds the setup host and passes the host tests; no build from
+  the disc or play test on a Mac yet (RA05).
 - Freeze-watchdog dumps at frame 1 during BIOS boot (benign so far).
 
 ## Decomp coverage (from `recomp/decomp_index.json`)

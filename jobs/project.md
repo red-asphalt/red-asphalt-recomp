@@ -198,8 +198,13 @@ Modernized picture with the HUD at the wide edges.
 
 macOS: no Mac here. CI gains a macOS job (`macos-latest`, Apple Clang, Homebrew
 SDL3 / MoltenVK, as PSXRecomp's own release workflow): setup-host build and
-host tests. It runs on the next push. A build from the disc and a play test
-on a Mac are open.
+host tests, green on GitHub (run 47286724608, Apple Clang 21, 3.5 min).
+It first needed two fixes: the `macos-14` runner image is no longer offered,
+and the runtime target compiles recompiler sources against the vendored
+fmt 9.1.0, whose consteval format-string check Apple Clang 21 rejects
+(framework patch: `FMT_CONSTEVAL=` for AppleClang, as the framework already
+sets on its fmt library). A build from the disc and a play test on a Mac
+are open.
 
 Fixed (all platforms unless noted):
 
