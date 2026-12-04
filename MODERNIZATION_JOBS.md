@@ -42,7 +42,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA12 | bridge | Port RACE collision and physics leaf routines (guarded overlay ports) | Ready |
 | RA13 | bridge | Compile decomp NON_MATCHING port bodies in place (psx_mem API, guest-call thunks) | Research |
 | RA14 | bridge | Validation for impure ports (callee record/replay, lockstep) | Research |
-| RA15 | bridge | Coverage report: decomp state x native ports x runtime reach | Ready |
+| RA15 | bridge | Coverage report: decomp state x native ports x runtime reach | Review (exact reach from a dispatcher hook; coverage.py; 1,110 of 1,703 functions reached by the race and the three demos: documentation/11-coverage.md) |
 | RA20 | graphics | Widescreen 16:9 (races native-wide, HUD at the wide edges; edge culling audit, 2P open) | Done |
 | RA21 | graphics | Internal resolution and texture filtering presets | Done (Modernized 4x xBR, Vanilla 1x nearest; nearest option) |
 | RA22 | graphics | Higher frame rate: race sim is fixed-step at 30 frames/s; 60 needs interpolation | Parked (owner: stay at 30, 2026-11-30) |

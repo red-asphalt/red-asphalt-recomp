@@ -118,6 +118,11 @@ framework pin.
 - Hot-function census: `census.py` plays DEMO0 and ranks guest functions
   by host time and guest cycles with their decomp state
   (documentation/08-hot-function-census.md).
+- Coverage report (RA15): `coverage.py --collect smoke demo0 demo1 demo2`
+  plays the scripted race and the three attract demos with `RA_COVERAGE=1`
+  (any profile; it only observes) and writes `build/coverage/coverage.md` and
+  `.csv`: every function by unit and address with its decomp state, native
+  port and call count in the runs (documentation/11-coverage.md).
 - RACE / MENUS are native from the first visit: Generate builds them from
   the disc into a static shard linked into the executable (RA02). After the
   decomp gains functions, `tools/local/aot_profile.py` rewrites

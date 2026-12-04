@@ -44,6 +44,7 @@ static void ra_title_init(void)
     ra_loading_register();        /* inert in Vanilla */
     ra_demo_register();           /* inert unless RA_DEMO_FILEn is set */
     ra_input_register();          /* inert in Vanilla */
+    ra_coverage_register();       /* observation only; RA_COVERAGE=1 */
     if (s_profile == RA_PROFILE_VANILLA) {
         ra_log("profile: Vanilla (original game, no native ports or enhancements)");
         return;

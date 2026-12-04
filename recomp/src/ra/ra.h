@@ -41,6 +41,11 @@ void ra_input_register(void);
  * Modernized default 15). */
 void ra_drawdist_register(void);
 
+/* coverage.c: RA15 runtime reach, per-address dispatcher entry counts written
+ * to ra_coverage.json at exit. Any profile, only with RA_COVERAGE=1; observes
+ * and never writes guest state. */
+void ra_coverage_register(void);
+
 void ra_log(const char *fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 1, 2)))

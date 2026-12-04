@@ -65,6 +65,7 @@ Port the leaf collision and physics routines RACE calls most often, starting
 from matched C. Overlay ports need residency guards (MENUS shares the
 addresses). Each port follows the RA10 acceptance bar.
 
+
 ## RA13 - Decomp NON_MATCHING bodies in place
 
 Compile `decomp/src_nonmatching/<unit>/*.c` directly into the runtime with
@@ -85,3 +86,27 @@ Choose and prototype one.
 A generated report of every function by unit and address: decomp state,
 native-port state, and whether a run reached it. This is the progress
 measure for the source-port goal.
+
+### Status (2026-12-04): Review
+
+- Runtime reach, exact rather than sampled: a framework hook (patch:
+  `g_psx_dispatch_observer` in `fntrace.c`, called first on every entry the
+  dispatcher records, calls and tail entries; NULL by default) and
+  `src/ra/coverage.c`. With `RA_COVERAGE=1` (any profile; it only reads)
+  the title counts entries per guest address and writes
+  `ra_coverage.json` at exit. RACE and MENUS share `0x8005DE90..`; an entry
+  there is credited to the overlay whose first function's two instruction
+  words are resident (RACE `0x8005E084`, MENUS `0x8005FCDC`).
+- `tools/local/coverage.py`: `--collect smoke demo0 demo1 demo2` plays the
+  scripted race and the three attract demos headless (DEMO1 / DEMO2 are
+  exported from the disc and played as slot-0 files, the only slot the menu
+  reaches), then joins the counts with `decomp_index.json` and
+  `native/ports.def`: `build/coverage/coverage.md` (summary, decomp state
+  of the reached code, native ports, port candidates by calls) and
+  `coverage.csv` (every function: unit, address, name, state, port,
+  reached, calls, entries, decomp source). Tests:
+  `recomp/tests/tools/test_coverage.py` (synthetic data; also checks that
+  every `ports.def` entry is in the index).
+- Observation does not change the game: with coverage on, DEMO0 ends with
+  digest 3489cbcdcb7672d5, the end state recorded in RA02.
+- Snapshot: documentation/11-coverage.md.

@@ -100,6 +100,22 @@ index 87ec5e19e5d63f410f8f596067c022acdd87bd09..28773d827801c667f0659d16aaa2ca38
  } CDROMDebugState;
  
  typedef struct CDROMSectorDebugState {
+diff --git a/runtime/include/fntrace.h b/runtime/include/fntrace.h
+index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab45894706997d847e36 100644
+--- a/runtime/include/fntrace.h
++++ b/runtime/include/fntrace.h
+@@ -87,6 +87,11 @@ extern uint64_t      g_disp_tail_seq;
+ void fntrace_record(CPUState* cpu, uint32_t target);
+ /* Same logical history for an entry that skips the physical owner. */
+ void fntrace_record_tail(CPUState* cpu, uint32_t target);
++/* Optional title observer, called first on every logical entry that
++ * fntrace_record / fntrace_record_tail sees (red-asphalt RA15: per-address
++ * reach counts). NULL (the default) costs one load and branch. It must not
++ * touch guest state. */
++extern void (*g_psx_dispatch_observer)(uint32_t target);
+ extern uint64_t g_psx_owner_dispatch_count;
+ /* Register the game's text range for one-shot game-start detection.
+  * First dispatch into [lo, hi) calls cdrom_notify_game_started(). */
 diff --git a/runtime/include/gpu_render.h b/runtime/include/gpu_render.h
 index 3cc0ff493127ff6a73e3694ae7758e2685064045..e24153faeaed27895ffbf63c6cff9e91365d36dd 100644
 --- a/runtime/include/gpu_render.h
@@ -274,6 +290,26 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3dd7a59524f982217b923374394e9cde
               s.i_stat);
  }
  
+diff --git a/runtime/src/fntrace.c b/runtime/src/fntrace.c
+index 6aca77e14e0a37fc5a63e96ce7f5cb8d5f1c0503..b5e89aba07a8306a4d0595a8b9cae49c1a45e46d 100644
+--- a/runtime/src/fntrace.c
++++ b/runtime/src/fntrace.c
+@@ -140,6 +140,7 @@ static uint32_t s_spdom_prev_sp = 0;
+ DispTailEntry g_disp_tail[DISP_TAIL_CAP];
+ uint64_t      g_disp_tail_seq = 0;
+ uint64_t      g_psx_owner_dispatch_count;
++void (*g_psx_dispatch_observer)(uint32_t target);
+ 
+ #if defined(PSX_NATIVE_TAIL_CHAINS) && PSX_NATIVE_TAIL_CHAINS
+ static void fntrace_record_entry(CPUState* cpu, uint32_t target)
+@@ -147,6 +148,7 @@ static void fntrace_record_entry(CPUState* cpu, uint32_t target)
+ void fntrace_record(CPUState* cpu, uint32_t target)
+ #endif
+ {
++    if (g_psx_dispatch_observer) g_psx_dispatch_observer(target);
+     /* The BIOS has completed the PS-X EXE load by the time it dispatches the
+      * entry point. Apply the validated plan before the first guest instruction. */
+     mod_runtime_on_dispatch(target);
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
 index bb2dc73d66cd3ac708eb18432289f21a64e5ed69..125e5581ebbdc3fb2d90963e26b6de2638248213 100644
 --- a/runtime/src/gpu.c
