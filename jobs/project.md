@@ -196,7 +196,7 @@ select, a 30 s race on L.A. Track 1 at the game's 30 frames/s, the main
 native port handled (1,669 calls); the race screenshot shows the 16:9
 Modernized picture with the HUD at the wide edges.
 
-macOS: no Mac here. CI gains a macOS job (macOS 14, Apple Clang, Homebrew
+macOS: no Mac here. CI gains a macOS job (`macos-latest`, Apple Clang, Homebrew
 SDL3 / MoltenVK, as PSXRecomp's own release workflow): setup-host build and
 host tests. It runs on the next push. A build from the disc and a play test
 on a Mac are open.

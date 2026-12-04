@@ -198,7 +198,7 @@ about 1 GB of memory per job; `--jobs` bounds every build step.
 
 ## macOS
 
-CI builds the setup host and runs the host tests on macOS 14 (Apple
+CI builds the setup host and runs the host tests on `macos-latest` (Apple
 Silicon) with Homebrew's `ninja pkg-config sdl3 vulkan-headers shaderc
 molten-vk`. A full build from the disc and a play test on a Mac have not
 been done.
