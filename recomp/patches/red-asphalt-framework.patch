@@ -198,6 +198,22 @@ index cd711a57b7e8b09b33d8db955e3b95a89df2e71a..5552bb379be43a4ce3b448ded5b14c89
      if (op != 0x2Cu || count != 9u) return 0;
      const uint32_t uv = words[2] & 0xFFFFu;
      return (words[4] & 0xFFFFu) == uv && (words[6] & 0xFFFFu) == uv &&
+diff --git a/runtime/runtime.cmake b/runtime/runtime.cmake
+index df56e2c514e5217237ad6bcc1089fd7c89fe6d93..3f536ea029fba0293984484d988f9d80a850459d 100644
+--- a/runtime/runtime.cmake
++++ b/runtime/runtime.cmake
+@@ -2201,6 +2201,11 @@ function(psxrecomp_add_runtime_target target)
+         PSX_MAX_PLAYERS=${PSXRT_MAX_PLAYERS}
+         PSX_MEMCARD_SLOTS=${PSXRT_MEMCARD_SLOTS}
+         FMT_HEADER_ONLY=1
++        # The runtime compiles recompiler sources (config_loader.cpp,
++        # ps1_exe_parser.cpp) against header-only fmt 9.1.0; Apple clang 21
++        # rejects its consteval format-string check there too. Same remedy
++        # as recompiler/CMakeLists.txt's fmt target.
++        $<$<CXX_COMPILER_ID:AppleClang>:FMT_CONSTEVAL=>
+         $<$<PLATFORM_ID:Windows>:NOMINMAX>
+         $<$<BOOL:${PSX_SDL3}>:PSX_SDL3=1>
+         $<$<CXX_COMPILER_ID:MSVC>:SDL_MAIN_HANDLED>
 diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 index 921b6e01947e26289aa2b69188ece9c7e715c060..16f27c108b0c4a2fb3fa85a86f45d801474e74f4 100644
 --- a/runtime/src/cdrom.c
