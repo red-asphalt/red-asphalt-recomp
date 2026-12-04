@@ -9,6 +9,8 @@
  *   4. compare N with O:
  *        strict   $v0, $s0-$s8, $gp, $sp, $ra; all of RAM and scratchpad
  *                 except the original's dead stack frame below entry $sp
+ *                 (in RAM, or in the scratchpad when the game runs on a
+ *                 scratchpad stack, as RACE does)
  *        report   caller-saved registers and HI/LO (informational only)
  *   5. the ORIGINAL's state O stands, so checking never changes the game.
  *
@@ -83,6 +85,34 @@ static uint32_t count_diff(const uint8_t *x, const uint8_t *y, uint32_t lo, uint
     return c;
 }
 
+/* A memory image compared with the dead frame [skip_lo, skip_hi) left out. */
+typedef struct { const uint8_t *x, *y; uint32_t size, skip_lo, skip_hi; } Region;
+
+static long region_diff(const Region *r)
+{
+    long d = first_diff(r->x, r->y, 0u, r->skip_lo);
+    return d >= 0 ? d : first_diff(r->x, r->y, r->skip_hi, r->size);
+}
+static uint32_t region_count(const Region *r)
+{
+    return count_diff(r->x, r->y, 0u, r->skip_lo) + count_diff(r->x, r->y, r->skip_hi, r->size);
+}
+
+/* The original's dead frame [sp - dead, sp): in the scratchpad when $sp
+ * points there (RACE runs on a scratchpad stack), else in main RAM. */
+static void dead_frame(uint32_t sp, uint32_t dead, Region *ram, Region *scr)
+{
+    const uint32_t phys = sp & 0x1FFFFFFFu;
+    Region *in = ram;
+    uint32_t off = phys & (RA_RAM_SIZE - 1u);
+    if (phys >= RA_SCRATCH_BASE && phys <= RA_SCRATCH_BASE + RA_SCRATCH_SIZE) {
+        in = scr;
+        off = phys - RA_SCRATCH_BASE;
+    }
+    in->skip_hi = off;
+    in->skip_lo = dead > off ? 0u : off - dead;
+}
+
 int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu)
 {
     if (!s_ram_before || !s_ram_native || !g_psx_ram || !g_psx_scratchpad) {
@@ -100,16 +130,19 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         st->declined++;
         st->check_declined++;
         long d = first_diff(s_ram_before, g_psx_ram, 0u, RA_RAM_SIZE);
-        if (d >= 0 || memcmp(&before, cpu, sizeof before) != 0) {
+        const long ds = first_diff(s_scr_before, g_psx_scratchpad, 0u, RA_SCRATCH_SIZE);
+        if (d >= 0 || ds >= 0 || memcmp(&before, cpu, sizeof before) != 0) {
             st->check_diverged++;
             RADivergence *rec = record_divergence(port, st, &before);
             if (rec) {
                 rec->decline_changed_state = 1;
-                rec->ram_addr = d < 0 ? 0u : 0x80000000u + (uint32_t)d;
+                rec->ram_addr = d >= 0 ? 0x80000000u + (uint32_t)d :
+                                ds >= 0 ? RA_SCRATCH_BASE + (uint32_t)ds : 0u;
             }
             ra_log("diffcheck %s 0x%08X: DECLINE CHANGED STATE (first RAM byte 0x%08lX) - port bug",
                    port->name, (unsigned)port->address, d < 0 ? 0ul : (unsigned long)(0x80000000u + (uint32_t)d));
             memcpy(g_psx_ram, s_ram_before, RA_RAM_SIZE);
+            memcpy(g_psx_scratchpad, s_scr_before, RA_SCRATCH_SIZE);
             *cpu = before;
         }
         return 0;
@@ -138,11 +171,11 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         const int r = k_strict_regs[i];
         if (native.gpr[r] != cpu->gpr[r]) { bad_reg = r; break; }
     }
-    const uint32_t sp_off = before.gpr[29] & (RA_RAM_SIZE - 1u);
-    const uint32_t dead_lo = port->dead_stack > sp_off ? 0u : sp_off - port->dead_stack;
-    long ram_d = first_diff(s_ram_native, g_psx_ram, 0u, dead_lo);
-    if (ram_d < 0) ram_d = first_diff(s_ram_native, g_psx_ram, sp_off, RA_RAM_SIZE);
-    const long scr_d = first_diff(s_scr_native, g_psx_scratchpad, 0u, RA_SCRATCH_SIZE);
+    Region ram = { s_ram_native, g_psx_ram, RA_RAM_SIZE, 0u, 0u };
+    Region scr = { s_scr_native, g_psx_scratchpad, RA_SCRATCH_SIZE, 0u, 0u };
+    dead_frame(before.gpr[29], port->dead_stack, &ram, &scr);
+    const long ram_d = region_diff(&ram);
+    const long scr_d = region_diff(&scr);
 
     if (bad_reg < 0 && ram_d < 0 && scr_d < 0) {
         st->check_match++;
@@ -157,8 +190,10 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
             }
             if (ram_d >= 0) {
                 rec->ram_addr = 0x80000000u + (uint32_t)ram_d;
-                rec->ram_bytes = count_diff(s_ram_native, g_psx_ram, 0u, dead_lo) +
-                                 count_diff(s_ram_native, g_psx_ram, sp_off, RA_RAM_SIZE);
+                rec->ram_bytes = region_count(&ram);
+            } else if (scr_d >= 0) {
+                rec->ram_addr = RA_SCRATCH_BASE + (uint32_t)scr_d;
+                rec->ram_bytes = region_count(&scr);
             }
         }
         if (s_log_budget > 0) {
@@ -173,13 +208,11 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
             if (ram_d >= 0)
                 ra_log("  RAM 0x%08lX native=%02X original=%02X (%u bytes differ)",
                        (unsigned long)(0x80000000u + (uint32_t)ram_d), s_ram_native[ram_d],
-                       g_psx_ram[ram_d],
-                       (unsigned)(count_diff(s_ram_native, g_psx_ram, 0u, dead_lo) +
-                                  count_diff(s_ram_native, g_psx_ram, sp_off, RA_RAM_SIZE)));
+                       g_psx_ram[ram_d], (unsigned)region_count(&ram));
             if (scr_d >= 0)
-                ra_log("  scratchpad 0x%08lX native=%02X original=%02X",
+                ra_log("  scratchpad 0x%08lX native=%02X original=%02X (%u bytes differ)",
                        (unsigned long)(RA_SCRATCH_BASE + (uint32_t)scr_d), s_scr_native[scr_d],
-                       g_psx_scratchpad[scr_d]);
+                       g_psx_scratchpad[scr_d], (unsigned)region_count(&scr));
         }
     }
     st->handled++;

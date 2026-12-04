@@ -4,7 +4,8 @@
 
 1. Pick a function from `recomp/decomp_index.json` with state `matched` (or
    `port`). Prefer leaf functions: no calls, no device I/O. Read its decomp
-   source and header comment.
+   source and header comment. The coverage report (`coverage.py`,
+   documentation/11-coverage.md) ranks reached functions by calls.
 2. Find the original's first two instruction words (residency guard) and its
    frame size: the first `addiu sp, sp, -N` in
    `recomp/generated/*.c`. For example:
@@ -12,10 +13,21 @@
    ```sh
    python -c "import struct;d=open('recomp/disc/SLUS_002.82','rb').read();a=0x8001476C;print([hex(w) for w in struct.unpack_from('<2I',d,a-0x80010000+0x800)])"
    ```
+
+   RACE and MENUS functions: read the words from the overlay file
+   (`RACE.BIN` / `MENUS.BIN`, loaded at `0x8005DE90`), and confirm the other
+   overlay holds different words at that address, so the guard tells them
+   apart.
+
+   `$v0`: the checker compares it strictly, also for `void` functions.
+   Trace what the original's last instructions leave there and set it (see
+   `race_physics.c`); callers do not read it.
 3. Write the port in `recomp/src/ra/native/<unit>_<area>.c` (see
    `main_geometry.c`) and add its line to `recomp/src/ra/native/ports.def`.
 4. Add an oracle case to `recomp/tests/native/` that drives the port and the
-   decomp source with identical inputs.
+   decomp source with identical inputs (`test_native_geometry.c` for main,
+   `test_native_race.c` for RACE). Include exact boundary values, and check
+   the test with a few mutated ports: each mutation must fail it.
 5. `python recomp/tools/local/build.py --test`. The oracle test must report 0
    failures.
 6. In-game check (below), then a sampled soak. Record the counts in the job log.
@@ -32,8 +44,10 @@
 3. restore S and run the original through `func_override_call_original`
    (state O), measuring its guest cycles;
 4. compare N with O. These are strict: `$v0`, `$s0-$s8`, `$gp`, `$sp`, `$ra`,
-   all RAM except the original's dead stack frame `[sp - dead_stack, sp)`,
-   and the scratchpad;
+   all RAM and the scratchpad except the original's dead stack frame
+   `[sp - dead_stack, sp)`. The frame is in the scratchpad when `$sp`
+   points there: RACE runs on a scratchpad stack (`$sp` near
+   `0x1F800358`);
 5. keep O. A checked call always continues with the original's result, so a
    check run plays exactly like Vanilla for the checked functions.
 

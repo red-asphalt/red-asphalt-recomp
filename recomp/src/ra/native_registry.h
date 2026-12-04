@@ -80,8 +80,8 @@ typedef struct RADivergence {
     uint32_t args[4], sp, ra;
     int reg;                     /* first differing strict register, or -1 */
     uint32_t reg_native, reg_original;
-    uint32_t ram_addr;           /* first differing byte address, or 0 */
-    uint32_t ram_bytes;          /* differing byte count (RAM, outside the dead frame) */
+    uint32_t ram_addr;           /* first differing byte (RAM, else scratchpad), or 0 */
+    uint32_t ram_bytes;          /* differing byte count there (outside the dead frame) */
     int decline_changed_state;
 } RADivergence;
 extern RADivergence g_ra_divergences[RA_DIVERGENCE_LOG];

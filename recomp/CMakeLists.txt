@@ -49,6 +49,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/drawdist.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/coverage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_physics.c"
 )
 # Native ports reproduce MIPS two's-complement arithmetic; never let the host
 # compiler treat signed overflow as undefined in title code.
@@ -118,6 +119,38 @@ if(_ra_have_oracle)
     target_link_libraries(ra-native-test PRIVATE ra-decomp-oracle)
     add_test(NAME ra_native_geometry COMMAND ra-native-test)
 
+    # RA12 RACE ports. The decomp's race sources include its own headers; plain
+    # char is unsigned in the original toolchain; its globals are tentative
+    # definitions repeated across files (-fcommon merges them).
+    set(_ra_race_oracle_srcs)
+    foreach(_a 800679F4 800689BC 80069E44 80069E88 8006D6E0 8007E610 8007F964)
+        list(APPEND _ra_race_oracle_srcs "${RA_DECOMP_ROOT}/decomp/src/race/race_${_a}.c")
+    endforeach()
+    add_library(ra-decomp-oracle-race STATIC EXCLUDE_FROM_ALL ${_ra_race_oracle_srcs})
+    target_include_directories(ra-decomp-oracle-race PRIVATE
+        "${RA_DECOMP_ROOT}/decomp/include"
+        "${RA_DECOMP_ROOT}/decomp/third_party/psyq-4.0/include")
+    target_compile_options(ra-decomp-oracle-race PRIVATE -fwrapv -funsigned-char -fcommon -w)
+    add_executable(ra-native-race-test EXCLUDE_FROM_ALL
+        tests/native/test_native_race.c
+        tests/native/guest_mem_stub.c
+        src/ra/guest_mem.c
+        src/ra/native/race_physics.c)
+    target_include_directories(ra-native-race-test PRIVATE src/ra "${PSXRECOMP_ROOT}/runtime/include")
+    target_compile_definitions(ra-native-race-test PRIVATE RA_HOST_TEST=1)
+    target_compile_options(ra-native-race-test PRIVATE -fwrapv)
+    # race_8007F964.c forms a record address through (unsigned int) of a
+    # pointer, exact on the 32-bit original; keep the test's data below 4 GiB.
+    if(MINGW)
+        target_link_options(ra-native-race-test PRIVATE -fcommon
+            -Wl,--image-base,0x10000000 -Wl,--disable-dynamicbase -Wl,--disable-high-entropy-va)
+    else()
+        target_link_options(ra-native-race-test PRIVATE -fcommon -no-pie)
+        target_compile_options(ra-native-race-test PRIVATE -fno-pie)
+        target_compile_options(ra-decomp-oracle-race PRIVATE -fno-pie)
+    endif()
+    target_link_libraries(ra-native-race-test PRIVATE ra-decomp-oracle-race)
+    add_test(NAME ra_native_race COMMAND ra-native-race-test)
 else()
     message(STATUS "red-asphalt: decomp checkout not found at ${RA_DECOMP_ROOT}; oracle tests skipped")
 endif()

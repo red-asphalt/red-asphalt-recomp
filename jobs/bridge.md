@@ -65,6 +65,65 @@ Port the leaf collision and physics routines RACE calls most often, starting
 from matched C. Overlay ports need residency guards (MENUS shares the
 addresses). Each port follows the RA10 acceptance bar.
 
+### Status (2026-12-04): Review
+
+Seven RACE ports in `src/ra/native/race_physics.c`, chosen with RA15's
+coverage runs: the most-called matched RACE functions that are leaves (no
+`jal` / `jalr` in the decomp's assembly; 126 such functions, 83 of them
+reached) and do collision or physics work. None touches the GTE or a
+device register. Each is ported from the decomp's matched C, keyed to unit
+`race` with RACE.BIN's first two instruction words as guard (MENUS.BIN holds
+different words at every one of these addresses).
+
+| Address | Port | Decomp | What it does |
+| --- | --- | --- | --- |
+| `0x800679F4` | MoverPlace | `race_800679F4.c` | position = base + dir * scale >> 12 (+ offset) |
+| `0x800689BC` | SteerAccum | `race_800689BC.c` | steering accumulator clamped to half the limit |
+| `0x80069E44` | AngleDecay | `race_80069E44.c` | spin angle decays toward 0, sign kept |
+| `0x80069E88` | VelocityDamp | `race_80069E88.c` | velocity * 3482 / 4096; stops and clears the moving flag below 11 |
+| `0x8006D6E0` | HitSide | `race_8006D6E0.c` | contact normal vs the car: front, back, left or right |
+| `0x8007E610` | TrackSegNext | `race_8007E610.c` | next track segment or -1 |
+| `0x8007F964` | TrackSegFlags | `race_8007F964.c` | a track segment's flag bits |
+
+The four void routines also leave the original's final `$v0` (traced from
+its instructions), which the checker compares.
+
+Evidence:
+
+- Host oracle (`ra-native-race-test`, the decomp's own C compiled for the
+  host): 200,000 randomized and edge cases per port (the track pair shares
+  a run), 0 failures; declines leave registers and memory untouched. Exact
+  threshold cases for HitSide. Mutation check: 5 of 7 single-operator
+  mutants fail (79,765 / 1,753 / 380,498 / 159,510 / 8,385 failures); the 2
+  that pass write the same memory and differ only in `$v0`, which the oracle
+  cannot see and the in-game check compares.
+- In-game check, every call (`RA_NATIVE_CHECK=1`, scripted race, 60 s) and
+  sampled soak (`RA_NATIVE_CHECK=8` after 4,096 warm-up calls, DEMO0..2):
+  0 diverged for every port. Checked: MoverPlace 17,983, SteerAccum
+  16,947, AngleDecay 21,681, VelocityDamp 17,543, HitSide 4,775,
+  TrackSegNext 14,142, TrackSegFlags 32,309. On Linux (GCC 13), a 30 s
+  scripted race with every call checked: 0 diverged.
+- Negative control (`--fault`): scripted race 25,506 of 25,506 checked
+  calls diverged; DEMO1 every checked call of all nine ports.
+- Default configuration (all ports on, no checks): DEMO0, DEMO1 and DEMO2
+  end with the same digests as without the RACE ports (3489cbcdcb7672d5,
+  0e31774f701d0776, dc6abae2060af438). Vanilla registers nothing.
+- Credits are the original's average cycles over these runs.
+
+Also:
+
+- SegPlaneIntersect (main `0x8001476C`, RA10, opt-in until now because L.A.
+  Track 1 never calls it) is reached by the attract demos: 391 checked,
+  0 diverged, detected by the fault run (310 / 310). It is now on by default
+  with its measured credit (206 cycles; the old estimate was 104).
+- Checker fix (`diffcheck.c`): RACE runs on a scratchpad stack (`$sp` near
+  `0x1F800358`). The dead-frame exclusion assumed a RAM stack, so a port
+  whose original keeps locals below `$sp` (MoverPlace) was reported as
+  diverging on every call while a stray 16 bytes of low RAM went unchecked.
+  The frame is now excluded wherever `$sp` points; a decline is also
+  checked against the scratchpad, and scratchpad differences are recorded.
+- The checks prove the exercised calls only: the scripted race on L.A.
+  Track 1 and the three attract demos.
 
 ## RA13 - Decomp NON_MATCHING bodies in place
 

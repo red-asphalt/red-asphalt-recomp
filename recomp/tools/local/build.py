@@ -326,7 +326,7 @@ def main() -> int:
         # ra-native-test exists only when CMake found the decomp oracle sources.
         targets = ["ra-input-test"]
         if (decomp_root / "decomp" / "src" / "main" / "main_8001448C.c").exists():
-            targets.insert(0, "ra-native-test")
+            targets[:0] = ["ra-native-test", "ra-native-race-test"]
         run(["cmake", "--build", str(BUILD_DIR), "--target", *targets], env)
         run(["ctest", "--test-dir", str(BUILD_DIR), "-R", "^ra_", "--output-on-failure"], env)
     exe = next(iter(sorted(BUILD_DIR.glob("Red_Asphalt_Recompiled*"))), None)
