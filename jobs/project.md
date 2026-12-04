@@ -185,6 +185,48 @@ Accepted by the owner, 2026-12-03, after the green GitHub run.
 Validate `build.py`/`run.py` on Linux (GCC/Clang) and macOS (Apple Clang).
 Fix path, toolchain and case-sensitivity issues.
 
+### Status (2026-12-04): Review
+
+Linux, validated end to end in an Ubuntu 24.04 container (GCC 13, Python
+3.12, 2 GB memory): a fresh clone from GitHub with the disc under
+`game/disc/`, then `build.py --jobs 2`: patches, generate (the same
+11,546 audited static overlay variants as on Windows), configure, build,
+staging. Then `smoke_race.py` headless: intro, title, car shop, driver
+select, a 30 s race on L.A. Track 1 at the game's 30 frames/s, the main
+native port handled (1,669 calls); the race screenshot shows the 16:9
+Modernized picture with the HUD at the wide edges.
+
+macOS: no Mac here. CI gains a macOS job (macOS 14, Apple Clang, Homebrew
+SDL3 / MoltenVK, as PSXRecomp's own release workflow): setup-host build and
+host tests. It runs on the next push. A build from the disc and a play test
+on a Mac are open.
+
+Fixed (all platforms unless noted):
+
+- `build.py` configured with its own default (RelWithDebInfo) while its last
+  step, the framework's `rebuild`, reconfigures the same directory as
+  Release with debug tools off: every fresh build compiled the runtime twice
+  (on Linux 844 steps, then 570 again). The first configure now uses
+  `rebuild`'s options, plus the ccache launcher the framework only adopts on
+  a second configure; a scratch configure followed by `rebuild`'s leaves all
+  4,320 compile and link commands unchanged. `--build-type` is gone (the
+  build is Release).
+- `--jobs` did not reach the framework's builds (`CMAKE_BUILD_PARALLEL_LEVEL`),
+  which then used every core: in the 2 GB container the compiler exhausted
+  memory and Docker stopped responding.
+- `-DPSX_STATIC_RUNTIME=ON` is Windows-only: elsewhere it asks CMake for a
+  static zlib, which macOS does not ship.
+- Cue sheets whose `FILE` name differs from the image only in case (dumps
+  made on Windows): the framework's `prepare_disc.py` (framework patch) and
+  `build.py` now take the one same-named file ignoring case. Checked on Linux
+  with an upper-case `FILE` line; the unpatched framework stops with "cue
+  references missing bin".
+- `census.py` looked only for `Red_Asphalt_Recompiled.exe`; `census.py` and
+  `demo_run.py` ignored `RA_BUILD_DIR`.
+
+Not changed: the `launch/*.bat` double-click launchers stay Windows-only
+(`run.py` and `build.py` are the cross-platform entry points).
+
 ## RA06 - Player release
 
 Bundled release zip per platform: compiled runtime, recomp-ui first-run disc

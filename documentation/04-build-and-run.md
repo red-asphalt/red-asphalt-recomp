@@ -68,10 +68,17 @@ They need Python 3 on PATH.
 | find the disc in `game/` | `.cue` path |
 | `import_decomp.py` (when the decomp checkout exists) | seeds, `decomp_index.json` |
 | `psxrecomp_cli.py generate` | `recomp/disc/` (staged dump), `recomp/generated/`, and the audited static RACE / MENUS shard `generated/overlays_static*.c` from `recomp/aot/overlays.json` (RA02); rerun when the shard is missing or older than the profile |
-| CMake configure + Ninja build | `recomp/build/Red_Asphalt_Recompiled.exe` |
+| CMake configure + Ninja build | `recomp/build/Red_Asphalt_Recompiled.exe` (no `.exe` on Linux / macOS) |
 | `psxrecomp_cli.py rebuild` (staging only) | `build/overlay_toolchain/` with `compiler.txt` naming MinGW gcc, so overlays the runtime meets are compiled in the background |
 | `--overlays` | compiles every captured overlay (`build/overlay_captures.json`) into gcc shards under `build/cache/` now |
-| `--test` | host oracle tests (`ra-native-test`, ctest `ra_*`) |
+| `--test` | host tests: the oracle test (`ra-native-test`, with the decomp checkout) and `ra-input-test` (ctest `ra_*`) |
+
+The first configure uses the options `psxrecomp_cli.py rebuild` configures
+with (Release, debug tools off, the same compiler launcher), so the rebuild
+step finds nothing to recompile. `--jobs N` also bounds the framework's own
+builds (`CMAKE_BUILD_PARALLEL_LEVEL`): on a machine with little memory, use
+a small N (2 for 2 GB). A cue sheet whose `FILE` name differs from the image
+file only in case is accepted (common for dumps made on Windows).
 
 Use `--regen` after changing seeds, `game.toml` recompiler settings or the
 framework pin.
@@ -159,11 +166,34 @@ python recomp/tools/local/import_decomp.py --check-stored    # tracked seed file
 python -m unittest discover -s recomp/tests/tools -p "test_*.py"
 ```
 
-The Windows and Linux jobs configure without `recomp/generated/`, so
+The Windows, Linux and macOS jobs configure without `recomp/generated/`, so
 PSXRecomp builds its setup host (`psx-runtime`: the launcher with every
 title source compiled in) and the host tests (`ctest -R "^ra_"`).
 
-## Linux / macOS
+The macOS job builds the same setup host with Apple Clang and Homebrew
+(SDL3, MoltenVK).
 
-The same scripts are intended to work: system GCC or Clang, CMake 3.20+,
-Ninja and pkg-config. They are not validated yet (job RA05).
+## Linux (RA05)
+
+Validated on Ubuntu 24.04 with GCC 13 and Python 3.12: a fresh clone, the
+disc under `game/`, `build.py` (generate, configure, build, staging) and
+`smoke_race.py` (boot, menus, car shop, a race at the game's 30 frames/s,
+native ports) all work.
+
+```sh
+sudo apt-get install build-essential cmake ninja-build pkg-config python3 git   libgl1-mesa-dev libxtst-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev   libxfixes-dev libxi-dev libxss-dev libxkbcommon-dev libasound2-dev libpulse-dev   libudev-dev libvulkan-dev glslc
+git clone --recurse-submodules https://github.com/red-asphalt/red-asphalt-recomp
+cd red-asphalt-recomp
+python3 recomp/tools/local/build.py --jobs 4     # disc under game/
+python3 recomp/tools/local/run.py
+```
+
+The first configure downloads SDL 3.4.10. Compiling the generated C needs
+about 1 GB of memory per job; `--jobs` bounds every build step.
+
+## macOS
+
+CI builds the setup host and runs the host tests on macOS 14 (Apple
+Silicon) with Homebrew's `ninja pkg-config sdl3 vulkan-headers shaderc
+molten-vk`. A full build from the disc and a play test on a Mac have not
+been done.

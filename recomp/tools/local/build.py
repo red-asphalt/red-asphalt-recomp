@@ -15,7 +15,7 @@ toolchain.
 
 Usage:
   python recomp/tools/local/build.py [--jobs N] [--disc PATH] [--regen]
-                                     [--build-type RelWithDebInfo] [--test]
+                                     [--test] [--overlays]
   python recomp/tools/local/build.py --patches-only   # step 1 only (CI, no disc)
 """
 from __future__ import annotations
@@ -133,10 +133,21 @@ def find_disc(explicit: str | None) -> Path:
     for cue in cues:
         text = cue.read_text(encoding="utf-8", errors="replace")
         first = next((ln.split('"')[1] for ln in text.splitlines() if ln.strip().upper().startswith("FILE") and '"' in ln), None)
-        data = cue.parent / first if first else None
-        if data and data.exists() and data.stat().st_size == 743777664:
+        data = cue_file(cue, first) if first else None
+        if data and data.stat().st_size == 743777664:
             return cue.resolve()
     return cues[0].resolve()
+
+
+def cue_file(cue: Path, name: str) -> Path | None:
+    """The file a cue's FILE line names. Cues written on Windows often differ
+    from the file's case; on a case-sensitive file system take the one file of
+    that name ignoring case (the framework's prepare_disc.py does the same)."""
+    exact = cue.parent / name
+    if exact.is_file():
+        return exact
+    same = [p for p in cue.parent.iterdir() if p.name.casefold() == Path(name).name.casefold() and p.is_file()]
+    return same[0] if len(same) == 1 else None
 
 
 def verify_disc(cue: Path, full: bool) -> None:
@@ -149,7 +160,10 @@ def verify_disc(cue: Path, full: bool) -> None:
     if full:
         text = cue.read_text(encoding="utf-8", errors="replace")
         first = next(ln.split('"')[1] for ln in text.splitlines() if ln.strip().upper().startswith("FILE"))
-        digest = md5_of(cue.parent / first)
+        data = cue_file(cue, first)
+        if data is None:
+            die(f"{cue.name} names {first!r}, which is not beside it")
+        digest = md5_of(data)
         if digest not in KNOWN_MD5:
             log(f"warning: image MD5 {digest} is not the reference dump; continuing "
                 "(the boot EXE hash is the binding check)")
@@ -175,6 +189,14 @@ def stage_toolchain_dlls(env: dict[str, str]) -> None:
             shutil.copy2(src, BUILD_DIR / dll)
             log(f"staged {dll} beside the exe")
 
+
+# The options psxrecomp_cli.py rebuild configures with (no PGO); it re-runs
+# that configure on the same build directory in stage_overlay_toolchain().
+# Configuring with anything else first (a RelWithDebInfo default used to)
+# made a fresh build compile the runtime twice.
+REBUILD_CMAKE_ARGS = ("-DCMAKE_BUILD_TYPE=Release", "-DPSX_PGO=", "-DBPE_FORCE_SETUP_HOST=OFF",
+                      "-DPSXRECOMP_FORCE_SETUP_HOST=OFF", "-DPSXRECOMP_ALLOW_NO_BIOS=OFF",
+                      "-DPSXRECOMP_REQUIRE_GAME_C=ON", "-DPSX_DEBUG_TOOLS=OFF")
 
 MINGW_RUNTIME_DLLS = ("libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll")
 
@@ -227,7 +249,6 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--disc", help="path to the owned .cue (default: search game/)")
     ap.add_argument("--regen", action="store_true", help="regenerate the game C even if present")
-    ap.add_argument("--build-type", default="RelWithDebInfo")
     ap.add_argument("--no-build", action="store_true", help="stop after generating C")
     ap.add_argument("--test", action="store_true", help="also build and run the host tests")
     ap.add_argument("--verify-image", action="store_true", help="hash the whole disc image (slow)")
@@ -243,6 +264,10 @@ def main() -> int:
         return 0
 
     env = toolchain_env()
+    # --jobs also bounds the framework's own builds (psxrecomp_cli.py rebuild
+    # reads this); unbounded, they use every core, and the large generated
+    # files then exhaust a small machine's memory.
+    env.setdefault("CMAKE_BUILD_PARALLEL_LEVEL", str(args.jobs))
     check_submodules()
     apply_patches(env)
     py = sys.executable
@@ -279,11 +304,19 @@ def main() -> int:
         return 0
 
     if not (BUILD_DIR / "CMakeCache.txt").exists():
-        # A self-contained exe (static libstdc++/libgcc/SDL): no DLL can be
-        # shadowed by another toolchain earlier on PATH (Git's mingw64/bin is
-        # the usual culprit: the exe then exits 127 with no output).
-        run(["cmake", "-S", ".", "-B", str(BUILD_DIR), "-G", "Ninja",
-             f"-DCMAKE_BUILD_TYPE={args.build_type}", "-DPSX_STATIC_RUNTIME=ON"], env)
+        # Windows: a self-contained exe (static libstdc++/libgcc/SDL): no DLL
+        # can be shadowed by another toolchain earlier on PATH (Git's
+        # mingw64/bin is the usual culprit: the exe then exits 127 with no
+        # output). Linux and macOS link the system libraries; there the
+        # option would also demand a static zlib, which macOS does not ship.
+        static = ["-DPSX_STATIC_RUNTIME=ON"] if os.name == "nt" else []
+        # The framework adopts ccache only from the second configure on (the
+        # rebuild step's), which changes every compile command; name it now.
+        ccache = shutil.which("ccache", path=env.get("PATH"))
+        launcher = [f"-DCMAKE_{lang}_COMPILER_LAUNCHER={Path(ccache).as_posix()}"
+                    for lang in ("C", "CXX")] if ccache else []
+        run(["cmake", "-S", ".", "-B", str(BUILD_DIR), "-G", "Ninja", *REBUILD_CMAKE_ARGS, *static,
+             *launcher], env)
     run(["cmake", "--build", str(BUILD_DIR), "-j", str(args.jobs)], env)
     stage_toolchain_dlls(env)
     stage_overlay_toolchain(env)

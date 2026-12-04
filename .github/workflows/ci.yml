@@ -100,3 +100,27 @@ jobs:
         run: cmake --build recomp/build-ci --target psx-runtime ra-input-test
       - name: Host tests
         run: ctest --test-dir recomp/build-ci -R "^ra_" --output-on-failure
+
+  macos:
+    name: macOS build (setup host) and host tests
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Apple Clang and Homebrew, as PSXRecomp's own release workflow uses
+      # (Vulkan through MoltenVK).
+      - name: Install build dependencies
+        run: brew install ninja pkg-config sdl3 vulkan-headers shaderc molten-vk
+      - name: Apply the framework patches
+        run: python recomp/tools/local/build.py --patches-only
+      - name: Configure
+        run: cmake -S recomp -B recomp/build-ci -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build recomp/build-ci --target psx-runtime ra-input-test
+      - name: Host tests
+        run: ctest --test-dir recomp/build-ci -R "^ra_" --output-on-failure

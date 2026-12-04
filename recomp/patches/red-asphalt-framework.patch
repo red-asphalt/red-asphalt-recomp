@@ -892,10 +892,24 @@ index 0000000000000000000000000000000000000000..2765c4f13a76e23318de63bff6b5cb81
 +    return 0;
 +}
 diff --git a/tools/prepare_disc.py b/tools/prepare_disc.py
-index 9b2befb8776da37e4bf2e3301096336284c79346..51850b647e1845e24f1ce454548f37009b58250d 100644
+index 9b2befb8776da37e4bf2e3301096336284c79346..57e6fa144e33b5578dcbb3863bf7932ebf1910a6 100644
 --- a/tools/prepare_disc.py
 +++ b/tools/prepare_disc.py
-@@ -275,6 +275,12 @@ def list_cue_bins(cue_path: Path) -> list[Path]:
+@@ -270,11 +270,25 @@ def list_cue_bins(cue_path: Path) -> list[Path]:
+         if not cand.is_absolute():
+             cand = cue_path.parent / cand
+         if not cand.is_file():
+-            raise SystemExit(f"cue references missing bin: {cand}")
++            # Cue sheets written on Windows often differ from the file's case
++            # (FILE "GAME.BIN" for game.bin); a case-sensitive file system
++            # then needs the one same-named file, ignoring case.
++            folded = cand.name.casefold()
++            same = ([p for p in cand.parent.iterdir() if p.name.casefold() == folded and p.is_file()]
++                    if cand.parent.is_dir() else [])
++            if len(same) != 1:
++                raise SystemExit(f"cue references missing bin: {cand}")
++            cand = same[0]
+         out.append(cand.resolve())
      return out
  
  
@@ -908,7 +922,7 @@ index 9b2befb8776da37e4bf2e3301096336284c79346..51850b647e1845e24f1ce454548f3700
  def resolve_cue_bin(cue_path: Path) -> Path:
      """First BINARY file in the cue (data track for Redump multi-track sets)."""
      return list_cue_bins(cue_path)[0]
-@@ -675,9 +681,14 @@ def main() -> int:
+@@ -675,9 +689,14 @@ def main() -> int:
          print(f"subchannel: {report['status']}")
          print(f"RESULT_CUE={cue_path.resolve()}")
  

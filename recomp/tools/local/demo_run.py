@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import struct
 import subprocess
 import sys
@@ -27,7 +28,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BUILD = HERE.parents[1] / "build"
+BUILD = Path(os.environ.get("RA_BUILD_DIR", HERE.parents[1] / "build"))
 sys.path.insert(0, str(HERE))
 import rdbg  # noqa: E402
 import demo_scr  # noqa: E402

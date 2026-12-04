@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import json
+import os
 import re
 import shutil
 import struct
@@ -43,8 +44,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RECOMP = HERE.parents[1]
-BUILD = RECOMP / "build"
-EXE = BUILD / "Red_Asphalt_Recompiled.exe"
+BUILD = Path(os.environ.get("RA_BUILD_DIR", RECOMP / "build"))
+# Windows builds end in .exe; Linux and macOS executables have no suffix.
+EXE = next((BUILD / n for n in ("Red_Asphalt_Recompiled.exe", "Red_Asphalt_Recompiled")
+            if (BUILD / n).exists()), BUILD / "Red_Asphalt_Recompiled.exe")
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(RECOMP / "psxrecomp" / "tools"))
 import rdbg  # noqa: E402
