@@ -322,3 +322,23 @@ code that stores or returns each phase (main loop, MENUS screens,
 
 Name the race code's functions in `symbols.toml`, ranked by how often each
 runs (coverage counts), each name backed by decomp evidence or a live test.
+
+### Status (2026-12-05): Review
+
+- Ranked the 344 reached RACE functions without a name by their calls in
+  the six coverage runs (documentation/11-coverage.md) and named the top
+  100 (194,640 down to 1,901 calls): each name from the decomp's body,
+  callers, callees and the globals it touches, mapped to
+  documentation/06-game-state-map.md; the native ports keep their port
+  names (Race_MoverPlace, Race_AngleDecay, Race_CarMoveStep, ...). A
+  one-line note per name states the evidence. Where the purpose is not
+  shown, the name says what the code does mechanically.
+- Corrections to decomp labels: `0x8007CB6C` runs every frame (not the
+  race finish), `0x80072D48` draws the nitro count, `0x80074668` is the
+  lock-on warning lamp, `0x80078228` is the AI's low-armour sound.
+- Live: `Race_NitroUpdate` (Circle set body flag 0x20 with the +0x04 timer
+  at 89; it counted to 0 over 90 race frames and the flag cleared).
+- `coverage.py` now shows overlay names (by their Race_ / Menus_ prefix;
+  before, only main's names were used); the report's tables carry them.
+- `symbols.toml`: 208 functions (51 checked live); 244 reached RACE
+  functions remain unnamed (1,901 calls or fewer each).

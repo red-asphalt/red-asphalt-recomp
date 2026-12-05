@@ -79,7 +79,7 @@ first address.
 | --- | --- | --- | ---: | --- |
 | `0x80073020` | func_80073020 | matched | 148,837,386 | `decomp/src/menus/menus_80073020.c` |
 | `0x80073134` | func_80073134 | matched | 87,880,698 | `decomp/src/menus/menus_80073134.c` |
-| `0x80066AA0` | func_80066AA0 | matched | 62,785,604 | `decomp/src/menus/menus_80066AA0.c` |
+| `0x80066AA0` | Menus_FrameCounter | matched | 62,785,604 | `decomp/src/menus/menus_80066AA0.c` |
 | `0x800763E4` | func_800763E4 | matched | 180,000 | `decomp/src/menus/menus_800763E4.c` |
 | `0x800765B0` | func_800765B0 | port | 180,000 | `decomp/src_nonmatching/menus/menus_800765B0.c` |
 | `0x80072BA8` | func_80072BA8 | matched | 6,948 | `decomp/src/menus/menus_80072BA8.c` |
@@ -102,26 +102,26 @@ first address.
 
 | Address | Name | State | Calls | Decomp source |
 | --- | --- | --- | ---: | --- |
-| `0x8007A0D0` | func_8007A0D0 | matched | 194,640 | `decomp/src/race/race_8007A0D0.c` |
-| `0x800825B0` | func_800825B0 | matched | 77,960 | `decomp/src/race/race_800825B0.c` |
-| `0x8007F0D0` | func_8007F0D0 | matched | 71,699 | `decomp/src/race/race_8007F0D0.c` |
-| `0x800767EC` | func_800767EC | port | 69,589 | `decomp/src_nonmatching/race/race_800767EC.c` |
-| `0x80076DC4` | func_80076DC4 | port | 53,634 | `decomp/src_nonmatching/race/race_80076DC4.c` |
-| `0x80060A88` | func_80060A88 | matched | 50,435 | `decomp/src/race/race_80060A88.c` |
-| `0x8006C358` | func_8006C358 | matched | 45,051 | `decomp/src/race/race_8006C358.c` |
-| `0x8006B080` | func_8006B080 | matched | 38,701 | `decomp/src/race/race_8006B080.c` |
-| `0x8006A088` | func_8006A088 | matched | 37,875 | `decomp/src/race/race_8006A088.c` |
-| `0x80065870` | func_80065870 | matched | 37,810 | `decomp/src/race/race_80065870.c` |
-| `0x80066D20` | func_80066D20 | matched | 37,810 | `decomp/src/race/race_80066D20.c` |
-| `0x80067390` | func_80067390 | matched | 37,810 | `decomp/src/race/race_80067390.c` |
-| `0x8007DE24` | func_8007DE24 | matched | 37,810 | `decomp/src/race/race_8007DE24.c` |
-| `0x80067058` | func_80067058 | matched | 37,179 | `decomp/src/race/race_80067058.c` |
-| `0x80067B88` | func_80067B88 | matched | 37,179 | `decomp/src/race/race_80067B88.c` |
-| `0x80066110` | func_80066110 | matched | 37,137 | `decomp/src/race/race_80066110.c` |
-| `0x80066654` | func_80066654 | matched | 37,137 | `decomp/src/race/race_80066654.c` |
-| `0x80066B8C` | func_80066B8C | matched | 37,137 | `decomp/src/race/race_80066B8C.c` |
-| `0x8006D51C` | func_8006D51C | matched | 33,934 | `decomp/src/race/race_8006D51C.c` |
-| `0x80060BDC` | func_80060BDC | matched | 32,241 | `decomp/src/race/race_80060BDC.c` |
+| `0x8007A0D0` | Race_CarDistanceSet | matched | 194,640 | `decomp/src/race/race_8007A0D0.c` |
+| `0x800825B0` | Race_WeaponRecharge | matched | 77,960 | `decomp/src/race/race_800825B0.c` |
+| `0x8007F0D0` | Race_OtSelect | matched | 71,699 | `decomp/src/race/race_8007F0D0.c` |
+| `0x800767EC` | Race_AiTrackCars | port | 69,589 | `decomp/src_nonmatching/race/race_800767EC.c` |
+| `0x80076DC4` | Race_AiWeaponFireTest | port | 53,634 | `decomp/src_nonmatching/race/race_80076DC4.c` |
+| `0x80060A88` | Race_SpriteDraw | matched | 50,435 | `decomp/src/race/race_80060A88.c` |
+| `0x8006C358` | Race_TrackEdgeHit | matched | 45,051 | `decomp/src/race/race_8006C358.c` |
+| `0x8006B080` | Race_DriveInputsClear | matched | 38,701 | `decomp/src/race/race_8006B080.c` |
+| `0x8006A088` | Race_CarModelMatrix | matched | 37,875 | `decomp/src/race/race_8006A088.c` |
+| `0x80065870` | Race_CarUpdate | matched | 37,810 | `decomp/src/race/race_80065870.c` |
+| `0x80066D20` | Race_CarContactResolve | matched | 37,810 | `decomp/src/race/race_80066D20.c` |
+| `0x80067390` | Race_CarCommitPose | matched | 37,810 | `decomp/src/race/race_80067390.c` |
+| `0x8007DE24` | Race_CarWeaponsUpdate | matched | 37,810 | `decomp/src/race/race_8007DE24.c` |
+| `0x80067058` | Race_CarTrackCollide | matched | 37,179 | `decomp/src/race/race_80067058.c` |
+| `0x80067B88` | Race_CarTrackProbe | matched | 37,179 | `decomp/src/race/race_80067B88.c` |
+| `0x80066110` | Race_MotionFlagsClear | matched | 37,137 | `decomp/src/race/race_80066110.c` |
+| `0x80066654` | Race_CarSteer | matched | 37,137 | `decomp/src/race/race_80066654.c` |
+| `0x80066B8C` | Race_CarRotateAxes | matched | 37,137 | `decomp/src/race/race_80066B8C.c` |
+| `0x8006D51C` | Race_CarPartsGet | matched | 33,934 | `decomp/src/race/race_8006D51C.c` |
+| `0x80060BDC` | Race_SpriteRectScale | matched | 32,241 | `decomp/src/race/race_80060BDC.c` |
 
 ## Dispatcher entries outside the indexed functions
 

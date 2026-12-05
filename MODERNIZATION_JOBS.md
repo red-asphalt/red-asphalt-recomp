@@ -59,7 +59,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA33 | research | File formats: disc layout, tracks, models, textures, sound banks; read-only extractor (output never committed) | Review (the game's own file table; every format checked against every file on the disc, 517 of 518 parse; disc_files.py decodes images and sound) |
 | RA34 | research | Computer-driven cars: racing line, speed control, catch-up, weapon use | Review (AI field setup, five-band catch-up to the player, nitro and fire rules, lanes; checked in live probe races at three difficulties) |
 | RA35 | research | Menu screens and the unreached phases (7, 12, 14..16, 20); menu coverage | Review (hidden TOTAL CHAOS screen and its race, ending and game over, 20 unreachable: checked live; menu tour tool; MENUS coverage 38.7% -> 62.2%) |
-| RA36 | research | Naming pass over the race code, ranked by calls (symbols.toml) | Ready |
+| RA36 | research | Naming pass over the race code, ranked by calls (symbols.toml) | Review (the 100 most-called unnamed RACE functions named from decomp evidence, one checked live; coverage report shows overlay names) |
 
 Details and acceptance criteria: [project](jobs/project.md),
 [bridge](jobs/bridge.md), [graphics](jobs/graphics.md),

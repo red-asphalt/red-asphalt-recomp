@@ -766,3 +766,705 @@ name = "Race_TrackLoad"
 emit = false
 status = "guessed"
 note = "decomp: RACE: loads <dir>T<n>.TX (VRAM) then T<n>.TK and walks chunk 0 (RA33)"
+
+# ---- RA36 naming pass: the 100 most-called unnamed RACE functions (coverage) ----
+
+[[func]]
+pc = 0x8007A0D0
+name = "Race_CarDistanceSet"
+emit = false
+status = "guessed"
+note = "decomp: stores distance v in CarElem +0x10[i]; human cars keep the nearest AI slot, AI cars pass it to Race_AiTrackCars; called pairwise by 0x80067480"
+
+[[func]]
+pc = 0x800825B0
+name = "Race_WeaponRecharge"
+emit = false
+status = "guessed"
+note = "decomp: refills RaceWeapon charge +0x13 toward 100 every +0x19 frames and counts the shot timer +0x16 down to 0; called per weapon by 0x80081CEC"
+
+[[func]]
+pc = 0x8007F0D0
+name = "Race_OtSelect"
+emit = false
+status = "guessed"
+note = "decomp: when mode changes, switches the ordering table via func_8001B588 between two global setups (mode 1 or other); called by sprite, spark and shot draw code"
+
+[[func]]
+pc = 0x80069E44
+name = "Race_AngleDecay"
+emit = false
+status = "guessed"
+note = "decomp: port AngleDecay; reduces the magnitude of a 16-bit angle by v, clamped at 0, keeping its sign; called by Race_CarSteer and 0x80066B8C"
+
+[[func]]
+pc = 0x80060A88
+name = "Race_SpriteDraw"
+emit = false
+status = "guessed"
+note = "decomp: projects object o (func_80015464), sizes the rect by depth, applies the spec offset, fills the sprite prim and rotates it when an angle is set; returns 1 if drawn"
+
+[[func]]
+pc = 0x8006C5F8
+name = "Race_TrackCollisionTest"
+emit = false
+status = "guessed"
+note = "decomp: asm; walks track segments (0x8007E510, Race_TrackPathFill), tests segment quads, walls (0x8006C16C) and edges (0x8006C358); returns hit flags; called by 0x80067B88"
+
+[[func]]
+pc = 0x8006C358
+name = "Race_TrackEdgeHit"
+emit = false
+status = "guessed"
+note = "decomp: tests a position against the path record's left/right edge planes where segment flag bits 0/1 close them; returns 2 or 4 with the hit point, else 0"
+
+[[func]]
+pc = 0x800679F4
+name = "Race_MoverPlace"
+emit = false
+status = "guessed"
+note = "decomp: port MoverPlace; out = base + dir * scale >> 12 plus an optional offset vector; called by Race_CarMoveStep for car body +0x468"
+
+[[func]]
+pc = 0x8006B080
+name = "Race_DriveInputsClear"
+emit = false
+status = "guessed"
+note = "decomp: clears drive block bytes +0x1C3..+0x1C6 (throttle, brake, steering, next control); called by Race_CarUpdate and 0x80067390"
+
+[[func]]
+pc = 0x8006A088
+name = "Race_CarModelMatrix"
+emit = false
+status = "guessed"
+note = "decomp: builds the car placement matrix at +0x2A4 from the body axes (+0x154/+0x164/+0x174), scale +0x2FC and position, then updates part nodes (0x8006A2A8/A348/A49C)"
+
+[[func]]
+pc = 0x80066D20
+name = "Race_CarContactResolve"
+emit = false
+status = "guessed"
+note = "decomp: per driver slot, finds a car-to-car contact (0x8006B554), plays the impact sound, spawns an effect, slows both cars and records the other slot in +0x31; caller 0x8007CE40"
+
+[[func]]
+pc = 0x80067390
+name = "Race_CarCommitPose"
+emit = false
+status = "guessed"
+note = "decomp: copies car +0x48C to +0x47C, ends oscillations (0x80068330), clears drive inputs (0x8006B080) and rebuilds the model matrix (0x8006A088); caller 0x8007CEB8 per car"
+
+[[func]]
+pc = 0x80067058
+name = "Race_CarTrackCollide"
+emit = false
+status = "guessed"
+note = "decomp: probes the track (0x80067B88), applies the contact and scrape sound, measures the edge distance (func_80014374) and leaves the track or pushes the car back"
+
+[[func]]
+pc = 0x80067B88
+name = "Race_CarTrackProbe"
+emit = false
+status = "guessed"
+note = "decomp: calls 0x8006C5F8 with the probe record and the car path record; on 0x40 copies the probe to the result, else flags bit 8 or takes x/z from path +0xE4/+0xEC"
+
+[[func]]
+pc = 0x80066110
+name = "Race_MotionFlagsClear"
+emit = false
+status = "guessed"
+note = "decomp: clears bits 0x08 and 0x80 of the halfword at car body +0x45C; called once by Race_CarUpdate"
+
+[[func]]
+pc = 0x80066B10
+name = "Race_CarMoveStep"
+emit = false
+status = "guessed"
+note = "decomp: port CarMoveStep; offsets target +0x4A0 by d, places +0x468 (Race_MoverPlace), runs 0x80067058 and damps +0x45C velocity (0x80069E88); caller Race_CarUpdate"
+
+[[func]]
+pc = 0x80066B8C
+name = "Race_CarRotateAxes"
+emit = false
+status = "guessed"
+note = "decomp: rotates the car forward/up/side vectors (+0x4B4 slots, func_800140D4, cross product) by three angles, decays +0x4B0 and copies the forward vector to +0x46C"
+
+[[func]]
+pc = 0x80069E88
+name = "Race_VelocityDamp"
+emit = false
+status = "guessed"
+note = "decomp: port VelocityDamp; scales the +0x44 velocity by 3482/4096, zeroes it and clears flag 0x40 when every component is under 11, else sets 0x40"
+
+[[func]]
+pc = 0x800688F0
+name = "Race_SteerOscillate"
+emit = false
+status = "guessed"
+note = "decomp: port SteerOscillate; writes drive +0x202 from -v/4 clamped to +0x1B2, adding the oscillator 0x80067AC8 output while flag 0x80 is set"
+
+[[func]]
+pc = 0x8006D51C
+name = "Race_CarPartsGet"
+emit = false
+status = "guessed"
+note = "decomp: returns pointers into slot index's car body: drive block +0x360, +0x45C, +0x468, +0x47C and +0x48C; called by 0x8006B554"
+
+[[func]]
+pc = 0x80060BDC
+name = "Race_SpriteRectScale"
+emit = false
+status = "guessed"
+note = "decomp: computes a screen RECT centred on x,y with w,h scaled by 700 * func_8003A330() / depth; called by Race_SpriteDraw"
+
+[[func]]
+pc = 0x80060CE0
+name = "Race_SpritePrimFill"
+emit = false
+status = "guessed"
+note = "decomp: fills the current buffer's POLY_FT4 of sprite group id + frame with the rect (half width for two-frame groups) and colour, then selects OT and adds it at depth z"
+
+[[func]]
+pc = 0x8006B554
+name = "Race_CarContactFind"
+emit = false
+status = "guessed"
+note = "decomp: for each other slot in range (CarElem +0x10 distance, box test) builds both car outlines and finds the contact point (0x8006BE18); returns 1 on contact; caller 0x80066D20"
+
+[[func]]
+pc = 0x800689BC
+name = "Race_SteerAccum"
+emit = false
+status = "guessed"
+note = "decomp: port SteerAccum; adds v to drive +0x204 clamped to half of +0x1B2 when gear +0x1AA is 0 and +0x1A8 < 0x43 or v < 0; called by Race_EngineStep"
+
+[[func]]
+pc = 0x80082558
+name = "Race_FireRequestInit"
+emit = false
+status = "guessed"
+note = "decomp: fills a RaceHit fire request from a car body (+0x300 matrix, +0x47C position, +0x468 heading, +0x364 path, mode, kind); called by Race_CarWeaponsUpdate and 0x800824B4"
+
+[[func]]
+pc = 0x80065818
+name = "Race_DriveSetSteer"
+emit = false
+status = "guessed"
+note = "decomp: stores the sign of v (1, 0, -1) in drive block +0x1C5 (steering); called by Race_AiDrive at 0x80077830"
+
+[[func]]
+pc = 0x80076BD4
+name = "Race_AiTrackReset"
+emit = false
+status = "guessed"
+note = "decomp: stores -1 at AI record +0x00 and +0x20 (the two tracked car ids); called per AI car (CarElem +0x08) at 0x8007CEE4"
+
+[[func]]
+pc = 0x800783C4
+name = "Race_NullHandler"
+emit = false
+status = "guessed"
+note = "decomp: empty function (jr ra) whose address sits in a RACE pointer table"
+
+[[func]]
+pc = 0x80065800
+name = "Race_DriveThrottleOn"
+emit = false
+status = "guessed"
+note = "decomp: stores 0xFF in drive block +0x1C3 (throttle); called by Race_AiDrive at 0x800777CC"
+
+[[func]]
+pc = 0x80068AA4
+name = "Race_BodyLerp"
+emit = false
+status = "guessed"
+note = "decomp: port BodyLerp; steps the interpolators at +0x1D8 and +0x1EC (func_80013E90) toward their targets and re-applies the body vectors (func_80013B60); called by 0x80067058"
+
+[[func]]
+pc = 0x8006049C
+name = "Race_ColorStep"
+emit = false
+status = "guessed"
+note = "decomp: adds or subtracts d to an RGB byte triple with saturation at 255 or 0; used by sprite and effect code (0x8006021C, 0x8006220C, 0x80084A28)"
+
+[[func]]
+pc = 0x8007E610
+name = "Race_TrackSegNext"
+emit = false
+status = "guessed"
+note = "decomp: port TrackSegNext; returns segment id's next index from D_800566F4, or -1 when id is out of range or the next segment has kind 1"
+
+[[func]]
+pc = 0x8007F794
+name = "Race_TrackSegQuad"
+emit = false
+status = "guessed"
+note = "decomp: copies four corner vectors into out: segment s corner 0, its next segment's corners 0 and 1, then s corner 1; called by 0x8007ECC0 and 0x8006D430"
+
+[[func]]
+pc = 0x8006C16C
+name = "Race_WallSegmentTest"
+emit = false
+status = "guessed"
+note = "decomp: tests segment a-b against a wall record: x/z crossing test (func_8001448C) then plane test (func_8001476C); returns 0, 1 or -1; called by 0x8006C5F8"
+
+[[func]]
+pc = 0x8007ECC0
+name = "Race_TrackSegContains"
+emit = false
+status = "guessed"
+note = "decomp: builds segment b's corner quad (Race_TrackSegQuad) and returns the x/z point-in-quad test of a (func_80014B98); called by 0x8006C5F8"
+
+[[func]]
+pc = 0x80060308
+name = "Race_SparkLineFill"
+emit = false
+status = "guessed"
+note = "decomp: fills a LINE_F4 with a random jagged line of the given width from xy, sets its colour and adds it at a depth when > 0; caller is the spark burst 0x8006242C"
+
+[[func]]
+pc = 0x8006A2A8
+name = "Race_CarNodeMatrix"
+emit = false
+status = "guessed"
+note = "decomp: port body; when car +0x2F4 is set, builds the root node matrix from three axis vectors (func_80014068) and sets its translation from pos raised by +0x2F4; caller 0x8006A088"
+
+[[func]]
+pc = 0x8006A348
+name = "Race_WheelSpinSteer"
+emit = false
+status = "guessed"
+note = "decomp: port body; advances spin angle +0x1BE by rate +0x106, resets each part node and turns it about Z, then turns the listed wheel nodes about Y by steer +0x1BC; caller 0x8006A088"
+
+[[func]]
+pc = 0x8006A49C
+name = "Race_CarBodyTilt"
+emit = false
+status = "guessed"
+note = "decomp: resets the model matrix rotation to D_800993B0, rotates it by the drive block angles +0x202 / +0x204 and sets t[1] to -(+0x206); caller 0x8006A088"
+
+[[func]]
+pc = 0x80067AC8
+name = "Race_OscillatorStep"
+emit = false
+status = "guessed"
+note = "decomp: out = amp * sin(angle) >> 12, advances angle by step and returns 1 (out 0) when the cycle count runs out; called by 0x800688F0, 0x80068330, 0x800640F4"
+
+[[func]]
+pc = 0x8007E510
+name = "Race_TrackSegNextPtr"
+emit = false
+status = "guessed"
+note = "decomp: as Race_TrackSegNext but also stores a pointer to the next TrackSeg in *out; returns its index or -1; called by 0x8006C5F8, 0x8006D208, 0x8007E888"
+
+[[func]]
+pc = 0x8007A608
+name = "Race_TimerWakeTask"
+emit = false
+status = "guessed"
+note = "decomp: timed-task callback registered by Race_Main; signals the task handle in D_80056518 with func_80024FD0(h, 4) and returns 1"
+
+[[func]]
+pc = 0x8005FD28
+name = "Race_TexSlotSetFrame"
+emit = false
+status = "guessed"
+note = "decomp: stores frame v at +0x0C of texture-animation slot i (D_800562F8 entries from 0x8005F9B4); called by main 0x80017554 (car shadow) and 0x80085DB8"
+
+[[func]]
+pc = 0x800615CC
+name = "Race_DrawModelQueue"
+emit = false
+status = "guessed"
+note = "decomp: asm; for each of D_800562B8 queued entries at D_80057CF4 (12 bytes) selects the OT (Race_OtSelect) and draws the model list (func_8001B764); called by Race_DrawFrame"
+
+[[func]]
+pc = 0x8007F86C
+name = "Race_ScreenTintDraw"
+emit = false
+status = "guessed"
+note = "decomp: when track header +0x0D is set, adds the full-screen POLY_F4 and DR_MODE packets (set up at track load from header colours) at depth 1"
+
+[[func]]
+pc = 0x80080128
+name = "Race_PickupsDraw"
+emit = false
+status = "guessed"
+note = "decomp: for each pickup record (D_80056604) whose segment ranges hold pos, places its model, selects the OT and starts or draws its effect; called by Race_RenderFrame"
+
+[[func]]
+pc = 0x8008356C
+name = "Race_ShotsDraw"
+emit = false
+status = "guessed"
+note = "decomp: walks the live shot list D_80054E50 and draws each shot model whose item table is set (func_80083690); called by Race_DrawFrame"
+
+[[func]]
+pc = 0x800843D8
+name = "Race_EffectModelsDraw"
+emit = false
+status = "guessed"
+note = "decomp: walks the effect grid cells (D_80054E5C) and draws the model of each type-7 effect with items (func_80083690); called by Race_DrawFrame"
+
+[[func]]
+pc = 0x8005FA2C
+name = "Race_TexSlotsUpload"
+emit = false
+status = "guessed"
+note = "decomp: for each texture-animation slot at D_80056960 with frame >= 0, uploads that frame's image to the slot rect (LoadImage func_8003418C); called by 0x8007CB6C"
+
+[[func]]
+pc = 0x8005FB24
+name = "Race_VramScrollStep"
+emit = false
+status = "guessed"
+note = "decomp: two MoveImage packets rotate the VRAM rect D_80056310..16 one pixel left (x+1..x+w to x, column x to x+w) and add them to the OT; called by 0x8007CB6C"
+
+[[func]]
+pc = 0x8005FC94
+name = "Race_EventQueueRun"
+emit = false
+status = "guessed"
+note = "decomp: runs the 12-byte events queued by 0x8005FC48 (count 0x80056280, records 0x80056990) through handler table 0x80086530, then empties the queue; per frame from 0x8007CB6C"
+
+[[func]]
+pc = 0x8007CB6C
+name = "Race_FrameLayersDraw"
+emit = false
+status = "guessed"
+note = "decomp: per frame (Race_Frame passes camera seg, 1): opens layer 0x80056540, runs the event queue, sky via Race_TrackSkyVisible, uploads, track anims, draws the layers and the HUD layers"
+
+[[func]]
+pc = 0x8007F13C
+name = "Race_TrackAnimsUpdate"
+emit = false
+status = "guessed"
+note = "decomp: walks the track's 16-byte animation entries (0x80056614, count 0x80056610): kind 0 sprite frames, 1 model texture anim (0x8007F578), 3/5 image scrolls via MoveImage; from 0x8007CB6C"
+
+[[func]]
+pc = 0x80067480
+name = "Race_CarDistancesUpdate"
+emit = false
+status = "guessed"
+note = "decomp: per frame from Race_Frame: distance 0x80014184 between every pair of cars in 0x8005DB28, stored on both elements (0x8007A0D0, element +0x10); resets the human cars' +0x04 slot index"
+
+[[func]]
+pc = 0x80072C30
+name = "Race_MapProjectXZ"
+emit = false
+status = "guessed"
+note = "decomp: converts a world position (x, z >> 6 plus offsets 0x800564B8/BA, times scale 0x800564B4 >> 12) to track-map coordinates; Race_HudFill uses it in map mode (record +0x1F)"
+
+[[func]]
+pc = 0x8006FA3C
+name = "Race_HudDraw"
+emit = false
+status = "guessed"
+note = "decomp: opens the HUD layers 0x800566E8 / 0x800563E8 and calls every HUD panel (radar, speed, armour, kills, lap clock 0x800749E4, lap / rank, lock-on, demo label in phases 8-9)"
+
+[[func]]
+pc = 0x80071B40
+name = "Race_HudDrawSpeedo"
+emit = false
+status = "guessed"
+note = "decomp: HUD speed panel: prints HUD record +0 (speed, 3 digits), links panel 0x80054BD0 and refills its two bars (record +2 road speed %, +4 revs %) via 0x80075BFC / 0x800759C0"
+
+[[func]]
+pc = 0x80072D48
+name = "Race_HudDrawNitro"
+emit = false
+status = "guessed"
+note = "decomp: links packet 0x80058F2C and prints the car body's +0x0C (nitro charges) as two digits at (0x80056418, 0x8005641C); from Race_HudDraw"
+
+[[func]]
+pc = 0x80073B14
+name = "Race_HudDrawWeaponBars"
+emit = false
+status = "guessed"
+note = "decomp: links gauges 0x80054C18 / 0x80054C1C and refills their bars (0x80075498) when HUD record +6 / +8 (weapon 1 / 2 charge levels from Race_HudFill) change"
+
+[[func]]
+pc = 0x80073E98
+name = "Race_HudDrawLockOn"
+emit = false
+status = "guessed"
+note = "decomp: asm; draws the lock-on reticle packets 0x800591C4.. from the body's lock-on state +0x3C and counters +0x42 / +0x44, with start / stop sounds 0x80020090 / 0x800200D4"
+
+[[func]]
+pc = 0x80074D60
+name = "Race_HudDrawLapBonus"
+emit = false
+status = "guessed"
+note = "decomp: asm; links packet 0x80058FAC, prints label 0x80058CE8 and the target lap text 0x80058CD4 (made by 0x80074FD0), red while flash counter 0x80056464 is odd, counting it down"
+
+[[func]]
+pc = 0x80075224
+name = "Race_HudDrawLapRank"
+emit = false
+status = "guessed"
+note = "decomp: asm; sets the lap icon UVs from table 0x8008732B by 4 - laps to go (body +0x1D) and, except in TRIAL (phase 10), prints rank (body +0x1C) / car count"
+
+[[func]]
+pc = 0x80061530
+name = "Race_EffectsUpdate"
+emit = false
+status = "guessed"
+note = "decomp: per frame walks the live effect list 0x80054AB4, calls each node's update handler (+0x18) and releases finished nodes (0x800614A8); clears the queue count 0x800562B8"
+
+[[func]]
+pc = 0x80081CEC
+name = "Race_WeaponPoolUpdate"
+emit = false
+status = "guessed"
+note = "decomp: per frame for each live weapon record 0x80059808 calls the kind table 0x80087870 handler C (+0x30) to keep it active, then 0x800825B0; finally Race_ShotsUpdate (0x80082C08)"
+
+[[func]]
+pc = 0x80082C08
+name = "Race_ShotsUpdate"
+emit = false
+status = "guessed"
+note = "decomp: asm; walks the shot list 0x80054E50: moves each shot, tests cars (0x8006BCE4) and walls (0x8006D208), applies Race_WeaponHit, runs kind handler D, expires by kind lifetime"
+
+[[func]]
+pc = 0x800841C4
+name = "Race_GridEffectsUpdate"
+emit = false
+status = "guessed"
+note = "decomp: asm; walks the grid lists 0x80054E5C of 0x9C-byte RaceEffect records: type 7 counts +0x38 down and runs kind handler D, frees expired ones (0x800844A8); others count +0x38 down"
+
+[[func]]
+pc = 0x8006FC98
+name = "Race_HudLayersDraw"
+emit = false
+status = "guessed"
+note = "decomp: calls main 0x80022050 (draw a layer handle) on the HUD layers 0x800566E8 and 0x800563E8; from Race_FrameLayersDraw when its flag is set"
+
+[[func]]
+pc = 0x8007CD34
+name = "Race_Frame"
+emit = false
+status = "guessed"
+note = "decomp: asm; one race frame: Music_Update, Race_FrameLayersDraw, Race_FeedPads, Race_CarUpdate and weapons per car, Race_HudFill, Race_CameraUpdate, Race_DrawFrame; flips 0x80098EC8"
+
+[[func]]
+pc = 0x800805B8
+name = "Race_EmptyStub"
+emit = false
+status = "guessed"
+note = "decomp: the original is jr ra; nop (no effect); called with no argument from RACE 0x8007C23C and 0x8007C32C"
+
+[[func]]
+pc = 0x80083690
+name = "Race_ShotDrawModel"
+emit = false
+status = "guessed"
+note = "decomp: unless mode 2, builds the item's coordinate from the shot matrix (0x80039860) plus translation, sets lighting 0x8007F0D0 and draws the model (0x8001B764); callers 0x8008356C, 0x800843D8"
+
+[[func]]
+pc = 0x80072120
+name = "Race_HudDrawRadar"
+emit = false
+status = "guessed"
+note = "decomp: links radar packets 0x80058D24 / 0x80058D4C and places a marker 0x80058D74[i] for each seen car at HUD record +0x14 positions, scaled 26/7650 unless map mode (record +0x1F)"
+
+[[func]]
+pc = 0x80072FEC
+name = "Race_HudDrawKills"
+emit = false
+status = "guessed"
+note = "decomp: port; links header 0x80059004 and draws player 1's kill count 0x80098E18 as tally marks (fives 0x800563C0, singles 0x800563BC) with packets 0x8005902C"
+
+[[func]]
+pc = 0x80073478
+name = "Race_HudDrawArmour"
+emit = false
+status = "guessed"
+note = "decomp: links panel 0x80054BE0 and 0x8005919C, refills its bar (0x80075498) when HUD record +0xA (armour percent from Race_HudFill) changes, links the bar segments"
+
+[[func]]
+pc = 0x80074668
+name = "Race_HudDrawLockWarning"
+emit = false
+status = "guessed"
+note = "decomp: colours lamp 0x8005925C by HUD record +0x34 (written by Race_LockOnUpdate for the target, cleared each frame): green, blue, flashing red with sounds 0x10 / 0x11"
+
+[[func]]
+pc = 0x8008412C
+name = "Race_PickupIsReady"
+emit = false
+status = "guessed"
+note = "decomp: returns whether the RaceEffect countdown +0x38 is zero; only caller the pickup drawer 0x80080128, which draws the pickup when true"
+
+[[func]]
+pc = 0x8008460C
+name = "Race_NitroUpdate"
+emit = false
+status = "confirmed"
+note = "decomp: from Race_CarUpdate while body flag 0x20 (set with a 90-frame +0x04 timer by 0x80084578, nitro start): counts +0x04 down, at 0 clears 0x20 and stops sound 12 (0x80084658); RA36 live: Circle set flag 0x20 with +0x04 at 89, counted to 0 over 90 race frames, then the flag cleared"
+
+[[func]]
+pc = 0x80078228
+name = "Race_AiLowArmourSound"
+emit = false
+status = "guessed"
+note = "decomp: called by Race_AiDrive when the car's armour < max / 4: on a random frame of 12, near enough, plays the next sample of bank 0x80054A30 then waits 150 frames (0x80054D54)"
+
+[[func]]
+pc = 0x80062078
+name = "Race_FxPartsUpdate"
+emit = false
+status = "guessed"
+note = "decomp: port; effect type 1 update handler: moves the entry's three models (0x80056A78) by their deltas, rotates them (0x8003ABF0), queues an event, done after node +0x10 frames"
+
+[[func]]
+pc = 0x80084090
+name = "Race_PickupDrawSprite"
+emit = false
+status = "guessed"
+note = "decomp: draws a 0x136 x 0xA0 billboard (tag 0x80054E6C) at the RaceEffect position +0x58 with anim id +0x94 via 0x80060A88; called by the pickup drawer 0x80080128"
+
+[[func]]
+pc = 0x80068A50
+name = "Race_DriveSetPoint"
+emit = false
+status = "guessed"
+note = "decomp: clears drive block +0x1E8, sets the point record +0x1D8 from the given position (0x80013E68) and with flag 4 re-aligns the heading (0x800683F8); callers 0x80067058, 0x80068B58"
+
+[[func]]
+pc = 0x800642C0
+name = "Race_FxGhostUpdate"
+emit = false
+status = "guessed"
+note = "decomp: effect type 14 update handler (started by Race_CarUpdate): sets body flag 0x80 (ghost) with a pulsing tint; ends after limit 0x8008668E frames or flag 0x400"
+
+[[func]]
+pc = 0x8006BCE4
+name = "Race_ShotFindCar"
+emit = false
+status = "guessed"
+note = "decomp: over the 7 car slots except skip, finds the unflagged (0x480) car body whose +0x47C sphere the segment hits nearest (0x80014E80 / 0x80014C98); caller Race_ShotsUpdate"
+
+[[func]]
+pc = 0x8006D208
+name = "Race_ShotWallHit"
+emit = false
+status = "guessed"
+note = "decomp: tests a moving point against the segment box: crossing a closed edge (Race_TrackSegFlags) returns 1, else finds its new segment (0x8006D430); caller Race_ShotsUpdate"
+
+[[func]]
+pc = 0x8006220C
+name = "Race_FxBlastUpdate"
+emit = false
+status = "guessed"
+note = "decomp: effect type 2 update handler (weapon impacts): draws an 80x80 billboard grown by the frame count via 0x80060A88; done after 8 frames"
+
+[[func]]
+pc = 0x800852D4
+name = "Race_WeaponPuffsUpdate"
+emit = false
+status = "guessed"
+note = "decomp: kind table handler D of kinds 17 and 19: draws three rising billboard puffs at the effect position, orange for kind 17, grey otherwise (0x80060FD0 below count 12)"
+
+[[func]]
+pc = 0x80071528
+name = "Race_HudDrawDemoLabel"
+emit = false
+status = "guessed"
+note = "decomp: asm; Race_HudDraw calls it only in phases 8 and 9 (demo races); copies the time stamp to 0x80056444 and links packet 0x800592C4 in the second half of each second"
+
+[[func]]
+pc = 0x80064C48
+name = "Race_FxPuffTrail"
+emit = false
+status = "guessed"
+note = "decomp: asm; ring of trail puffs: adds a jittered point at the source position, drifts the rest upward and draws them as growing billboards (0x80060A88); used by several effect handlers"
+
+[[func]]
+pc = 0x80067B70
+name = "Race_AddGravity"
+emit = false
+status = "guessed"
+note = "decomp: adds 0x80056340 >> 3 to a halfword; 0x80056340 is the per-world value Race_CarSetup loads from 0x8008685C; callers 0x800650BC and Race_CarGravityStep"
+
+[[func]]
+pc = 0x8006242C
+name = "Race_FxSparksUpdate"
+emit = false
+status = "guessed"
+note = "decomp: effect type 5 update handler (started by collision code 0x80066D20 / 0x80068EE8): draws six fading line sprites from rows 0x80056EF8 (0x80060308); done after 4 frames"
+
+[[func]]
+pc = 0x8008577C
+name = "Race_WeaponSpinUpdate"
+emit = false
+status = "guessed"
+note = "decomp: kind table handler D row 12 (Spin Cycle): turns the effect matrix by 0x71 (0x8003AD90); at count 0 starts a type 2 blast at its position; also called from 0x8006BBC0"
+
+[[func]]
+pc = 0x80061384
+name = "Race_EffectInit"
+emit = false
+status = "guessed"
+note = "decomp: asm; fills an effect node from descriptor 0x8008659C / 0x800865E4 by type (limit, update handler +0x18, per-type counter 0x800581BC) and calls the descriptor init handler"
+
+[[func]]
+pc = 0x800614A8
+name = "Race_EffectFree"
+emit = false
+status = "guessed"
+note = "decomp: releases an effect node: clears +0x0C, its 0x800581BC slot byte and marker 0x80056708, unlinks it from 0x80054AB4 and appends it to the free list 0x80054AB8"
+
+[[func]]
+pc = 0x800759C0
+name = "Race_MeterColorFade"
+emit = false
+status = "guessed"
+note = "decomp: colours a HUD meter's segments for a level 0..100: full colour with green fading along the meter, grey above the level, scaled in the current one; bar b of Race_HudDrawSpeedo"
+
+[[func]]
+pc = 0x80067C4C
+name = "Race_BoxScaleAxes"
+emit = false
+status = "guessed"
+note = "decomp: once per record (flag 0x80): scales axis +0x58 by +0x06 into +0x88 and axis +0x78 by +0x08 into +0x98 (4.12); used with 0x80067D30 by collision code"
+
+[[func]]
+pc = 0x8007E590
+name = "Race_TrackSegPrev"
+emit = false
+status = "guessed"
+note = "decomp: returns segment id's previous segment (TrackSeg +0x06) and its address, or -1 when out of range or an end marker (kind 1); sibling of Race_TrackSegNext"
+
+[[func]]
+pc = 0x8006D430
+name = "Race_SegFindPoint"
+emit = false
+status = "guessed"
+note = "decomp: searches up to 3 segments forward then 3 back for the one containing a point (0x8007ECC0), stores its id and corner box (0x8007F794); caller Race_ShotWallHit"
+
+[[func]]
+pc = 0x800789C8
+name = "Race_AiEventLaneChange"
+emit = false
+status = "guessed"
+note = "decomp: handler of AI manoeuvre 0 (table 0x80087354, first row): when the driver has flag 4 calls 0x8007966C, clears 0x80 and reruns Race_AiLookAhead; continues while state != 2"
+
+[[func]]
+pc = 0x80067D30
+name = "Race_BoxCorner"
+emit = false
+status = "guessed"
+note = "decomp: outputs a box corner: base p0 or p1 plus axes a and b, each negated by flags 2 / 8; callers 0x80062B5C, 0x80069610, 0x8006B554 (car outlines)"
+
+[[func]]
+pc = 0x80075BFC
+name = "Race_MeterColorRamp"
+emit = false
+status = "guessed"
+note = "decomp: colours a HUD meter's segments for a level 0..100: red and green rising with segment index, blue full, grey above the level; bar a of Race_HudDrawSpeedo"
+
+[[func]]
+pc = 0x80066A38
+name = "Race_CarGravityStep"
+emit = false
+status = "guessed"
+note = "decomp: from Race_CarUpdate: adds body +0x504 to the velocity y, with road speed adds world-scaled terms (0x80056340) to two accumulators, then grows +0x504 (Race_AddGravity)"

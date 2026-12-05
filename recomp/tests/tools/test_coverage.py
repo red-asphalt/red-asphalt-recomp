@@ -61,6 +61,21 @@ class Coverage(unittest.TestCase):
         rows, unindexed = coverage.join(index, ports, counts, {0x80011100: "Named"})
         return {(r["unit"], r["addr"]): r for r in rows}, unindexed, meta
 
+    def test_overlay_names_go_by_prefix(self):
+        sym = self.t / "symbols.toml"
+        sym.write_text('[[func]]\npc = 0x8005E200\nname = "Race_Thing"\n\n'
+                       '[[func]]\npc = 0x8005E100\nname = "Menus_Screen"\n\n'
+                       '[[func]]\npc = 0x80011200\nname = "MainThing"\n', encoding="utf-8")
+        names = coverage.load_names(sym)
+        index = coverage.load_index(self.t / "index.json")
+        ports = coverage.load_ports(self.t / "ports.def")
+        counts, _ = coverage.merge_runs([self.t / "a.json", self.t / "b.json"])
+        rows = {(r["unit"], r["addr"]): r["name"] for r in coverage.join(index, ports, counts, names)[0]}
+        self.assertEqual(rows[("race", 0x8005E200)], "Race_Thing")
+        self.assertEqual(rows[("menus", 0x8005E100)], "Menus_Screen")    # same address as a RACE function
+        self.assertEqual(rows[("race", 0x8005E100)], "RaceLeaf")          # a port's own name wins
+        self.assertEqual(rows[("main", 0x80011200)], "MainThing")
+
     def test_ports_parse_and_skip_comments(self):
         ports = coverage.load_ports(self.t / "ports.def")
         self.assertEqual([(p["unit"], p["addr"], p["default_on"]) for p in ports],

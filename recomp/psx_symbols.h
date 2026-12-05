@@ -140,13 +140,49 @@
 #define PSX_FN_BootEntry 0x8003DD38u
 #define func_8003DD38 BootEntry  /* alias */
 
+/* guessed: decomp: for each texture-animation slot at D_80056960 with frame >= 0, uploads that frame's image to the slot rect (LoadImage func_8003418C); called by 0x8007CB6C */
+#define PSX_FN_Race_TexSlotsUpload 0x8005FA2Cu
+#define func_8005FA2C Race_TexSlotsUpload  /* alias */
+
+/* guessed: decomp: two MoveImage packets rotate the VRAM rect D_80056310..16 one pixel left (x+1..x+w to x, column x to x+w) and add them to the OT; called by 0x8007CB6C */
+#define PSX_FN_Race_VramScrollStep 0x8005FB24u
+#define func_8005FB24 Race_VramScrollStep  /* alias */
+
+/* guessed: decomp: runs the 12-byte events queued by 0x8005FC48 (count 0x80056280, records 0x80056990) through handler table 0x80086530, then empties the queue; per frame from 0x8007CB6C */
+#define PSX_FN_Race_EventQueueRun 0x8005FC94u
+#define func_8005FC94 Race_EventQueueRun  /* alias */
+
 /* guessed: world menu button codes (last 12 presses vs MENUS 0x8007797C..): flags 0x800549DF / E0 (scale word 0x80054A68 x1.25 / x0.75), E1, E3 (both set the record cheat flag +0x95) and E4 */
 #define PSX_FN_Menus_CheatCode 0x8005FCDCu
 #define func_8005FCDC Menus_CheatCode  /* alias */
 
+/* guessed: decomp: stores frame v at +0x0C of texture-animation slot i (D_800562F8 entries from 0x8005F9B4); called by main 0x80017554 (car shadow) and 0x80085DB8 */
+#define PSX_FN_Race_TexSlotSetFrame 0x8005FD28u
+#define func_8005FD28 Race_TexSlotSetFrame  /* alias */
+
 /* confirmed: runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live); 14 runs the results and returns 7 (TOTAL CHAOS); 15 / 16 / 18 set by the results pass through (RA35) */
 #define PSX_FN_Menus_WorldMenu 0x8005FFE8u
 #define func_8005FFE8 Menus_WorldMenu  /* alias */
+
+/* guessed: decomp: fills a LINE_F4 with a random jagged line of the given width from xy, sets its colour and adds it at a depth when > 0; caller is the spark burst 0x8006242C */
+#define PSX_FN_Race_SparkLineFill 0x80060308u
+#define func_80060308 Race_SparkLineFill  /* alias */
+
+/* guessed: decomp: adds or subtracts d to an RGB byte triple with saturation at 255 or 0; used by sprite and effect code (0x8006021C, 0x8006220C, 0x80084A28) */
+#define PSX_FN_Race_ColorStep 0x8006049Cu
+#define func_8006049C Race_ColorStep  /* alias */
+
+/* guessed: decomp: projects object o (func_80015464), sizes the rect by depth, applies the spec offset, fills the sprite prim and rotates it when an angle is set; returns 1 if drawn */
+#define PSX_FN_Race_SpriteDraw 0x80060A88u
+#define func_80060A88 Race_SpriteDraw  /* alias */
+
+/* guessed: decomp: computes a screen RECT centred on x,y with w,h scaled by 700 * func_8003A330() / depth; called by Race_SpriteDraw */
+#define PSX_FN_Race_SpriteRectScale 0x80060BDCu
+#define func_80060BDC Race_SpriteRectScale  /* alias */
+
+/* guessed: decomp: fills the current buffer's POLY_FT4 of sprite group id + frame with the rect (half width for two-frame groups) and colour, then selects OT and adds it at depth z */
+#define PSX_FN_Race_SpritePrimFill 0x80060CE0u
+#define func_80060CE0 Race_SpritePrimFill  /* alias */
 
 /* guessed: world menu: while shoulder buttons are held, feeds each press to Menus_CheatCode with the held shoulder bits */
 #define PSX_FN_Menus_CheatInput 0x80060E40u
@@ -156,21 +192,69 @@
 #define PSX_FN_Race_EffectStart 0x80061210u
 #define func_80061210 Race_EffectStart  /* alias */
 
+/* guessed: decomp: asm; fills an effect node from descriptor 0x8008659C / 0x800865E4 by type (limit, update handler +0x18, per-type counter 0x800581BC) and calls the descriptor init handler */
+#define PSX_FN_Race_EffectInit 0x80061384u
+#define func_80061384 Race_EffectInit  /* alias */
+
+/* guessed: decomp: releases an effect node: clears +0x0C, its 0x800581BC slot byte and marker 0x80056708, unlinks it from 0x80054AB4 and appends it to the free list 0x80054AB8 */
+#define PSX_FN_Race_EffectFree 0x800614A8u
+#define func_800614A8 Race_EffectFree  /* alias */
+
+/* guessed: decomp: per frame walks the live effect list 0x80054AB4, calls each node's update handler (+0x18) and releases finished nodes (0x800614A8); clears the queue count 0x800562B8 */
+#define PSX_FN_Race_EffectsUpdate 0x80061530u
+#define func_80061530 Race_EffectsUpdate  /* alias */
+
+/* guessed: decomp: asm; for each of D_800562B8 queued entries at D_80057CF4 (12 bytes) selects the OT (Race_OtSelect) and draws the model list (func_8001B764); called by Race_DrawFrame */
+#define PSX_FN_Race_DrawModelQueue 0x800615CCu
+#define func_800615CC Race_DrawModelQueue  /* alias */
+
 /* guessed: decomp: character screen confirm: moves the cursor or buys Driving (+0x10), Tactical (+0x12), Aggression (+0x11) */
 #define PSX_FN_Menus_CharacterScreenInput 0x80061764u
 #define func_80061764 Menus_CharacterScreenInput  /* alias */
+
+/* guessed: decomp: port; effect type 1 update handler: moves the entry's three models (0x80056A78) by their deltas, rotates them (0x8003ABF0), queues an event, done after node +0x10 frames */
+#define PSX_FN_Race_FxPartsUpdate 0x80062078u
+#define func_80062078 Race_FxPartsUpdate  /* alias */
+
+/* guessed: decomp: effect type 2 update handler (weapon impacts): draws an 80x80 billboard grown by the frame count via 0x80060A88; done after 8 frames */
+#define PSX_FN_Race_FxBlastUpdate 0x8006220Cu
+#define func_8006220C Race_FxBlastUpdate  /* alias */
+
+/* guessed: decomp: effect type 5 update handler (started by collision code 0x80066D20 / 0x80068EE8): draws six fading line sprites from rows 0x80056EF8 (0x80060308); done after 4 frames */
+#define PSX_FN_Race_FxSparksUpdate 0x8006242Cu
+#define func_8006242C Race_FxSparksUpdate  /* alias */
 
 /* guessed: decomp: steps a menu cursor */
 #define PSX_FN_Menus_CursorStep 0x80063628u
 #define func_80063628 Menus_CursorStep  /* alias */
 
+/* guessed: decomp: effect type 14 update handler (started by Race_CarUpdate): sets body flag 0x80 (ghost) with a pulsing tint; ends after limit 0x8008668E frames or flag 0x400 */
+#define PSX_FN_Race_FxGhostUpdate 0x800642C0u
+#define func_800642C0 Race_FxGhostUpdate  /* alias */
+
+/* guessed: decomp: asm; ring of trail puffs: adds a jittered point at the source position, drifts the rest upward and draws them as growing billboards (0x80060A88); used by several effect handlers */
+#define PSX_FN_Race_FxPuffTrail 0x80064C48u
+#define func_80064C48 Race_FxPuffTrail  /* alias */
+
 /* confirmed: car body from the 6-int setup (car, upgrade levels): body +0x10 upgrade bits, both weapons by level; written upgrade levels changed the car live */
 #define PSX_FN_Race_CarSetup 0x80065588u
 #define func_80065588 Race_CarSetup  /* alias */
 
+/* guessed: decomp: stores 0xFF in drive block +0x1C3 (throttle); called by Race_AiDrive at 0x800777CC */
+#define PSX_FN_Race_DriveThrottleOn 0x80065800u
+#define func_80065800 Race_DriveThrottleOn  /* alias */
+
+/* guessed: decomp: stores the sign of v (1, 0, -1) in drive block +0x1C5 (steering); called by Race_AiDrive at 0x80077830 */
+#define PSX_FN_Race_DriveSetSteer 0x80065818u
+#define func_80065818 Race_DriveSetSteer  /* alias */
+
 /* confirmed: per-car frame update: applies pending damage to the armour (0x80065B30), wrecks the car at 0 (0x80065B5C) */
 #define PSX_FN_Race_CarUpdate 0x80065870u
 #define func_80065870 Race_CarUpdate  /* alias */
+
+/* guessed: decomp: clears bits 0x08 and 0x80 of the halfword at car body +0x45C; called once by Race_CarUpdate */
+#define PSX_FN_Race_MotionFlagsClear 0x80066110u
+#define func_80066110 Race_MotionFlagsClear  /* alias */
 
 /* guessed: engine revs (body +0x508) by throttle and gear, road speed (+0x468) from revs x gear ratio */
 #define PSX_FN_Race_EngineStep 0x80066124u
@@ -180,25 +264,93 @@
 #define PSX_FN_Race_CarSteer 0x80066654u
 #define func_80066654 Race_CarSteer  /* alias */
 
+/* guessed: decomp: from Race_CarUpdate: adds body +0x504 to the velocity y, with road speed adds world-scaled terms (0x80056340) to two accumulators, then grows +0x504 (Race_AddGravity) */
+#define PSX_FN_Race_CarGravityStep 0x80066A38u
+#define func_80066A38 Race_CarGravityStep  /* alias */
+
 /* guessed: MENUS frame counter 0x80054B28 (wraps at 0x7FFF); copied to the record's race seed when a race is confirmed */
 #define PSX_FN_Menus_FrameCounter 0x80066AA0u
 #define func_80066AA0 Menus_FrameCounter  /* alias */
+
+/* guessed: decomp: port CarMoveStep; offsets target +0x4A0 by d, places +0x468 (Race_MoverPlace), runs 0x80067058 and damps +0x45C velocity (0x80069E88); caller Race_CarUpdate */
+#define PSX_FN_Race_CarMoveStep 0x80066B10u
+#define func_80066B10 Race_CarMoveStep  /* alias */
+
+/* guessed: decomp: rotates the car forward/up/side vectors (+0x4B4 slots, func_800140D4, cross product) by three angles, decays +0x4B0 and copies the forward vector to +0x46C */
+#define PSX_FN_Race_CarRotateAxes 0x80066B8Cu
+#define func_80066B8C Race_CarRotateAxes  /* alias */
+
+/* guessed: decomp: per driver slot, finds a car-to-car contact (0x8006B554), plays the impact sound, spawns an effect, slows both cars and records the other slot in +0x31; caller 0x8007CE40 */
+#define PSX_FN_Race_CarContactResolve 0x80066D20u
+#define func_80066D20 Race_CarContactResolve  /* alias */
+
+/* guessed: decomp: probes the track (0x80067B88), applies the contact and scrape sound, measures the edge distance (func_80014374) and leaves the track or pushes the car back */
+#define PSX_FN_Race_CarTrackCollide 0x80067058u
+#define func_80067058 Race_CarTrackCollide  /* alias */
+
+/* guessed: decomp: copies car +0x48C to +0x47C, ends oscillations (0x80068330), clears drive inputs (0x8006B080) and rebuilds the model matrix (0x8006A088); caller 0x8007CEB8 per car */
+#define PSX_FN_Race_CarCommitPose 0x80067390u
+#define func_80067390 Race_CarCommitPose  /* alias */
+
+/* guessed: decomp: per frame from Race_Frame: distance 0x80014184 between every pair of cars in 0x8005DB28, stored on both elements (0x8007A0D0, element +0x10); resets the human cars' +0x04 slot index */
+#define PSX_FN_Race_CarDistancesUpdate 0x80067480u
+#define func_80067480 Race_CarDistancesUpdate  /* alias */
 
 /* confirmed: fills the HUD record from the HUD car: speed, gauges, weapons, radar */
 #define PSX_FN_Race_HudFill 0x800675BCu
 #define func_800675BC Race_HudFill  /* alias */
 
+/* guessed: decomp: port MoverPlace; out = base + dir * scale >> 12 plus an optional offset vector; called by Race_CarMoveStep for car body +0x468 */
+#define PSX_FN_Race_MoverPlace 0x800679F4u
+#define func_800679F4 Race_MoverPlace  /* alias */
+
+/* guessed: decomp: out = amp * sin(angle) >> 12, advances angle by step and returns 1 (out 0) when the cycle count runs out; called by 0x800688F0, 0x80068330, 0x800640F4 */
+#define PSX_FN_Race_OscillatorStep 0x80067AC8u
+#define func_80067AC8 Race_OscillatorStep  /* alias */
+
 /* guessed: decomp: buys the next Driving / Aggression / Tactical level with experience points (prices 0x80076F84); levels and EXP checked live */
 #define PSX_FN_Menus_StatUpgradeBuy 0x80067B58u
 #define func_80067B58 Menus_StatUpgradeBuy  /* alias */
+
+/* guessed: decomp: adds 0x80056340 >> 3 to a halfword; 0x80056340 is the per-world value Race_CarSetup loads from 0x8008685C; callers 0x800650BC and Race_CarGravityStep */
+#define PSX_FN_Race_AddGravity 0x80067B70u
+#define func_80067B70 Race_AddGravity  /* alias */
+
+/* guessed: decomp: calls 0x8006C5F8 with the probe record and the car path record; on 0x40 copies the probe to the result, else flags bit 8 or takes x/z from path +0xE4/+0xEC */
+#define PSX_FN_Race_CarTrackProbe 0x80067B88u
+#define func_80067B88 Race_CarTrackProbe  /* alias */
 
 /* guessed: decomp: gives back the last stat level's EXP price */
 #define PSX_FN_Menus_StatUpgradeRefund 0x80067C08u
 #define func_80067C08 Menus_StatUpgradeRefund  /* alias */
 
+/* guessed: decomp: once per record (flag 0x80): scales axis +0x58 by +0x06 into +0x88 and axis +0x78 by +0x08 into +0x98 (4.12); used with 0x80067D30 by collision code */
+#define PSX_FN_Race_BoxScaleAxes 0x80067C4Cu
+#define func_80067C4C Race_BoxScaleAxes  /* alias */
+
+/* guessed: decomp: outputs a box corner: base p0 or p1 plus axes a and b, each negated by flags 2 / 8; callers 0x80062B5C, 0x80069610, 0x8006B554 (car outlines) */
+#define PSX_FN_Race_BoxCorner 0x80067D30u
+#define func_80067D30 Race_BoxCorner  /* alias */
+
 /* confirmed: results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live; end of a world: next world, failed attempt (record +0x8D) or the end phases 15 / 16 (RA35 live) */
 #define PSX_FN_Menus_RaceRewards 0x80068274u
 #define func_80068274 Menus_RaceRewards  /* alias */
+
+/* guessed: decomp: port SteerOscillate; writes drive +0x202 from -v/4 clamped to +0x1B2, adding the oscillator 0x80067AC8 output while flag 0x80 is set */
+#define PSX_FN_Race_SteerOscillate 0x800688F0u
+#define func_800688F0 Race_SteerOscillate  /* alias */
+
+/* guessed: decomp: port SteerAccum; adds v to drive +0x204 clamped to half of +0x1B2 when gear +0x1AA is 0 and +0x1A8 < 0x43 or v < 0; called by Race_EngineStep */
+#define PSX_FN_Race_SteerAccum 0x800689BCu
+#define func_800689BC Race_SteerAccum  /* alias */
+
+/* guessed: decomp: clears drive block +0x1E8, sets the point record +0x1D8 from the given position (0x80013E68) and with flag 4 re-aligns the heading (0x800683F8); callers 0x80067058, 0x80068B58 */
+#define PSX_FN_Race_DriveSetPoint 0x80068A50u
+#define func_80068A50 Race_DriveSetPoint  /* alias */
+
+/* guessed: decomp: port BodyLerp; steps the interpolators at +0x1D8 and +0x1EC (func_80013E90) toward their targets and re-applies the body vectors (func_80013B60); called by 0x80067058 */
+#define PSX_FN_Race_BodyLerp 0x80068AA4u
+#define func_80068AA4 Race_BodyLerp  /* alias */
 
 /* confirmed: wrecks a car: body flag 2, explosion, wreck timer +0x0E = 60 (traced at 0x80069B0C) */
 #define PSX_FN_Race_CarWreck 0x80069A80u
@@ -208,6 +360,30 @@
 #define PSX_FN_Race_CarWreckUpdate 0x80069B28u
 #define func_80069B28 Race_CarWreckUpdate  /* alias */
 
+/* guessed: decomp: port AngleDecay; reduces the magnitude of a 16-bit angle by v, clamped at 0, keeping its sign; called by Race_CarSteer and 0x80066B8C */
+#define PSX_FN_Race_AngleDecay 0x80069E44u
+#define func_80069E44 Race_AngleDecay  /* alias */
+
+/* guessed: decomp: port VelocityDamp; scales the +0x44 velocity by 3482/4096, zeroes it and clears flag 0x40 when every component is under 11, else sets 0x40 */
+#define PSX_FN_Race_VelocityDamp 0x80069E88u
+#define func_80069E88 Race_VelocityDamp  /* alias */
+
+/* guessed: decomp: builds the car placement matrix at +0x2A4 from the body axes (+0x154/+0x164/+0x174), scale +0x2FC and position, then updates part nodes (0x8006A2A8/A348/A49C) */
+#define PSX_FN_Race_CarModelMatrix 0x8006A088u
+#define func_8006A088 Race_CarModelMatrix  /* alias */
+
+/* guessed: decomp: port body; when car +0x2F4 is set, builds the root node matrix from three axis vectors (func_80014068) and sets its translation from pos raised by +0x2F4; caller 0x8006A088 */
+#define PSX_FN_Race_CarNodeMatrix 0x8006A2A8u
+#define func_8006A2A8 Race_CarNodeMatrix  /* alias */
+
+/* guessed: decomp: port body; advances spin angle +0x1BE by rate +0x106, resets each part node and turns it about Z, then turns the listed wheel nodes about Y by steer +0x1BC; caller 0x8006A088 */
+#define PSX_FN_Race_WheelSpinSteer 0x8006A348u
+#define func_8006A348 Race_WheelSpinSteer  /* alias */
+
+/* guessed: decomp: resets the model matrix rotation to D_800993B0, rotates it by the drive block angles +0x202 / +0x204 and sets t[1] to -(+0x206); caller 0x8006A088 */
+#define PSX_FN_Race_CarBodyTilt 0x8006A49Cu
+#define func_8006A49C Race_CarBodyTilt  /* alias */
+
 /* confirmed: resets a car; restores the armour to its maximum on respawn (traced at 0x8006A854 / 0x8006A8B8) */
 #define PSX_FN_Race_CarReset 0x8006A538u
 #define func_8006A538 Race_CarReset  /* alias */
@@ -216,13 +392,37 @@
 #define PSX_FN_Menus_PlayMovie 0x8006ABA8u
 #define func_8006ABA8 Menus_PlayMovie  /* alias */
 
+/* guessed: decomp: clears drive block bytes +0x1C3..+0x1C6 (throttle, brake, steering, next control); called by Race_CarUpdate and 0x80067390 */
+#define PSX_FN_Race_DriveInputsClear 0x8006B080u
+#define func_8006B080 Race_DriveInputsClear  /* alias */
+
 /* confirmed: one pad entry -> car controls via button map 0x80048E10; Start pauses */
 #define PSX_FN_Race_ApplyPad 0x8006B094u
 #define func_8006B094 Race_ApplyPad  /* alias */
 
+/* guessed: decomp: for each other slot in range (CarElem +0x10 distance, box test) builds both car outlines and finds the contact point (0x8006BE18); returns 1 on contact; caller 0x80066D20 */
+#define PSX_FN_Race_CarContactFind 0x8006B554u
+#define func_8006B554 Race_CarContactFind  /* alias */
+
 /* guessed: track pickups: starts effect kind + 10 (ghost, shield, ...); kind 7 is a hazard */
 #define PSX_FN_Race_PickupCollect 0x8006BA10u
 #define func_8006BA10 Race_PickupCollect  /* alias */
+
+/* guessed: decomp: over the 7 car slots except skip, finds the unflagged (0x480) car body whose +0x47C sphere the segment hits nearest (0x80014E80 / 0x80014C98); caller Race_ShotsUpdate */
+#define PSX_FN_Race_ShotFindCar 0x8006BCE4u
+#define func_8006BCE4 Race_ShotFindCar  /* alias */
+
+/* guessed: decomp: tests segment a-b against a wall record: x/z crossing test (func_8001448C) then plane test (func_8001476C); returns 0, 1 or -1; called by 0x8006C5F8 */
+#define PSX_FN_Race_WallSegmentTest 0x8006C16Cu
+#define func_8006C16C Race_WallSegmentTest  /* alias */
+
+/* guessed: decomp: tests a position against the path record's left/right edge planes where segment flag bits 0/1 close them; returns 2 or 4 with the hit point, else 0 */
+#define PSX_FN_Race_TrackEdgeHit 0x8006C358u
+#define func_8006C358 Race_TrackEdgeHit  /* alias */
+
+/* guessed: decomp: asm; walks track segments (0x8007E510, Race_TrackPathFill), tests segment quads, walls (0x8006C16C) and edges (0x8006C358); returns hit flags; called by 0x80067B88 */
+#define PSX_FN_Race_TrackCollisionTest 0x8006C5F8u
+#define func_8006C5F8 Race_TrackCollisionTest  /* alias */
 
 /* confirmed: phase 9 from the title: replays the intro movies, then the main loop plays an attract demo race in phase 9 (RA30, idle run) */
 #define PSX_FN_Menus_AttractIntro 0x8006C850u
@@ -239,6 +439,18 @@
 /* confirmed: title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen), 6 (TWO PLAYER, link only) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link; the L2 + R2 title code returns 7 (TOTAL CHAOS, RA35 live) */
 #define PSX_FN_Menus_TitleMenu 0x8006CAC4u
 #define func_8006CAC4 Menus_TitleMenu  /* alias */
+
+/* guessed: decomp: tests a moving point against the segment box: crossing a closed edge (Race_TrackSegFlags) returns 1, else finds its new segment (0x8006D430); caller Race_ShotsUpdate */
+#define PSX_FN_Race_ShotWallHit 0x8006D208u
+#define func_8006D208 Race_ShotWallHit  /* alias */
+
+/* guessed: decomp: searches up to 3 segments forward then 3 back for the one containing a point (0x8007ECC0), stores its id and corner box (0x8007F794); caller Race_ShotWallHit */
+#define PSX_FN_Race_SegFindPoint 0x8006D430u
+#define func_8006D430 Race_SegFindPoint  /* alias */
+
+/* guessed: decomp: returns pointers into slot index's car body: drive block +0x360, +0x45C, +0x468, +0x47C and +0x48C; called by 0x8006B554 */
+#define PSX_FN_Race_CarPartsGet 0x8006D51Cu
+#define func_8006D51C Race_CarPartsGet  /* alias */
 
 /* guessed: camera heading vs the followed car's +0x364 frame: 0 ahead, 3 behind, 1 / 2 sideways; selects the visibility table and the segment flag bits for that heading (RA12 port ViewQuadrant) */
 #define PSX_FN_Race_ViewQuadrant 0x8006D6E0u
@@ -284,9 +496,57 @@
 #define PSX_FN_Race_HudTimesInit 0x8006F704u
 #define func_8006F704 Race_HudTimesInit  /* alias */
 
+/* guessed: decomp: opens the HUD layers 0x800566E8 / 0x800563E8 and calls every HUD panel (radar, speed, armour, kills, lap clock 0x800749E4, lap / rank, lock-on, demo label in phases 8-9) */
+#define PSX_FN_Race_HudDraw 0x8006FA3Cu
+#define func_8006FA3C Race_HudDraw  /* alias */
+
+/* guessed: decomp: calls main 0x80022050 (draw a layer handle) on the HUD layers 0x800566E8 and 0x800563E8; from Race_FrameLayersDraw when its flag is set */
+#define PSX_FN_Race_HudLayersDraw 0x8006FC98u
+#define func_8006FC98 Race_HudLayersDraw  /* alias */
+
 /* confirmed: pause menu pad handler: cursor 0x80056498, state 0x80056494; RESTART checked live (39 frames) */
 #define PSX_FN_Race_PauseMenuInput 0x800704BCu
 #define func_800704BC Race_PauseMenuInput  /* alias */
+
+/* guessed: decomp: asm; Race_HudDraw calls it only in phases 8 and 9 (demo races); copies the time stamp to 0x80056444 and links packet 0x800592C4 in the second half of each second */
+#define PSX_FN_Race_HudDrawDemoLabel 0x80071528u
+#define func_80071528 Race_HudDrawDemoLabel  /* alias */
+
+/* guessed: decomp: HUD speed panel: prints HUD record +0 (speed, 3 digits), links panel 0x80054BD0 and refills its two bars (record +2 road speed %, +4 revs %) via 0x80075BFC / 0x800759C0 */
+#define PSX_FN_Race_HudDrawSpeedo 0x80071B40u
+#define func_80071B40 Race_HudDrawSpeedo  /* alias */
+
+/* guessed: decomp: links radar packets 0x80058D24 / 0x80058D4C and places a marker 0x80058D74[i] for each seen car at HUD record +0x14 positions, scaled 26/7650 unless map mode (record +0x1F) */
+#define PSX_FN_Race_HudDrawRadar 0x80072120u
+#define func_80072120 Race_HudDrawRadar  /* alias */
+
+/* guessed: decomp: converts a world position (x, z >> 6 plus offsets 0x800564B8/BA, times scale 0x800564B4 >> 12) to track-map coordinates; Race_HudFill uses it in map mode (record +0x1F) */
+#define PSX_FN_Race_MapProjectXZ 0x80072C30u
+#define func_80072C30 Race_MapProjectXZ  /* alias */
+
+/* guessed: decomp: links packet 0x80058F2C and prints the car body's +0x0C (nitro charges) as two digits at (0x80056418, 0x8005641C); from Race_HudDraw */
+#define PSX_FN_Race_HudDrawNitro 0x80072D48u
+#define func_80072D48 Race_HudDrawNitro  /* alias */
+
+/* guessed: decomp: port; links header 0x80059004 and draws player 1's kill count 0x80098E18 as tally marks (fives 0x800563C0, singles 0x800563BC) with packets 0x8005902C */
+#define PSX_FN_Race_HudDrawKills 0x80072FECu
+#define func_80072FEC Race_HudDrawKills  /* alias */
+
+/* guessed: decomp: links panel 0x80054BE0 and 0x8005919C, refills its bar (0x80075498) when HUD record +0xA (armour percent from Race_HudFill) changes, links the bar segments */
+#define PSX_FN_Race_HudDrawArmour 0x80073478u
+#define func_80073478 Race_HudDrawArmour  /* alias */
+
+/* guessed: decomp: links gauges 0x80054C18 / 0x80054C1C and refills their bars (0x80075498) when HUD record +6 / +8 (weapon 1 / 2 charge levels from Race_HudFill) change */
+#define PSX_FN_Race_HudDrawWeaponBars 0x80073B14u
+#define func_80073B14 Race_HudDrawWeaponBars  /* alias */
+
+/* guessed: decomp: asm; draws the lock-on reticle packets 0x800591C4.. from the body's lock-on state +0x3C and counters +0x42 / +0x44, with start / stop sounds 0x80020090 / 0x800200D4 */
+#define PSX_FN_Race_HudDrawLockOn 0x80073E98u
+#define func_80073E98 Race_HudDrawLockOn  /* alias */
+
+/* guessed: decomp: colours lamp 0x8005925C by HUD record +0x34 (written by Race_LockOnUpdate for the target, cleared each frame): green, blue, flashing red with sounds 0x10 / 0x11 */
+#define PSX_FN_Race_HudDrawLockWarning 0x80074668u
+#define func_80074668 Race_HudDrawLockWarning  /* alias */
 
 /* confirmed: refills the lap time limit (skull counter 0x80056404) and clears the lap clock; refills seen live at each crossing */
 #define PSX_FN_Race_LapLimitReset 0x800749A4u
@@ -296,9 +556,25 @@
 #define PSX_FN_Race_LapClockUpdate 0x800749E4u
 #define func_800749E4 Race_LapClockUpdate  /* alias */
 
+/* guessed: decomp: asm; links packet 0x80058FAC, prints label 0x80058CE8 and the target lap text 0x80058CD4 (made by 0x80074FD0), red while flash counter 0x80056464 is odd, counting it down */
+#define PSX_FN_Race_HudDrawLapBonus 0x80074D60u
+#define func_80074D60 Race_HudDrawLapBonus  /* alias */
+
 /* guessed: draws the skull icon and the seconds left (red; blink below 11) */
 #define PSX_FN_Race_HudDrawLapLimit 0x80074E70u
 #define func_80074E70 Race_HudDrawLapLimit  /* alias */
+
+/* guessed: decomp: asm; sets the lap icon UVs from table 0x8008732B by 4 - laps to go (body +0x1D) and, except in TRIAL (phase 10), prints rank (body +0x1C) / car count */
+#define PSX_FN_Race_HudDrawLapRank 0x80075224u
+#define func_80075224 Race_HudDrawLapRank  /* alias */
+
+/* guessed: decomp: colours a HUD meter's segments for a level 0..100: full colour with green fading along the meter, grey above the level, scaled in the current one; bar b of Race_HudDrawSpeedo */
+#define PSX_FN_Race_MeterColorFade 0x800759C0u
+#define func_800759C0 Race_MeterColorFade  /* alias */
+
+/* guessed: decomp: colours a HUD meter's segments for a level 0..100: red and green rising with segment index, blue full, grey above the level; bar a of Race_HudDrawSpeedo */
+#define PSX_FN_Race_MeterColorRamp 0x80075BFCu
+#define func_80075BFC Race_MeterColorRamp  /* alias */
 
 /* confirmed: AI base speed 0x800564E4 and each AI car's five pace bands (+0x6C) and fire bonus; values matched at three difficulties live */
 #define PSX_FN_Race_AiSetupPace 0x80075F50u
@@ -307,6 +583,10 @@
 /* guessed: fills an AI record's two tracked cars: nearest two in weapon range, side, cosine, squared distance (predicted ahead) */
 #define PSX_FN_Race_AiTrackCars 0x800767ECu
 #define func_800767EC Race_AiTrackCars  /* alias */
+
+/* guessed: decomp: stores -1 at AI record +0x00 and +0x20 (the two tracked car ids); called per AI car (CarElem +0x08) at 0x8007CEE4 */
+#define PSX_FN_Race_AiTrackReset 0x80076BD4u
+#define func_80076BD4 Race_AiTrackReset  /* alias */
 
 /* guessed: the target point at the centre of lane 0..3 between a segment's edges */
 #define PSX_FN_Race_AiLanePoint 0x80076C4Cu
@@ -340,6 +620,18 @@
 #define PSX_FN_Race_AiLookAhead 0x80078010u
 #define func_80078010 Race_AiLookAhead  /* alias */
 
+/* guessed: decomp: called by Race_AiDrive when the car's armour < max / 4: on a random frame of 12, near enough, plays the next sample of bank 0x80054A30 then waits 150 frames (0x80054D54) */
+#define PSX_FN_Race_AiLowArmourSound 0x80078228u
+#define func_80078228 Race_AiLowArmourSound  /* alias */
+
+/* guessed: decomp: empty function (jr ra) whose address sits in a RACE pointer table */
+#define PSX_FN_Race_NullHandler 0x800783C4u
+#define func_800783C4 Race_NullHandler  /* alias */
+
+/* guessed: decomp: handler of AI manoeuvre 0 (table 0x80087354, first row): when the driver has flag 4 calls 0x8007966C, clears 0x80 and reruns Race_AiLookAhead; continues while state != 2 */
+#define PSX_FN_Race_AiEventLaneChange 0x800789C8u
+#define func_800789C8 Race_AiEventLaneChange  /* alias */
+
 /* confirmed: zeroes the race statistics 0x80098E08..0x80098E21 (kills / deaths included) at race start; traced at 0x80079C20 */
 #define PSX_FN_Race_StatsReset 0x80079BFCu
 #define func_80079BFC Race_StatsReset  /* alias */
@@ -352,13 +644,29 @@
 #define PSX_FN_Race_AiUpgrades 0x80079E78u
 #define func_80079E78 Race_AiUpgrades  /* alias */
 
+/* guessed: decomp: stores distance v in CarElem +0x10[i]; human cars keep the nearest AI slot, AI cars pass it to Race_AiTrackCars; called pairwise by 0x80067480 */
+#define PSX_FN_Race_CarDistanceSet 0x8007A0D0u
+#define func_8007A0D0 Race_CarDistanceSet  /* alias */
+
 /* guessed: decomp: links the next car element and starts it */
 #define PSX_FN_Race_SpawnNextCar 0x8007A25Cu
 #define func_8007A25C Race_SpawnNextCar  /* alias */
 
+/* guessed: decomp: timed-task callback registered by Race_Main; signals the task handle in D_80056518 with func_80024FD0(h, 4) and returns 1 */
+#define PSX_FN_Race_TimerWakeTask 0x8007A608u
+#define func_8007A608 Race_TimerWakeTask  /* alias */
+
 /* confirmed: the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live); phase 12 (TOTAL CHAOS race) returns 14 when finished, 7 when quit; 8 -> 5, 9 -> 1, 10 -> 3 (RA35) */
 #define PSX_FN_Race_Main 0x8007A6FCu
 #define func_8007A6FC Race_Main  /* alias */
+
+/* guessed: decomp: per frame (Race_Frame passes camera seg, 1): opens layer 0x80056540, runs the event queue, sky via Race_TrackSkyVisible, uploads, track anims, draws the layers and the HUD layers */
+#define PSX_FN_Race_FrameLayersDraw 0x8007CB6Cu
+#define func_8007CB6C Race_FrameLayersDraw  /* alias */
+
+/* guessed: decomp: asm; one race frame: Music_Update, Race_FrameLayersDraw, Race_FeedPads, Race_CarUpdate and weapons per car, Race_HudFill, Race_CameraUpdate, Race_DrawFrame; flips 0x80098EC8 */
+#define PSX_FN_Race_Frame 0x8007CD34u
+#define func_8007CD34 Race_Frame  /* alias */
 
 /* guessed: per-frame draw: Race_ViewQuadrant, the sky backdrop when Race_TrackSkyVisible, Race_RenderFrame, Race_TrackReverbUpdate */
 #define PSX_FN_Race_DrawFrame 0x8007CFFCu
@@ -396,42 +704,134 @@
 #define PSX_FN_Race_LockOnValid 0x8007E3F0u
 #define func_8007E3F0 Race_LockOnValid  /* alias */
 
+/* guessed: decomp: as Race_TrackSegNext but also stores a pointer to the next TrackSeg in *out; returns its index or -1; called by 0x8006C5F8, 0x8006D208, 0x8007E888 */
+#define PSX_FN_Race_TrackSegNextPtr 0x8007E510u
+#define func_8007E510 Race_TrackSegNextPtr  /* alias */
+
+/* guessed: decomp: returns segment id's previous segment (TrackSeg +0x06) and its address, or -1 when out of range or an end marker (kind 1); sibling of Race_TrackSegNext */
+#define PSX_FN_Race_TrackSegPrev 0x8007E590u
+#define func_8007E590 Race_TrackSegPrev  /* alias */
+
+/* guessed: decomp: port TrackSegNext; returns segment id's next index from D_800566F4, or -1 when id is out of range or the next segment has kind 1 */
+#define PSX_FN_Race_TrackSegNext 0x8007E610u
+#define func_8007E610 Race_TrackSegNext  /* alias */
+
 /* guessed: decomp: fills the 0xF8-byte track path record for a segment */
 #define PSX_FN_Race_TrackPathFill 0x8007E91Cu
 #define func_8007E91C Race_TrackPathFill  /* alias */
+
+/* guessed: decomp: builds segment b's corner quad (Race_TrackSegQuad) and returns the x/z point-in-quad test of a (func_80014B98); called by 0x8006C5F8 */
+#define PSX_FN_Race_TrackSegContains 0x8007ECC0u
+#define func_8007ECC0 Race_TrackSegContains  /* alias */
 
 /* confirmed: race frame render (camera segment, view): fog from the header, then the models of the segment's visibility-list entry (D_800565E0[view]) through MeshRender / 0x8001B764 */
 #define PSX_FN_Race_RenderFrame 0x8007ECFCu
 #define func_8007ECFC Race_RenderFrame  /* alias */
 
+/* guessed: decomp: when mode changes, switches the ordering table via func_8001B588 between two global setups (mode 1 or other); called by sprite, spark and shot draw code */
+#define PSX_FN_Race_OtSelect 0x8007F0D0u
+#define func_8007F0D0 Race_OtSelect  /* alias */
+
+/* guessed: decomp: walks the track's 16-byte animation entries (0x80056614, count 0x80056610): kind 0 sprite frames, 1 model texture anim (0x8007F578), 3/5 image scrolls via MoveImage; from 0x8007CB6C */
+#define PSX_FN_Race_TrackAnimsUpdate 0x8007F13Cu
+#define func_8007F13C Race_TrackAnimsUpdate  /* alias */
+
 /* confirmed: ReverbModeSet((segment flags >> 8) & 7, or >> 11 when the camera faces back); written flags changed the reverb mode live */
 #define PSX_FN_Race_TrackReverbUpdate 0x8007F5B0u
 #define func_8007F5B0 Race_TrackReverbUpdate  /* alias */
+
+/* guessed: decomp: copies four corner vectors into out: segment s corner 0, its next segment's corners 0 and 1, then s corner 1; called by 0x8007ECC0 and 0x8006D430 */
+#define PSX_FN_Race_TrackSegQuad 0x8007F794u
+#define func_8007F794 Race_TrackSegQuad  /* alias */
 
 /* confirmed: segment flag bit 2 (bit 3 when the HUD car body +0x45C has 0x10): draw the sky backdrop; clearing the bits blacked out the sky live */
 #define PSX_FN_Race_TrackSkyVisible 0x8007F83Cu
 #define func_8007F83C Race_TrackSkyVisible  /* alias */
 
+/* guessed: decomp: when track header +0x0D is set, adds the full-screen POLY_F4 and DR_MODE packets (set up at track load from header colours) at depth 1 */
+#define PSX_FN_Race_ScreenTintDraw 0x8007F86Cu
+#define func_8007F86C Race_ScreenTintDraw  /* alias */
+
 /* confirmed: (segment +0x02 >> shift) & mask; RA12 port TrackSegFlags */
 #define PSX_FN_Race_TrackSegFlags 0x8007F964u
 #define func_8007F964 Race_TrackSegFlags  /* alias */
+
+/* guessed: decomp: for each pickup record (D_80056604) whose segment ranges hold pos, places its model, selects the OT and starts or draws its effect; called by Race_RenderFrame */
+#define PSX_FN_Race_PickupsDraw 0x80080128u
+#define func_80080128 Race_PickupsDraw  /* alias */
+
+/* guessed: decomp: the original is jr ra; nop (no effect); called with no argument from RACE 0x8007C23C and 0x8007C32C */
+#define PSX_FN_Race_EmptyStub 0x800805B8u
+#define func_800805B8 Race_EmptyStub  /* alias */
 
 /* guessed: decomp: RACE: loads <dir>T<n>.TX (VRAM) then T<n>.TK and walks chunk 0 (RA33) */
 #define PSX_FN_Race_TrackLoad 0x800805C0u
 #define func_800805C0 Race_TrackLoad  /* alias */
 
+/* guessed: decomp: per frame for each live weapon record 0x80059808 calls the kind table 0x80087870 handler C (+0x30) to keep it active, then 0x800825B0; finally Race_ShotsUpdate (0x80082C08) */
+#define PSX_FN_Race_WeaponPoolUpdate 0x80081CECu
+#define func_80081CEC Race_WeaponPoolUpdate  /* alias */
+
 /* confirmed: weapon record by kind and level: damage = level damage x (0.92 + 0.02 x Aggression); 128 x 1.08 = 138 checked live */
 #define PSX_FN_Race_WeaponCreate 0x80081DA0u
 #define func_80081DA0 Race_WeaponCreate  /* alias */
+
+/* guessed: decomp: fills a RaceHit fire request from a car body (+0x300 matrix, +0x47C position, +0x468 heading, +0x364 path, mode, kind); called by Race_CarWeaponsUpdate and 0x800824B4 */
+#define PSX_FN_Race_FireRequestInit 0x80082558u
+#define func_80082558 Race_FireRequestInit  /* alias */
 
 /* guessed: charge >= cost and the shot timer +0x16 below 1 */
 #define PSX_FN_Race_WeaponReady 0x80082584u
 #define func_80082584 Race_WeaponReady  /* alias */
 
+/* guessed: decomp: refills RaceWeapon charge +0x13 toward 100 every +0x19 frames and counts the shot timer +0x16 down to 0; called per weapon by 0x80081CEC */
+#define PSX_FN_Race_WeaponRecharge 0x800825B0u
+#define func_800825B0 Race_WeaponRecharge  /* alias */
+
+/* guessed: decomp: asm; walks the shot list 0x80054E50: moves each shot, tests cars (0x8006BCE4) and walls (0x8006D208), applies Race_WeaponHit, runs kind handler D, expires by kind lifetime */
+#define PSX_FN_Race_ShotsUpdate 0x80082C08u
+#define func_80082C08 Race_ShotsUpdate  /* alias */
+
 /* confirmed: stores a pending hit on the target body (+0x30 kind, +0x31 attacker, +0x34 damage); flags 0x10180 block it; traced at 0x80083314 */
 #define PSX_FN_Race_WeaponHit 0x800832D8u
 #define func_800832D8 Race_WeaponHit  /* alias */
 
+/* guessed: decomp: walks the live shot list D_80054E50 and draws each shot model whose item table is set (func_80083690); called by Race_DrawFrame */
+#define PSX_FN_Race_ShotsDraw 0x8008356Cu
+#define func_8008356C Race_ShotsDraw  /* alias */
+
+/* guessed: decomp: unless mode 2, builds the item's coordinate from the shot matrix (0x80039860) plus translation, sets lighting 0x8007F0D0 and draws the model (0x8001B764); callers 0x8008356C, 0x800843D8 */
+#define PSX_FN_Race_ShotDrawModel 0x80083690u
+#define func_80083690 Race_ShotDrawModel  /* alias */
+
+/* guessed: decomp: draws a 0x136 x 0xA0 billboard (tag 0x80054E6C) at the RaceEffect position +0x58 with anim id +0x94 via 0x80060A88; called by the pickup drawer 0x80080128 */
+#define PSX_FN_Race_PickupDrawSprite 0x80084090u
+#define func_80084090 Race_PickupDrawSprite  /* alias */
+
+/* guessed: decomp: returns whether the RaceEffect countdown +0x38 is zero; only caller the pickup drawer 0x80080128, which draws the pickup when true */
+#define PSX_FN_Race_PickupIsReady 0x8008412Cu
+#define func_8008412C Race_PickupIsReady  /* alias */
+
+/* guessed: decomp: asm; walks the grid lists 0x80054E5C of 0x9C-byte RaceEffect records: type 7 counts +0x38 down and runs kind handler D, frees expired ones (0x800844A8); others count +0x38 down */
+#define PSX_FN_Race_GridEffectsUpdate 0x800841C4u
+#define func_800841C4 Race_GridEffectsUpdate  /* alias */
+
+/* guessed: decomp: walks the effect grid cells (D_80054E5C) and draws the model of each type-7 effect with items (func_80083690); called by Race_DrawFrame */
+#define PSX_FN_Race_EffectModelsDraw 0x800843D8u
+#define func_800843D8 Race_EffectModelsDraw  /* alias */
+
+/* confirmed: decomp: from Race_CarUpdate while body flag 0x20 (set with a 90-frame +0x04 timer by 0x80084578, nitro start): counts +0x04 down, at 0 clears 0x20 and stops sound 12 (0x80084658); RA36 live: Circle set flag 0x20 with +0x04 at 89, counted to 0 over 90 race frames, then the flag cleared */
+#define PSX_FN_Race_NitroUpdate 0x8008460Cu
+#define func_8008460C Race_NitroUpdate  /* alias */
+
 /* guessed: weapon +0x0A shot delay = kind row x (0.9 + 0.025 x (8 - Tactical)) */
 #define PSX_FN_Race_WeaponSetDelay 0x8008473Cu
 #define func_8008473C Race_WeaponSetDelay  /* alias */
+
+/* guessed: decomp: kind table handler D of kinds 17 and 19: draws three rising billboard puffs at the effect position, orange for kind 17, grey otherwise (0x80060FD0 below count 12) */
+#define PSX_FN_Race_WeaponPuffsUpdate 0x800852D4u
+#define func_800852D4 Race_WeaponPuffsUpdate  /* alias */
+
+/* guessed: decomp: kind table handler D row 12 (Spin Cycle): turns the effect matrix by 0x71 (0x8003AD90); at count 0 starts a type 2 blast at its position; also called from 0x8006BBC0 */
+#define PSX_FN_Race_WeaponSpinUpdate 0x8008577Cu
+#define func_8008577C Race_WeaponSpinUpdate  /* alias */

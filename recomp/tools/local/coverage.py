@@ -73,10 +73,17 @@ def load_ports(path: Path) -> list[dict]:
     return ports
 
 
-def load_names(path: Path) -> dict[int, str]:
+def load_names(path: Path) -> dict:
+    """symbols.toml names keyed by (unit, address). RACE and MENUS share
+    addresses, so overlay names carry a Race_ / Menus_ prefix; the rest are
+    main's."""
     if not path.exists():
         return {}
-    return {s["pc"]: s["name"] for s in tomllib.loads(path.read_text(encoding="utf-8")).get("func", [])}
+    out = {}
+    for s in tomllib.loads(path.read_text(encoding="utf-8")).get("func", []):
+        unit = "race" if s["name"].startswith("Race_") else "menus" if s["name"].startswith("Menus_") else "main"
+        out[(unit, s["pc"])] = s["name"]
+    return out
 
 
 def merge_runs(paths: list[Path]) -> tuple[dict[str, dict[int, int]], dict]:
@@ -96,7 +103,7 @@ def merge_runs(paths: list[Path]) -> tuple[dict[str, dict[int, int]], dict]:
 
 
 def join(index: dict[str, list[dict]], ports: list[dict], counts: dict[str, dict[int, int]],
-         names: dict[int, str]) -> tuple[list[dict], dict[str, int]]:
+         names: dict) -> tuple[list[dict], dict[str, int]]:
     """One row per indexed function; plus per-unit entries that fell outside
     every indexed function (before the first start)."""
     port_at = {(p["unit"], p["addr"]): p for p in ports}
@@ -113,8 +120,10 @@ def join(index: dict[str, list[dict]], ports: list[dict], counts: dict[str, dict
                 per_fn[i] += n
         for i, f in enumerate(funcs):
             p = port_at.get((u, f["addr"]))
-            # A port's own name, then symbols.toml (main EXE), then the decomp's.
-            name = p["name"] if p else (names.get(f["addr"], f["name"]) if u == "main" else f["name"])
+            # A port's own name, then symbols.toml (keyed by unit; a bare
+            # address means main), then the decomp's.
+            named = names.get((u, f["addr"])) or (names.get(f["addr"]) if u == "main" else None)
+            name = p["name"] if p else (named or f["name"])
             rows.append(dict(unit=u, addr=f["addr"], name=name, state=f["state"],
                              source=f.get("source", ""), calls=counts[u].get(f["addr"], 0),
                              entries=per_fn[i],
