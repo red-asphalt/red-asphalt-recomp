@@ -16,6 +16,7 @@
   python recomp/tools/local/run.py --analog-steering off  gamepad as a digital pad in Modernized
   python recomp/tools/local/run.py --rumble off     no rumble in Modernized
   python recomp/tools/local/run.py --quick-restart off  no Select + Start race restart in Modernized
+  python recomp/tools/local/run.py --catch-up off   AI cars keep their own pace (no rubber band) in Modernized
   python recomp/tools/local/run.py --demo-file 0=drive.scr  play a built demo as OPTIONS > DEMO slot 0
                                    (demo_scr.py builds it; demo_run.py also drives the menus)
   python recomp/tools/local/run.py --camera-distance 130 --camera-height 120 --camera-fov 75
@@ -88,6 +89,8 @@ def runtime_env(args) -> dict[str, str]:
             env["RA_DISC_SPEED"] = "1"   # RA26; default 8x (src/ra/loading.c)
         if args.quick_restart == "off":
             env["RA_QUICK_RESTART"] = "0"  # RA27; default on (src/ra/restart.c)
+        if args.catch_up == "off":
+            env["RA_CATCH_UP"] = "0"     # RA29; default on, the original (src/ra/catchup.c)
         if args.draw_distance is not None:
             env["RA_DRAW_AHEAD"] = str(args.draw_distance)  # RA24; default 15 (src/ra/drawdist.c)
         if args.analog_steering == "off":
@@ -134,6 +137,9 @@ def main() -> int:
                     help="Modernized CD data reads 8x faster (default on; off = authentic)")
     ap.add_argument("--quick-restart", choices=("on", "off"), default="on",
                     help="Modernized: Select + Start restarts a race (default on)")
+    ap.add_argument("--catch-up", choices=("on", "off"), default="on",
+                    help="Modernized: off = AI cars keep their own pace instead of slowing when ahead "
+                         "of you and speeding up behind (default on, the original)")
     ap.add_argument("--draw-distance", type=int, metavar="N",
                     help="Modernized: also draw the scenery of the next N track segments "
                          "(default 15; 0 = the original view)")

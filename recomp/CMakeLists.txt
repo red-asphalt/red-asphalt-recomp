@@ -48,6 +48,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/restart.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/input.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/drawdist.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/catchup.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/coverage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_physics.c"

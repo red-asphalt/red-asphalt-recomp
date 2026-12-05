@@ -108,6 +108,9 @@ framework pin.
   is drawn too; `--draw-distance N` (0 = the original lists).
 - Quick restart (Modernized): hold Select and press Start in a race. It runs
   the pause menu's own RESTART; `run.py --quick-restart off` disables it.
+- AI catch-up (Modernized, RA29): `run.py --catch-up off` keeps every AI car
+  at its own pace instead of slowing when ahead of the player and speeding
+  up behind. The default is the original catch-up. Demos are unchanged.
 - Repeatable races: custom demo files. `demo_scr.py build drive.txt -o
   drive.scr` builds one from a timeline script (`demo_scr.py --help` has
   the format; `tools/local/demos/example_drive.txt` is an example);

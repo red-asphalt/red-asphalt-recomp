@@ -581,7 +581,8 @@ thresholds written to keep every gap in band 2, 90 of 90; with the
 thresholds shifted step by step to put the real gaps into every band, 258
 of 265. The misses fall during manoeuvres, which set their own speed.
 The rabbits ignore the bands (the same cap in all five) but are slowed at
-quarter-lap checkpoints. A manoeuvre or a segment of kind 0x10 can force
+quarter-lap checkpoints. The Modernized option `run.py --catch-up off`
+(RA29, `src/ra/catchup.c`) keeps every car in band 2. A manoeuvre or a segment of kind 0x10 can force
 band 4 with nitro.
 
 ### Racing line and manoeuvres

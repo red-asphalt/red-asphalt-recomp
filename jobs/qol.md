@@ -93,3 +93,29 @@ any pause-menu additions.
 
 Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
 run.py options.
+
+## RA29 - AI catch-up option
+
+RA34 found the AI's catch-up: each AI car's speed cap is one of five pace
+bands chosen by its segment gap to the best-placed human, slow when ahead
+and fast when behind, with random nitro only when level or behind. Offer a
+Modernized option to turn it off; the default stays the original.
+
+### Status (2026-12-05): Review
+
+- Shipped `src/ra/catchup.c` (Modernized; `run.py --catch-up off`,
+  `RA_CATCH_UP=0`): around each call of `Race_AiPace` (RACE `0x80077C40`)
+  the four band limits at `0x800564F0` are widened so every car takes
+  band 2 (its level-with-the-player pace and nitro chance), then the
+  game's limits are put back. Guarded overlay hook; nothing is registered
+  at the default. Off while a demo plays. `mod_cmd name=ra_catchup` counts
+  calls.
+- Checked live (Modernized, headless, blank test memory card, L.A. track
+  1, all AI cars far ahead of the player): off, 610 of 610 samples had
+  every AI car at its band 2 cap (the original rule would give band 0 caps:
+  244 of 610 equal, the rabbits'), and the limits read back as 5, 1, -1, -5;
+  7,176 hooked calls. Default (on): 369 of 370 samples on the original rule,
+  no command registered. DEMO0 with `RA_CATCH_UP=0`: digest 3489cbcdcb7672d5,
+  the recorded end state.
+- The rabbits (slots 3 and 4) already have one pace in all bands; their
+  quarter-lap slowdowns and the manoeuvres are unchanged.

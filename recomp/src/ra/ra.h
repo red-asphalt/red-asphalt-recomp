@@ -41,6 +41,10 @@ void ra_input_register(void);
  * Modernized default 15). */
 void ra_drawdist_register(void);
 
+/* catchup.c: Modernized option RA_CATCH_UP=0, AI catch-up off (RA29); the
+ * default registers nothing. */
+void ra_catchup_register(void);
+
 /* coverage.c: RA15 runtime reach, per-address dispatcher entry counts written
  * to ra_coverage.json at exit. Any profile, only with RA_COVERAGE=1; observes
  * and never writes guest state. */
