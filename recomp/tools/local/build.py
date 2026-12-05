@@ -139,6 +139,35 @@ def find_disc(explicit: str | None) -> Path:
     return cues[0].resolve()
 
 
+def moved_cache(cache: Path) -> str | None:
+    """The directory a CMake cache was written in, when that is not where it
+    is now (the checkout was moved or copied); else None."""
+    if not cache.is_file():
+        return None
+    for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("CMAKE_CACHEFILE_DIR:"):
+            made = line.split("=", 1)[1].strip()
+            same = os.path.normcase(os.path.normpath(made)) == os.path.normcase(os.path.normpath(str(cache.parent)))
+            return None if same else made
+    return None
+
+
+def reset_moved_build(build_dir: Path) -> bool:
+    """CMake refuses a cache made in another directory. After a move, drop the
+    FetchContent sub-builds (generated; their sources stay) and report whether
+    the top cache needs a fresh configure."""
+    for sub in sorted(build_dir.glob("_deps/*-subbuild")):
+        made = moved_cache(sub / "CMakeCache.txt")
+        if made:
+            log(f"{sub.relative_to(build_dir).as_posix()} was made in {made}; removing it (generated)")
+            shutil.rmtree(sub)
+    made = moved_cache(build_dir / "CMakeCache.txt")
+    if made:
+        log(f"build/ was configured in {made}; configuring it again for this checkout "
+            "(everything is recompiled)")
+    return made is not None
+
+
 def cue_file(cue: Path, name: str) -> Path | None:
     """The file a cue's FILE line names. Cues written on Windows often differ
     from the file's case; on a case-sensitive file system take the one file of
@@ -303,7 +332,11 @@ def main() -> int:
     if args.no_build:
         return 0
 
-    if not (BUILD_DIR / "CMakeCache.txt").exists():
+    fresh = reset_moved_build(BUILD_DIR)
+    cache, ninja = BUILD_DIR / "CMakeCache.txt", BUILD_DIR / "build.ninja"
+    # A configure that failed leaves a cache newer than build.ninja.
+    unfinished = cache.exists() and (not ninja.exists() or ninja.stat().st_mtime < cache.stat().st_mtime)
+    if fresh or unfinished or not cache.exists():
         # Windows: a self-contained exe (static libstdc++/libgcc/SDL): no DLL
         # can be shadowed by another toolchain earlier on PATH (Git's
         # mingw64/bin is the usual culprit: the exe then exits 127 with no
@@ -315,8 +348,8 @@ def main() -> int:
         ccache = shutil.which("ccache", path=env.get("PATH"))
         launcher = [f"-DCMAKE_{lang}_COMPILER_LAUNCHER={Path(ccache).as_posix()}"
                     for lang in ("C", "CXX")] if ccache else []
-        run(["cmake", "-S", ".", "-B", str(BUILD_DIR), "-G", "Ninja", *REBUILD_CMAKE_ARGS, *static,
-             *launcher], env)
+        run(["cmake", *(["--fresh"] if fresh else []), "-S", ".", "-B", str(BUILD_DIR), "-G", "Ninja",
+             *REBUILD_CMAKE_ARGS, *static, *launcher], env)
     run(["cmake", "--build", str(BUILD_DIR), "-j", str(args.jobs)], env)
     stage_toolchain_dlls(env)
     stage_overlay_toolchain(env)

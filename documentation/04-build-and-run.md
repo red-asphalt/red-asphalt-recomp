@@ -78,7 +78,9 @@ with (Release, debug tools off, the same compiler launcher), so the rebuild
 step finds nothing to recompile. `--jobs N` also bounds the framework's own
 builds (`CMAKE_BUILD_PARALLEL_LEVEL`): on a machine with little memory, use
 a small N (2 for 2 GB). A cue sheet whose `FILE` name differs from the image
-file only in case is accepted (common for dumps made on Windows).
+file only in case is accepted (common for dumps made on Windows). After the
+checkout is moved or copied, `build.py` configures `build/` again for the
+new path (CMake refuses the old cache) and recompiles everything once.
 
 Use `--regen` after changing seeds, `game.toml` recompiler settings or the
 framework pin.

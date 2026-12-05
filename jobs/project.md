@@ -228,6 +228,13 @@ Fixed (all platforms unless noted):
   references missing bin".
 - `census.py` looked only for `Red_Asphalt_Recompiled.exe`; `census.py` and
   `demo_run.py` ignored `RA_BUILD_DIR`.
+- A moved checkout (2026-12-05: found when the repository had moved into a
+  parent folder): CMake refuses a `build/` configured at the old path, and
+  so do FetchContent's sub-builds under `build/_deps`. `build.py` now drops
+  the moved sub-builds (generated; their sources stay), configures the top
+  cache again with `--fresh`, and also configures again after a configure
+  that failed (cache newer than `build.ninja`). Checked on the moved
+  Windows checkout: the old `build/` rebuilt and runs.
 
 Not changed: the `launch/*.bat` double-click launchers stay Windows-only
 (`run.py` and `build.py` are the cross-platform entry points).
