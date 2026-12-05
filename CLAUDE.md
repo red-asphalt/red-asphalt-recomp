@@ -24,7 +24,8 @@ python recomp/tools/local/run.py --tweak              # game + tweak panel (live
 python recomp/tools/local/demo_scr.py info 0          # decode a demo (DEMO0..2.SCR on the disc)
 python recomp/tools/local/demo_run.py recomp/tools/local/demos/example_drive.txt --runs 2 --turbo  # repeatable race
 python recomp/tools/local/census.py                   # hot-function census of a demo race (RA11)
-python recomp/tools/local/coverage.py --collect smoke demo0 demo1 demo2  # coverage report (RA15)
+python recomp/tools/local/coverage.py --collect smoke demo0 demo1 demo2 menus ending  # coverage report (RA15)
+python recomp/tools/local/menu_tour.py                # scripted tour of the menu screens (RA35)
 python recomp/tools/local/aot_profile.py --check      # is aot/overlays.json current (RA02 static RACE/MENUS)
 python recomp/tools/local/package_release.py          # player release zip in recomp/dist (RA06; needs a clean commit)
 ```

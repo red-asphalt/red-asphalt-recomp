@@ -558,6 +558,29 @@ options = ["0:Sissy Boy", "1:Veteran", "2:Death Wish"]
 race = false
 note = "AI armour, engine, tires and weapon levels; target lap slack (+6 s / +3 s / none)"
 
+[[var]]
+group = "Career (player 1)"
+name = "Failed attempts (0..3)"
+base = "abs"
+offset = 0x800999D5
+type = "u8"
+widget = "slider"
+min = 0
+max = 3
+race = false
+note = "Veteran and Death Wish: a world's last track without the points to advance counts one; the third is game over (phase 16) (RA35)"
+
+[[var]]
+group = "Career (player 1)"
+name = "Cheat flag"
+base = "abs"
+offset = 0x800999DD
+type = "u8"
+widget = "combo"
+options = ["0:off", "1:set"]
+race = false
+note = "set by two world-menu button codes; an ending becomes game over with Cheaters never win... (RA35)"
+
 # ---- AI cars (RA34) --------------------------------------------------------
 [[var]]
 group = "AI cars"

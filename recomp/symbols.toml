@@ -345,7 +345,7 @@ pc = 0x8005FFE8
 name = "Menus_WorldMenu"
 emit = false
 status = "confirmed"
-note = "runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live)"
+note = "runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live); 14 runs the results and returns 7 (TOTAL CHAOS); 15 / 16 / 18 set by the results pass through (RA35)"
 
 [[func]]
 pc = 0x8006C850
@@ -359,7 +359,63 @@ pc = 0x8006CAC4
 name = "Menus_TitleMenu"
 emit = false
 status = "confirmed"
-note = "title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link"
+note = "title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen), 6 (TWO PLAYER, link only) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link; the L2 + R2 title code returns 7 (TOTAL CHAOS, RA35 live)"
+
+[[func]]
+pc = 0x8006C994
+name = "Menus_TitleCode"
+emit = false
+status = "confirmed"
+note = "title button codes while shoulders are held: L2 + R2 and Down Right Down Right Circle x3 returns 3, which the title turns into phase 7 TOTAL CHAOS (RA35 live); L1 + R1 and L2 + R1 codes open other screens"
+
+[[func]]
+pc = 0x8006DFA0
+name = "Menus_TotalChaos"
+emit = false
+status = "confirmed"
+note = "phase 7 TOTAL CHAOS quick-race screen: character, car, world, track, NPC's, SPECIALS, difficulty, CONTROLLER CONFIG (17), RACE (returns 12); Triangle and YES return 1 (RA35 live)"
+
+[[func]]
+pc = 0x8006C8AC
+name = "Menus_Ending"
+emit = false
+status = "confirmed"
+note = "phases 15 (ending movies and credits, by difficulty) and 16 (cheat screen if record +0x95, lose movie, credits); then phase 0 and a fresh record (RA35 live)"
+
+[[func]]
+pc = 0x8006D780
+name = "Menus_LinkMode"
+emit = false
+status = "guessed"
+note = "decomp: link-cable two-choice screen after the handshake: cooperative (coop flag, returns 3) or versus (returns 7, TOTAL CHAOS); Triangle returns 1"
+
+[[func]]
+pc = 0x8006ABA8
+name = "Menus_PlayMovie"
+emit = false
+status = "guessed"
+note = "plays movie n from the MENUS name table 0x800781F8 (8 + driver = the driver's ending, 0xE / 0xF win, 0x10 lose, 0x11 credits)"
+
+[[func]]
+pc = 0x80060E40
+name = "Menus_CheatInput"
+emit = false
+status = "guessed"
+note = "world menu: while shoulder buttons are held, feeds each press to Menus_CheatCode with the held shoulder bits"
+
+[[func]]
+pc = 0x8005FCDC
+name = "Menus_CheatCode"
+emit = false
+status = "guessed"
+note = "world menu button codes (last 12 presses vs MENUS 0x8007797C..): flags 0x800549DF / E0 (scale word 0x80054A68 x1.25 / x0.75), E1, E3 (both set the record cheat flag +0x95) and E4"
+
+[[func]]
+pc = 0x8006EF50
+name = "Menus_ControllerConfig"
+emit = false
+status = "confirmed"
+note = "phase 17 CONTROLLER CONFIG: from TOTAL CHAOS, or forced before a race for an uncalibrated NeGcon (RA23); reached from TOTAL CHAOS in RA35 live"
 
 [[func]]
 pc = 0x8006D6E0
@@ -373,7 +429,7 @@ pc = 0x8007A6FC
 name = "Race_Main"
 emit = false
 status = "confirmed"
-note = "the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live)"
+note = "the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live); phase 12 (TOTAL CHAOS race) returns 14 when finished, 7 when quit; 8 -> 5, 9 -> 1, 10 -> 3 (RA35)"
 
 [[func]]
 pc = 0x8007CFFC
@@ -541,7 +597,7 @@ pc = 0x80068274
 name = "Menus_RaceRewards"
 emit = false
 status = "confirmed"
-note = "results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live"
+note = "results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live; end of a world: next world, failed attempt (record +0x8D) or the end phases 15 / 16 (RA35 live)"
 
 [[func]]
 pc = 0x80075F50

@@ -58,7 +58,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA32 | research | Close the game state map's open questions with live tests (career words, targeting, body flags, boost, skull counter, lap clock, weapons) | Review (upgrades, difficulty, prizes, lap timing and time out, body flags, revs, slides, weapon damage and delay: checked in live probe races; fog mode 2 unused on the disc; lock-on code only) |
 | RA33 | research | File formats: disc layout, tracks, models, textures, sound banks; read-only extractor (output never committed) | Ready |
 | RA34 | research | Computer-driven cars: racing line, speed control, catch-up, weapon use | Review (AI field setup, five-band catch-up to the player, nitro and fire rules, lanes; checked in live probe races at three difficulties) |
-| RA35 | research | Menu screens and the unreached phases (7, 12, 14..16, 20); menu coverage | Ready |
+| RA35 | research | Menu screens and the unreached phases (7, 12, 14..16, 20); menu coverage | Review (hidden TOTAL CHAOS screen and its race, ending and game over, 20 unreachable: checked live; menu tour tool; MENUS coverage 38.7% -> 62.2%) |
 | RA36 | research | Naming pass over the race code, ranked by calls (symbols.toml) | Ready |
 
 Details and acceptance criteria: [project](jobs/project.md),

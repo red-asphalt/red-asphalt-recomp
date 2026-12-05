@@ -21,6 +21,12 @@
 #define RA_PHASE_CARD_SCREEN 4u  /* title LOAD GAME: memory card screen, then the world menu */
 #define RA_PHASE_ATTRACT     9u  /* title idle: intro movies, then an attract demo race */
 #define RA_PHASE_TRIAL       10u
+#define RA_PHASE_TOTAL_CHAOS 7u  /* hidden quick-race screen (title code L2 + R2), RA35 */
+#define RA_PHASE_TC_RACE     12u /* TOTAL CHAOS race */
+#define RA_PHASE_TC_RESULTS  14u /* its results, then back to 7 */
+#define RA_PHASE_ENDING      15u /* ending movies and credits, then 0 */
+#define RA_PHASE_GAME_OVER   16u /* game over (or an ending with the cheat flag), then 0 */
+#define RA_PHASE_CONTROLLER  17u /* CONTROLLER CONFIG */
 
 /* ---- Demo playback (RACE; files SPLASH/DEMO0..2.SCR) --------------------- */
 #define RA_DEMO_ACTIVE       0x80054E22u /* u8: 1 while a demo plays */
@@ -201,6 +207,8 @@
 #define RA_REC_TWO_PLAYER    0x06u /* u8: link-cable two-player race */
 #define RA_REC_COOP          0x07u /* u8: two-player cooperative (else versus) */
 #define RA_REC_DIFFICULTY    0x8Cu /* u8: 0 Sissy Boy, 1 Veteran, 2 Death Wish */
+#define RA_REC_FAILS         0x8Du /* u8: failed attempts at a world's last track; the third is game over */
+#define RA_REC_CHEATED       0x95u /* u8: cheat flag; an ending becomes game over */
 #define RA_REC_RACE_SEED     0x90u /* int: random seed for the next race (menu frame counter at RACE) */
 #define RA_PROF_CASH_K       0x00u /* u16: cash in thousands (150 at the start) */
 #define RA_PROF_EXP          0x02u /* u16: experience points (5 at the start) */

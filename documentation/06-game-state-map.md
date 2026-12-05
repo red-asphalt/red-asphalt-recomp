@@ -13,7 +13,9 @@ Pass 7 (RA32) closed most open questions: the car upgrade levels and
 difficulty, the prizes, the lap clock, time limit and lap bonus, the body
 status flags, engine revs, steering slides, weapon damage and shot delay.
 Pass 8 (RA34) mapped the computer-driven cars: their setup, racing line,
-speed and catch-up, nitro and weapon use.
+speed and catch-up, nitro and weapon use. Pass 9 (RA35) drove the menu
+screens and the remaining phases: the hidden TOTAL CHAOS quick-race screen,
+its race and results, controller configuration, the ending and game over.
 
 The same addresses are in [`recomp/src/ra/ra_state.h`](../recomp/src/ra/ra_state.h)
 for native code. Function names are in [`recomp/symbols.toml`](../recomp/symbols.toml),
@@ -107,27 +109,91 @@ PC) on four routes from a fresh boot, with a blank test memory card:
 - Pause menu QUIT, YES: race state 2 -> 6, then phase 11 -> 3 (the world
   menu) with no results screen; `Race_Main` (`0x8007A6FC`) returned 3.
 
-The phases not reached, from the main loop's code (decomp B148 diagnostic
-draft of `GameMainLoop`, written from its instructions, and the accepted
-callees `main_80012E40.c`, `main_80013524.c`, `main_80013590.c`,
-`main_800234DC.c`):
+Pass 9 (RA35) found the routes to the remaining phases from the code that
+returns or stores each phase value (the main loop's B148 diagnostic draft,
+the MENUS screens' instructions, `Race_Main`'s return) and drove every
+one that a single console can reach:
+
+| Phase | Screen | Route | Evidence |
+| --- | --- | --- | --- |
+| 7 | TOTAL CHAOS, a hidden quick-race screen (`Menus_TotalChaos`, `0x8006DFA0`): CHARACTERS, CARS, WORLD, TRACK, NPC's (computer cars on / off), SPECIALS (on / off), DIFFICULTY, CONTROLLER CONFIG, RACE; Triangle opens RESET (Are you sure?), whose YES returns to the title with a fresh record | On the title menu, hold L2 + R2 and press Down, Right, Down, Right, Circle, Circle, Circle (`Menus_TitleCode`, `0x8006C994`, compares the last seven presses with MENUS `0x800785C8`); the story movie plays first (Cross skips it). The link menu (phase 6) reaches it too, as its versus choice | pass 9 (1 -> 7 at frame 2,974; screen, every item) |
+| 12 | The TOTAL CHAOS race: RACE with the chosen character, car, world, track and options; the record is a fresh one (the title code resets it) | TOTAL CHAOS > RACE (the screen's default return) | pass 9 (7 -> 12 -> 14 -> 7) |
+| 14 | Its results: the same results screens as phase 13, then back to TOTAL CHAOS (7) without the end-of-world checks; `Race_Main` returns 14 when the race finished, 7 when it was quit | finishing a phase 12 race | pass 9 (CASH PRIZE $50,000, then phase 7) |
+| 15 | The ending: Sissy Boy plays the credits; Veteran and Death Wish play two win movies around the driver's own ending movie, then the credits, and Death Wish adds a picture screen for the driver (`Menus_Ending`, `0x8006C8AC`); then phase 0 (the intro movies, a fresh record) and the title | Sissy Boy: the points to advance on Cloud City's last track. Veteran and Death Wish: win the Arena (world 4) race in 1st place | pass 9 (Sissy Boy, Cloud City track 6 with the points written: 13 -> 15 -> 0 -> 1, the credits; Veteran in the Arena, a deathmatch against one computer car, held wrecked by writes: race state 8 after 17 s, 1st, CASH PRIZE $500,000, 13 -> 15 -> 0 -> 1, an arena movie and the credits) |
+| 16 | Game over: a lose movie and the credits; with the cheat flag (record +0x95) first a "Cheaters never win..." screen that waits for a button | the third failed attempt at a world's last track (Veteran, Death Wish), any other Arena result, or an ending reached with the cheat flag set | pass 9 (cheat flag: 13 -> 16 and the screen; Veteran with 2 failed attempts and no points on L.A. track 6: 13 -> 16, a lose movie, 0 -> 1, the counter cleared) |
+| 17 | Controller configuration (`Menus_ControllerConfig`, `0x8006EF50`): CONTROLLER TYPE, the button map, O.K.; Triangle leaves it. From TOTAL CHAOS the main loop runs TOTAL CHAOS again on return without storing the phase, so the phase word reads 17 until the next race | TOTAL CHAOS > CONTROLLER CONFIG; or before a race when the port-1 pad is a NeGcon (type 2, `main_800234DC.c`) with no stored calibration (`0x8009B3D4`), the forced screen RA23 met | decomp; RA23; pass 9 (from TOTAL CHAOS: 7 -> 17, the screen; Triangle showed TOTAL CHAOS again with the phase word still 17) |
+| 20 | None: the main loop runs while the phase is not 20 and its case 20 calls libetc `StopCallback` (`0x80031AEC`), but no code stores 20 in the phase word or returns it | unreachable | decomp (every store to `0x800543A0` and every phase return in MAIN, MENUS and RACE) |
+
+The phases that stay out of reach need a second console:
 
 | Phase | What the code does | Why not reached |
 | --- | --- | --- |
 | 2 | Kept inside the title loop: `Menus_TitleMenu` is called again while it returns 2 | internal |
-| 6 | TWO PLAYER: `LinkHandshake` (`0x80012E40`) exchanges ids over the serial port (Triangle cancels); on success the record's link flag (+0x06) is set | no link cable |
-| 18 | Link partner: `LinkReceivePhase` (`0x80013524`) waits for the other console's next phase | no link cable |
+| 6 | TWO PLAYER: `LinkHandshake` (`0x80012E40`) exchanges ids over the serial port (Triangle cancels); on success the record's link flag (+0x06) is set and `Menus_LinkMode` (`0x8006D780`) offers cooperative (world menu, coop flag set) or versus (TOTAL CHAOS, phase 7) | no link cable |
+| 18 | Link partner: `LinkReceivePhase` (`0x80013524`) waits for the other console's next phase; the results screen also sends a cooperative player here after Cloud City | no link cable |
 | 19 | Link race: RACE with the link flag held; a result of 13 is sent to the partner (`LinkSendPhase`, `0x80013590`) | no link cable |
-| 7 | `0x8006DFA0` (MENUS) runs until it returns something other than 17 | not found from the menus tried |
-| 17 | Controller configuration (`0x8006EF50`): entered before a race when the port-1 pad's type is 2 (a NeGcon, `main_800234DC.c`) and it is not calibrated (`0x8009B3D4`), which is the forced CONTROLLER CONFIG that RA23 met | the gamepad is a NeGcon only in races (RA23) |
-| 12 | A race phase with the same loading as 11 | no route found |
-| 14, 15, 16 | World-menu phases (`Menus_WorldMenu` takes 14; 15 / 16 go through `0x8006C8AC`) | no route found |
-| 20 | Leaves the main loop and calls `0x80031AEC` | no route found |
+
+The end of a world (MENUS `Menus_RaceRewards`, `0x80068274`, after a
+phase 13 race on the world's last track, record +0x04 = 5): with the
+world's points (profile +0x0C) at the threshold (MENUS `0x80076ED4`,
+2,000,000) the next world opens; on Sissy Boy Cloud City (world 3) is the
+end instead (phase 15). Short of the threshold, Veteran and Death Wish
+lose the cash and count a failed attempt (record +0x8D; the third is phase
+16); every difficulty takes the world's points back off the chaos points
+(profile +0x08) and replays the world. The Arena (world 4) is a deathmatch
+decided by its one race: 1st place is phase 15, anything else 16. The cheat
+flag turns every phase 15 into 16.
+
+The phases a single console reaches, with the code's transitions:
+
+```mermaid
+flowchart LR
+    P0[0 boot, intro movies] --> P1[1 title]
+    P1 -->|ONE PLAYER| P3[3 world menu]
+    P1 -->|LOAD GAME| P4[4 card screen]
+    P4 --> P3
+    P4 -->|Triangle| P1
+    P1 -->|idle 30 s| P9[9 attract demo] --> P1
+    P1 -->|L2 + R2 code| P7[7 TOTAL CHAOS]
+    P7 -->|RACE| P12[12 race] -->|finished| P14[14 results] --> P7
+    P12 -->|quit| P7
+    P7 -->|CONTROLLER CONFIG| P17[17 controller config] --> P7
+    P7 -->|RESET, YES| P1
+    P3 -->|RACE| P11[11 race] -->|finished| P13[13 results] --> P3
+    P11 -->|pause QUIT| P3
+    P3 -->|TRIAL| P10[10 trial race] --> P3
+    P3 -->|OPTIONS DEMO| P8[8 demo race] --> P5[5 OPTIONS] --> P3
+    P13 -->|ending| P15[15 ending] --> P0
+    P13 -->|game over| P16[16 game over] --> P0
+```
 
 The race phases (8..12, 19) pick the track's heap size from the record's
 world and track (`0x8001B4A4`: 60,000 for world 2 track 6, 82,000 for
 world 2 track 3, world 0 track 3 and world 1 track 6, else 90,000) and show
 NOTRACK.BS instead when the track file is missing.
+
+### Menu screens
+
+`tools/local/menu_tour.py` drives these screens headless with a scratch
+memory-card directory and saves a screenshot at each step (pass 9; the
+coverage report's `menus` scenario). Buttons: Left / Right flip a panel
+or change a value, Cross selects, Triangle cancels or exits, Circle opens
+the help panel (Menu Controls).
+
+| Screen | Reached by | Items | Evidence |
+| --- | --- | --- | --- |
+| Title | boot, then Start | ONE PLAYER, TWO PLAYER (link only; the cursor skips it), LOAD GAME; the L2 + R2 code opens TOTAL CHAOS | tour |
+| Card screen (phase 4) | title > LOAD GAME, OPTIONS > LOAD / SAVE | CARD SLOT 1, CARD SLOT 2 (MEMORY CARD LOADING, then the slots: FREE on a blank card), LOAD, SAVE, DELETE, EXIT | tour |
+| TOTAL CHAOS (phase 7) | title code | see Game flow; each value cycles with Left / Right (characters, cars, worlds from L.A. 2027 to VARKON, tracks I and up, NPC's ON / OFF, SPECIALS ON / OFF, DIFFICULTY MEDIUM / HARD / ...) | tour |
+| Controller configuration (phase 17) | TOTAL CHAOS > CONTROLLER CONFIG, OPTIONS > CONTROLLER CONFIG | CONTROLLER TYPE, the button map (accelerate, brake / reverse, tight turns, change target, offensive and defensive shots, nitro), CONFIG, O.K. | tour |
+| World menu (phase 3) | ONE PLAYER (after the story movie), LOAD | left panel CHARACTERS / CARS / OPTIONS / EQUIPMENT (Left flips it); right column NEXT WORLD, TRIAL, RACE (R1 / L1 move between them); the world's name and cash | tour |
+| Car shop | CARS | the cars with maker, top speed, weapons package and price (BOMBACK R.S.&T. $100,000 .. NIGHTMARE Bloodmoon $900,000 in L.A.); BUY, MAIN | tour |
+| Characters | CHARACTERS | the drivers with Driving, Tactical and Aggression and the experience points to raise them; SELECT, MAIN | tour |
+| OPTIONS | OPTIONS | MUSIC and SOUND FX volume bars, TUNES (the race music, ROAD KILLERS), DIFFICULTY, LOAD, SAVE, CONTROLLER CONFIG., CREDITS (the credits screens), DEMO (phase 8), MAIN | tour |
+| Equipment | EQUIPMENT | per part (ARMOR first) the current level and the next levels' names and prices (R.S.&T. Screen $20,000, Resistance $30,000, Protector $40,000 for the BOMBACK) | tour |
+| Pause menu | Start in a race | CONTINUE, RESTART, VOLUME, RADAR, INDICATORS, CHANGE TUNE, QUIT (see Pause menu) | tour |
+| Results (phases 13, 14) | the end of a race | CASH PRIZE, CASH BONUS, LAP BONUS, KILLS, DEATHS, EXP. POINTS, POINTS NEEDED TO ADVANCE, then TOTAL CHAOS POINTS (see Results screen) | tour |
+| Ending (15), game over (16) | see Game flow | movies, credits; "Cheaters never win..." | probe races |
 
 ### Demos
 
@@ -819,7 +885,8 @@ screen and after it); **screen** = the value matched what a screen showed.
 | +0x48 | +0x3C | int | Nitro count: 4 at the start, +1 per shop purchase up to 10; a race starts with it and writes back what is left | decomp; pass 7 (7 written: the race started with NITRO 7) |
 | +0x8C | - | u8 | Difficulty: 0 Sissy Boy, 1 Veteran (new career), 2 Death Wish | decomp; pass 7 (1 in a new career; 0 written: target lap +6 s, AI armour lower) |
 | +0x90 | - | int | Race seed: the MENUS frame counter (`0x80054B28`, wraps at 0x7FFF) when a race is confirmed; RACE seeds the random table with it (`RandomSeed`, `0x80013A20`) | decomp; pass 7 (0x3B7D after a race) |
-| +0x95 | - | u8 | Failed attempts at a world's last track (Veteran and Death Wish; 3 ends the game) | decomp |
+| +0x8D | - | u8 | Failed attempts at a world's last track (Veteran and Death Wish; the third is game over, phase 16); cleared when a world is passed | decomp (`Menus_RaceRewards`; pass 9 corrects pass 7, which had put it at +0x95) |
+| +0x95 | - | u8 | Cheat flag: set by two of the world menu's button codes; an ending (phase 15) becomes game over (16) with "Cheaters never win..." | decomp (`Menus_CheatCode`, `Menus_RaceRewards`, `Menus_Ending`); pass 9 (1 written: phase 16 after Cloud City) |
 
 ### Upgrades
 
@@ -889,8 +956,8 @@ POINTS NEEDED TO ADVANCE is 2,000,000 per world (0 for the Arena) minus
 the world's chaos points (profile +0x0C); pass 7's 5th place showed
 2,000,000. After a world's last track, enough points open the next world;
 otherwise Veteran and Death Wish take the cash and the world's points and
-count a failed attempt (record +0x95; three end the game, phase 16), and
-the world starts again (decomp).
+count a failed attempt (record +0x8D; the third is game over, phase 16),
+and the world starts again (decomp; see Game flow).
 
 ## Results screen
 
@@ -946,5 +1013,10 @@ the decomp project:
   how much faster or grippier each level is.
 - The cash bonus pickups: where on the track they are and what calls the
   bonus routine (an indirect call).
-- Phases 7, 12, 14..16 and 20, and the link phases 6, 18 and 19: moved to
-  RA35 (menu screens and unreached phases).
+- The link phases 6, 18 and 19 and the versus TOTAL CHAOS race need two
+  consoles and a link cable (or an emulated one).
+- Two title codes (L1 + R1 and L2 + R1, `Menus_TitleCode`) and the world
+  menu's codes (`Menus_CheatCode`: the scale word `0x80054A68` x1.25 /
+  x0.75, `0x800549E1`, `0x800549E3`, `0x800549E4`) were read from the code
+  but not entered live; only the cheat flag's effect on the ending was
+  checked.

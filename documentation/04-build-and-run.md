@@ -98,6 +98,13 @@ framework pin.
   [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
   races L.A. Track 1 and prints the frame rate and the native-port report.
   Its waits are in guest frames, so the route does not depend on host speed.
+- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending]`
+  drives the menu screens headless with a scratch memory-card directory
+  (never the player's cards): the card screen, the hidden TOTAL CHAOS
+  screen and its race, controller configuration, the career menus, a TRIAL
+  and a RACE with results. `--route ending` writes the record for Cloud
+  City's last track on Sissy Boy and plays through the ending. Screenshots
+  and `tour.json` (phase changes) go to `build/menu_tour/`.
 - Controls (Modernized, RA23): a gamepad steers proportionally in races
   (presented to the game as its supported NeGcon), RT / LT are gas /
   brake, Up / Down drive on a keyboard, damage rumbles. `--analog-steering
@@ -123,8 +130,9 @@ framework pin.
 - Hot-function census: `census.py` plays DEMO0 and ranks guest functions
   by host time and guest cycles with their decomp state
   (documentation/08-hot-function-census.md).
-- Coverage report (RA15): `coverage.py --collect smoke demo0 demo1 demo2`
-  plays the scripted race and the three attract demos with `RA_COVERAGE=1`
+- Coverage report (RA15): `coverage.py --collect smoke demo0 demo1 demo2
+  menus ending` plays the scripted race, the three attract demos and the
+  two menu tours with `RA_COVERAGE=1`
   (any profile; it only observes) and writes `build/coverage/coverage.md` and
   `.csv`: every function by unit and address with its decomp state, native
   port and call count in the runs (documentation/11-coverage.md).

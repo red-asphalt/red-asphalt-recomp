@@ -92,9 +92,17 @@
 #define PSX_FN_BootEntry 0x8003DD38u
 #define func_8003DD38 BootEntry  /* alias */
 
-/* confirmed: runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live) */
+/* guessed: world menu button codes (last 12 presses vs MENUS 0x8007797C..): flags 0x800549DF / E0 (scale word 0x80054A68 x1.25 / x0.75), E1, E3 (both set the record cheat flag +0x95) and E4 */
+#define PSX_FN_Menus_CheatCode 0x8005FCDCu
+#define func_8005FCDC Menus_CheatCode  /* alias */
+
+/* confirmed: runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live); 14 runs the results and returns 7 (TOTAL CHAOS); 15 / 16 / 18 set by the results pass through (RA35) */
 #define PSX_FN_Menus_WorldMenu 0x8005FFE8u
 #define func_8005FFE8 Menus_WorldMenu  /* alias */
+
+/* guessed: world menu: while shoulder buttons are held, feeds each press to Menus_CheatCode with the held shoulder bits */
+#define PSX_FN_Menus_CheatInput 0x80060E40u
+#define func_80060E40 Menus_CheatInput  /* alias */
 
 /* guessed: starts a timed car effect by number (ghost, shield and other pickups); durations in the 12-byte table 0x800865E4 */
 #define PSX_FN_Race_EffectStart 0x80061210u
@@ -140,7 +148,7 @@
 #define PSX_FN_Menus_StatUpgradeRefund 0x80067C08u
 #define func_80067C08 Menus_StatUpgradeRefund  /* alias */
 
-/* confirmed: results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live */
+/* confirmed: results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live; end of a world: next world, failed attempt (record +0x8D) or the end phases 15 / 16 (RA35 live) */
 #define PSX_FN_Menus_RaceRewards 0x80068274u
 #define func_80068274 Menus_RaceRewards  /* alias */
 
@@ -156,6 +164,10 @@
 #define PSX_FN_Race_CarReset 0x8006A538u
 #define func_8006A538 Race_CarReset  /* alias */
 
+/* guessed: plays movie n from the MENUS name table 0x800781F8 (8 + driver = the driver's ending, 0xE / 0xF win, 0x10 lose, 0x11 credits) */
+#define PSX_FN_Menus_PlayMovie 0x8006ABA8u
+#define func_8006ABA8 Menus_PlayMovie  /* alias */
+
 /* confirmed: one pad entry -> car controls via button map 0x80048E10; Start pauses */
 #define PSX_FN_Race_ApplyPad 0x8006B094u
 #define func_8006B094 Race_ApplyPad  /* alias */
@@ -168,7 +180,15 @@
 #define PSX_FN_Menus_AttractIntro 0x8006C850u
 #define func_8006C850 Menus_AttractIntro  /* alias */
 
-/* confirmed: title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link */
+/* confirmed: phases 15 (ending movies and credits, by difficulty) and 16 (cheat screen if record +0x95, lose movie, credits); then phase 0 and a fresh record (RA35 live) */
+#define PSX_FN_Menus_Ending 0x8006C8ACu
+#define func_8006C8AC Menus_Ending  /* alias */
+
+/* confirmed: title button codes while shoulders are held: L2 + R2 and Down Right Down Right Circle x3 returns 3, which the title turns into phase 7 TOTAL CHAOS (RA35 live); L1 + R1 and L2 + R1 codes open other screens */
+#define PSX_FN_Menus_TitleCode 0x8006C994u
+#define func_8006C994 Menus_TitleCode  /* alias */
+
+/* confirmed: title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen), 6 (TWO PLAYER, link only) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link; the L2 + R2 title code returns 7 (TOTAL CHAOS, RA35 live) */
 #define PSX_FN_Menus_TitleMenu 0x8006CAC4u
 #define func_8006CAC4 Menus_TitleMenu  /* alias */
 
@@ -176,9 +196,21 @@
 #define PSX_FN_Race_ViewQuadrant 0x8006D6E0u
 #define func_8006D6E0 Race_ViewQuadrant  /* alias */
 
+/* guessed: decomp: link-cable two-choice screen after the handshake: cooperative (coop flag, returns 3) or versus (returns 7, TOTAL CHAOS); Triangle returns 1 */
+#define PSX_FN_Menus_LinkMode 0x8006D780u
+#define func_8006D780 Menus_LinkMode  /* alias */
+
 /* confirmed: per-frame race camera: eye = car - distance * dir + height * up (RA31) */
 #define PSX_FN_Race_CameraUpdate 0x8006D7D8u
 #define func_8006D7D8 Race_CameraUpdate  /* alias */
+
+/* confirmed: phase 7 TOTAL CHAOS quick-race screen: character, car, world, track, NPC's, SPECIALS, difficulty, CONTROLLER CONFIG (17), RACE (returns 12); Triangle and YES return 1 (RA35 live) */
+#define PSX_FN_Menus_TotalChaos 0x8006DFA0u
+#define func_8006DFA0 Menus_TotalChaos  /* alias */
+
+/* confirmed: phase 17 CONTROLLER CONFIG: from TOTAL CHAOS, or forced before a race for an uncalibrated NeGcon (RA23); reached from TOTAL CHAOS in RA35 live */
+#define PSX_FN_Menus_ControllerConfig 0x8006EF50u
+#define func_8006EF50 Menus_ControllerConfig  /* alias */
 
 /* confirmed: Select: camera view chase <-> bumper (CamRec +0x00) */
 #define PSX_FN_Race_CameraToggleView 0x8006EFA0u
@@ -276,7 +308,7 @@
 #define PSX_FN_Race_SpawnNextCar 0x8007A25Cu
 #define func_8007A25C Race_SpawnNextCar  /* alias */
 
-/* confirmed: the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live) */
+/* confirmed: the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live); phase 12 (TOTAL CHAOS race) returns 14 when finished, 7 when quit; 8 -> 5, 9 -> 1, 10 -> 3 (RA35) */
 #define PSX_FN_Race_Main 0x8007A6FCu
 #define func_8007A6FC Race_Main  /* alias */
 

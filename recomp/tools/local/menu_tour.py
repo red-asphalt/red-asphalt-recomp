@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""Scripted menu tour (RA35): drive the menu screens and the hidden phases.
+
+Launches the runtime through run.py (headless, debug server, a scratch
+memory-card directory, never the player's cards), walks the screens below
+and writes a screenshot at every step plus tour.json (the phase / race state
+changes with frames) to --out (default recomp/build/menu_tour/).
+
+  python recomp/tools/local/menu_tour.py                  # Modernized
+  python recomp/tools/local/menu_tour.py --vanilla
+  python recomp/tools/local/menu_tour.py --route ending   # forced endings
+
+Routes:
+  menus   title, LOAD GAME (card screen), the TOTAL CHAOS screen (title
+          code, phase 7) with every item, its CONTROLLER CONFIG (phase 17)
+          and a race (phases 12 -> 14 -> 7), then a career: car shop,
+          characters, OPTIONS (every item, CREDITS), EQUIPMENT, help,
+          NEXT WORLD, a TRIAL and a RACE with results (13) and the pause
+          menu.
+  ending  a career race with the record written before it (Sissy Boy,
+          Cloud City track 6, the points to advance): results, then the
+          ending (phase 15) and the reboot to the title. The writes go
+          through the debug server and are listed in tour.json.
+
+Races are shortened: the player's laps to go is held at 1 and the lap time
+limit kept from running out, so the first crossing of the line ends the
+race. Timings are in guest frames; a missed step shows in the screenshots.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import rdbg  # noqa: E402
+
+RECOMP = HERE.parents[1]
+BUILD = Path(os.environ.get("RA_BUILD_DIR", RECOMP / "build"))
+
+# Debug-server pad word: active low, PSX bit order.
+BITS = {"select": 0, "start": 3, "up": 4, "right": 5, "down": 6, "left": 7, "l2": 8, "r2": 9,
+        "l1": 10, "r1": 11, "tri": 12, "circle": 13, "cross": 14, "square": 15}
+PHASE, RSTATE, REC = 0x800543A0, 0x800543A4, 0x80099948
+PROFILE_PTR = 0x80054B2C           # MENUS: the career profile
+CAR_TABLE, HUD_SLOT = 0x8005DB28, 0x80054AA0
+LAP_TIME_LEFT = 0x80056404
+P7_CURSOR, P7_LABELS = 0x80056414, 0x80056418
+# Title code for the TOTAL CHAOS screen: hold L2 + R2 and press these.
+P7_CODE = ("down", "right", "down", "right", "circle", "circle", "circle")
+
+
+def pad(*names: str) -> int:
+    w = 0xFFFF
+    for n in names:
+        w &= ~(1 << BITS[n])
+    return w
+
+
+class Tour:
+    def __init__(self, c: rdbg.Client, out: Path):
+        self.c, self.out = c, out
+        self.lock = threading.Lock()
+        self.events: list = []
+        self.writes: list = []
+        self.n = 0
+        self.stop = False
+
+    # -- debug server -------------------------------------------------
+    def call(self, cmd, **kw):
+        with self.lock:
+            return self.c.call(cmd, **kw)
+
+    def rdb(self, addr, n):
+        r = self.call("read_ram", addr=f"0x{addr:08X}", len=n)
+        return bytes.fromhex(r.get("hex") or r.get("data"))
+
+    def rd32(self, a): return struct.unpack("<I", self.rdb(a, 4))[0]
+    def rds32(self, a): return struct.unpack("<i", self.rdb(a, 4))[0]
+    def rd8(self, a): return self.rdb(a, 1)[0]
+
+    def wr(self, addr, data: bytes, note=""):
+        self.call("write_bulk", addr=f"0x{addr:08X}", hex=data.hex().upper())
+        if note:
+            self.writes.append({"addr": f"0x{addr:08X}", "hex": data.hex(), "note": note})
+
+    def frame(self):
+        return int(self.call("frame").get("frame", 0))
+
+    def wait(self, n):
+        t = self.frame() + n
+        while self.frame() < t:
+            time.sleep(0.05)
+
+    def press(self, *names, after=45, hold=4):
+        self.call("press", buttons=pad(*names), frames=hold)
+        self.wait(after)
+
+    def shot(self, name):
+        self.n += 1
+        path = self.out / f"{self.n:03d}-{name}.png"
+        try:
+            rel = path.resolve().relative_to(BUILD.resolve()).as_posix()
+        except ValueError:
+            rel = path.as_posix()
+        self.call("screenshot", path=rel)
+        print(f"[tour] {self.n:03d} {name} (frame {self.frame()}, phase {self.rd32(PHASE)})", flush=True)
+
+    def phase(self):
+        return self.rd32(PHASE)
+
+    def wait_phase(self, want, secs=180):
+        want = want if isinstance(want, (tuple, list, set)) else (want,)
+        t0 = time.time()
+        while time.time() - t0 < secs:
+            if self.phase() in want:
+                return True
+            time.sleep(0.2)
+        print(f"[tour] timed out waiting for phase {want} (at {self.phase()})", flush=True)
+        return False
+
+    def watch(self):
+        last = None
+        while not self.stop:
+            try:
+                p, s, f = self.rd32(PHASE), self.rd32(RSTATE), self.frame()
+            except Exception:
+                time.sleep(0.2)
+                continue
+            if (p, s) != last:
+                self.events.append({"frame": f, "phase": p, "race_state": s})
+                last = (p, s)
+            time.sleep(0.1)
+
+    # -- shared steps -------------------------------------------------
+    def boot_to_title(self):
+        while self.frame() < 2400:           # intro movies and logos
+            time.sleep(0.3)
+        self.press("start", after=240)
+        self.wait_phase(1)
+        self.wait(120)
+        self.shot("title")
+
+    def skip_story(self):
+        """The story movie after leaving the title: Cross skips it."""
+        self.wait(120)
+        self.press("cross", after=60)
+
+    def short_race(self, phases=(10, 11, 12), name="race"):
+        """Hold Cross; laps to go held at 1, lap time limit kept up."""
+        self.wait_phase(phases)
+        t0 = time.time()
+        while self.rd32(RSTATE) != 1 and time.time() - t0 < 180:
+            time.sleep(0.2)
+        self.wait(90)
+        self.shot(name)
+        self.call("set_input", buttons=pad("cross"))
+        elem = self.rd32(CAR_TABLE + 4 * self.rd32(HUD_SLOT))
+        body = self.rd32(elem + 0x34) if elem else 0
+        t0 = time.time()
+        while time.time() - t0 < 900 and self.phase() in phases:
+            if body and self.rd8(body + 0x1D) > 1:
+                self.wr(body + 0x1D, b"\x01")
+            self.wr(LAP_TIME_LEFT, struct.pack("<h", 100))
+            time.sleep(0.3)
+        self.call("clear_input")
+
+    # -- routes -------------------------------------------------------
+    def route_menus(self):
+        self.boot_to_title()
+        # LOAD GAME: the memory card screen (phase 4), Triangle back.
+        self.press("down", after=40)
+        self.shot("title-load-game")
+        self.press("cross", after=240)
+        self.wait_phase(4, 30)
+        self.shot("card-screen")
+        for i in range(3):
+            self.press("down", after=40)
+            self.shot(f"card-item{i + 1}")
+        self.press("tri", after=240)
+        self.wait_phase(1, 60)
+        self.press("up", after=40)
+
+        # TOTAL CHAOS (phase 7) from the title code.
+        for d in P7_CODE:
+            self.press("l2", "r2", d, after=20)
+        self.wait_phase(7, 30)
+        self.skip_story()
+        for _ in range(80):
+            if self.rd8(P7_LABELS):
+                break
+            time.sleep(0.25)
+        self.wait(240)
+        self.shot("p7")
+        for item in range(7):                 # characters .. difficulty
+            self.press("right", after=60)
+            self.shot(f"p7-item{item}-right")
+            self.press("left", after=60)
+            self.press("down", after=40)
+        self.shot("p7-controller-config")     # item 7
+        self.press("cross", after=240)
+        self.shot("p7-phase17")
+        for i in range(3):
+            self.press("down", after=40)
+            self.shot(f"p7-config-item{i + 1}")
+        # Triangle leaves CONTROLLER CONFIG. TOTAL CHAOS runs again while the
+        # phase word still holds 17 (the main loop stores the phase only when
+        # the screen returns), with its cursor back on item 0.
+        self.press("tri", after=300)
+        self.shot("p7-back")
+        while self.rds32(P7_CURSOR) != 8:
+            self.press("down", after=30)
+        self.press("cross", after=60)
+        self.short_race((12,), "p7-race")
+        self.wait_phase(14, 60)
+        for k in range(12):
+            if self.phase() == 7:
+                break
+            self.shot(f"p7-results-{k}")
+            self.press("cross", after=120)
+        self.wait_phase(7, 120)
+        self.wait(240)
+        self.shot("p7-after-race")
+        # Triangle opens RESET (Are you sure?); YES returns to the title.
+        self.press("tri", after=60)
+        self.shot("p7-reset")
+        self.press("left", after=40)
+        self.shot("p7-reset-yes")
+        self.press("cross", after=60)
+        self.wait_phase(1, 120)
+        self.wait(120)
+
+        # Career: ONE PLAYER, the world menu (phase 3).
+        self.shot("title-again")
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.shot("world-menu")
+        self.career_screens()
+        # TRIAL, then RACE with results.
+        self.press("r1", after=90)
+        self.press("down", after=75)
+        self.shot("world-trial")
+        self.press("cross", after=600)
+        for _ in range(4):
+            self.press("cross", after=360)
+        self.short_race((10,), "trial")
+        self.wait_phase(3, 120)
+        self.wait(240)
+        self.shot("world-after-trial")
+        self.press("r1", after=90)
+        self.press("down", after=75)
+        self.press("down", after=75)
+        self.shot("world-race")
+        self.press("start", after=600)
+        for _ in range(4):
+            self.press("cross", after=360)
+        self.wait_phase(11)
+        t0 = time.time()
+        while self.rd32(RSTATE) != 1 and time.time() - t0 < 180:
+            time.sleep(0.2)
+        self.wait(120)
+        self.press("start", after=60)        # pause menu
+        self.shot("pause")
+        self.press("start", after=60)
+        self.short_race((11,), "race")
+        self.wait_phase(13, 60)
+        for k in range(20):
+            if self.phase() == 3:
+                break
+            if k % 2 == 0:
+                self.shot(f"results-{k}")
+            self.press("cross", after=180)
+        self.wait(240)
+        self.shot("world-after-race")
+
+    def career_screens(self):
+        # Car shop: browse, buy (Left = BUY), back to the menu.
+        self.press("cross", after=150)
+        self.shot("car-shop")
+        for i in range(3):
+            self.press("right", after=60)
+            self.shot(f"car-shop-{i + 1}")
+        for _ in range(3):
+            self.press("left", after=40)
+        self.press("left", after=60)
+        self.press("cross", after=150)
+        self.shot("car-bought")
+        # Characters: browse, SELECT, driver.
+        self.press("right", after=90)
+        self.press("cross", after=150)
+        self.shot("characters")
+        self.press("right", after=60)
+        self.shot("characters-next")
+        self.press("left", after=60)
+        self.press("left", after=60)
+        self.press("cross", after=150)
+        self.press("cross", after=150)
+        self.shot("driver")
+        # Help panel.
+        self.press("circle", after=120)
+        self.shot("help")
+        self.press("circle", after=120)
+        # Left panel (Left flips it): CHARACTERS -> CARS -> OPTIONS -> EQUIPMENT.
+        self.press("left", after=90)
+        self.press("left", after=90)
+        self.shot("options-panel")
+        self.press("cross", after=150)
+        self.shot("options")                  # cursor on MAIN
+        names = ("music", "sound-fx", "tunes", "difficulty", "load", "save",
+                 "controller-config", "credits", "demo")
+        for i, n in enumerate(names):
+            self.press("down", after=40)
+            self.shot(f"options-{n}")
+            if n in ("music", "sound-fx", "tunes"):
+                self.press("right", after=40)
+                self.press("left", after=40)
+            if n == "credits":
+                self.press("cross", after=600)
+                self.shot("credits")
+                self.press("cross", after=300)
+                self.shot("credits-after")
+        self.press("tri", after=150)
+        self.shot("options-exit")
+        self.press("left", after=90)
+        self.shot("equipment-panel")
+        self.press("cross", after=150)
+        self.shot("equipment")
+        for i in range(3):
+            self.press("down", after=40)
+            self.shot(f"equipment-item{i + 1}")
+        self.press("tri", after=150)
+        self.press("left", after=90)
+        self.shot("panel-after-equipment")
+        # NEXT WORLD (locked).
+        self.press("r1", after=90)
+        self.shot("next-world")
+        self.press("cross", after=150)
+        self.shot("next-world-pressed")
+        self.press("tri", after=150)
+        self.press("l1", after=90)
+
+    def route_ending(self):
+        self.boot_to_title()
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.career_quick()
+        self.press("r1", after=90)
+        self.press("down", after=75)
+        self.press("down", after=75)
+        prof = self.rd32(PROFILE_PTR)
+        self.wr(REC + 0x00, struct.pack("<i", 3), "record world = 3 (Cloud City)")
+        self.wr(REC + 0x04, struct.pack("<h", 5), "record track = 5 (the world's last)")
+        self.wr(REC + 0x8C, b"\x00", "record difficulty = 0 (Sissy Boy)")
+        self.wr(prof + 0x0C, struct.pack("<i", 2_000_000), "profile world points = 2,000,000")
+        self.press("start", after=600)
+        for _ in range(4):
+            self.press("cross", after=360)
+        self.short_race((11,), "race")
+        self.wait_phase(13, 60)
+        seen = set()
+        t0 = time.time()
+        while time.time() - t0 < 900:
+            p = self.phase()
+            if p not in seen:
+                seen.add(p)
+                self.shot(f"phase{p}")
+            if p == 1 and 15 in seen:
+                break
+            if p == 13:
+                self.press("cross", after=120)
+            time.sleep(2)
+        self.wait(120)
+        self.shot("title-after-ending")
+
+    def career_quick(self):
+        self.press("cross", after=150)       # car shop
+        self.press("left", after=60)         # BUY
+        self.press("cross", after=150)
+        self.press("right", after=90)        # characters
+        self.press("cross", after=150)
+        self.press("left", after=60)         # SELECT
+        self.press("cross", after=150)
+        self.press("cross", after=150)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--route", choices=("menus", "ending"), default="menus")
+    ap.add_argument("--vanilla", action="store_true")
+    ap.add_argument("--out", type=Path, default=BUILD / "menu_tour")
+    args = ap.parse_args()
+
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.png"):
+        old.unlink()
+    cards = Path(tempfile.mkdtemp(prefix="ra-tour-cards-"))   # never the player's cards
+    cmd = [sys.executable, str(HERE / "run.py"), "--debug"]
+    if args.vanilla:
+        cmd.append("--vanilla")
+    cmd += ["--", "--headless", "--memcard-dir", str(cards)]
+    log = open(out / "runtime.log", "w", encoding="utf-8")
+    proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
+    tour = None
+    rc = 0
+    try:
+        tour = Tour(rdbg.connect(4470, wait=90), out)
+        threading.Thread(target=tour.watch, daemon=True).start()
+        getattr(tour, "route_" + args.route)()
+    except Exception as ex:  # report, still write tour.json
+        print(f"[tour] error: {ex!r}", flush=True)
+        rc = 1
+    finally:
+        if tour:
+            tour.stop = True
+            time.sleep(0.3)
+            phases = sorted({e["phase"] for e in tour.events})
+            (out / "tour.json").write_text(json.dumps(
+                {"route": args.route, "phases_seen": phases, "events": tour.events, "writes": tour.writes},
+                indent=1), encoding="utf-8")
+            print(f"[tour] phases seen: {phases}", flush=True)
+            try:
+                tour.c.call("quit")
+            except (ConnectionError, OSError):
+                pass
+        try:
+            proc.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        log.close()
+    print(f"[tour] screenshots, tour.json and runtime log: {out}")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

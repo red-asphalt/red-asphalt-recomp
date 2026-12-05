@@ -259,6 +259,39 @@ Drive every menu screen under the tools, explain phases 7, 12, 14..16 and 20
 (routes, or the code that makes them unreachable), and raise the MENUS
 coverage (38.7% reached in RA15) with the screens found.
 
+### Status (2026-12-05): Review
+
+Mapped in documentation/06-game-state-map.md, Game flow (pass 9), from the
+code that stores or returns each phase (main loop, MENUS screens,
+`Race_Main`) and live runs (headless, scratch memory-card directories):
+
+- Phase 7 is TOTAL CHAOS, a hidden quick-race screen: hold L2 + R2 on the
+  title menu and press Down, Right, Down, Right, Circle x3. It picks
+  character, car, world, track, NPC's, SPECIALS and difficulty; RACE is
+  phase 12, its results phase 14, then back to 7; CONTROLLER CONFIG is
+  phase 17. Live: 1 -> 7 -> 12 -> 14 -> 7, every item and its values.
+- Phases 15 and 16 are the ending and game over (`Menus_Ending`). Live,
+  with the record written before the race: Sissy Boy on Cloud City's last
+  track with the points (13 -> 15, credits, 0 -> 1); the Arena on Veteran,
+  1st (13 -> 15, an arena movie and the credits); the cheat flag (13 -> 16,
+  "Cheaters never win..."); Veteran with two failed attempts and no points
+  (13 -> 16, a lose movie).
+- Phase 20 is unreachable: no code stores or returns it.
+- Correction to pass 7: failed attempts are record +0x8D; +0x95 is the
+  cheat flag, which two world-menu button codes set.
+- `menu_tour.py` (new): scripted tour of the card screen, TOTAL CHAOS, its
+  race, controller configuration, the career menus (car shop, characters,
+  OPTIONS with the credits, EQUIPMENT, help), a TRIAL and a RACE with the
+  pause menu and results; `--route ending` plays the Sissy Boy ending.
+  `coverage.py` gains the `menus` and `ending` scenarios.
+- Coverage (documentation/11-coverage.md, six runs): MENUS 148 / 238
+  functions reached (62.2%, from 38.7%), RACE 81.0%, MAIN 68.4%.
+- 8 function names (4 checked live), phase and record constants in
+  `ra_state.h`, tweak panel rows for the failed attempts and the cheat
+  flag.
+- Still open: the link phases (6, 18, 19) need two consoles; the other
+  title and world-menu button codes were read from the code only.
+
 ## RA36 - Naming pass
 
 Name the race code's functions in `symbols.toml`, ranked by how often each
