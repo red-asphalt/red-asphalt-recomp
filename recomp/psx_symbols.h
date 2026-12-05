@@ -24,6 +24,10 @@
 #define PSX_FN_LinkSendPhase 0x80013590u
 #define func_80013590 LinkSendPhase  /* alias */
 
+/* guessed: seeds the game's random generator and fills the 256-entry table 0x8008A510; RACE calls it with the record's race seed (+0x90) */
+#define PSX_FN_RandomSeed 0x80013A20u
+#define func_80013A20 RandomSeed  /* alias */
+
 /* confirmed: SetGeomScreen(camera +0x196), geometry offset, view matrix from +0x19C */
 #define PSX_FN_CameraApplyProjection 0x80019564u
 #define func_80019564 CameraApplyProjection  /* alias */
@@ -92,6 +96,10 @@
 #define PSX_FN_Menus_WorldMenu 0x8005FFE8u
 #define func_8005FFE8 Menus_WorldMenu  /* alias */
 
+/* guessed: starts a timed car effect by number (ghost, shield and other pickups); durations in the 12-byte table 0x800865E4 */
+#define PSX_FN_Race_EffectStart 0x80061210u
+#define func_80061210 Race_EffectStart  /* alias */
+
 /* guessed: decomp: character screen confirm: moves the cursor or buys Driving (+0x10), Tactical (+0x12), Aggression (+0x11) */
 #define PSX_FN_Menus_CharacterScreenInput 0x80061764u
 #define func_80061764 Menus_CharacterScreenInput  /* alias */
@@ -100,9 +108,25 @@
 #define PSX_FN_Menus_CursorStep 0x80063628u
 #define func_80063628 Menus_CursorStep  /* alias */
 
+/* confirmed: car body from the 6-int setup (car, upgrade levels): body +0x10 upgrade bits, both weapons by level; written upgrade levels changed the car live */
+#define PSX_FN_Race_CarSetup 0x80065588u
+#define func_80065588 Race_CarSetup  /* alias */
+
 /* confirmed: per-car frame update: applies pending damage to the armour (0x80065B30), wrecks the car at 0 (0x80065B5C) */
 #define PSX_FN_Race_CarUpdate 0x80065870u
 #define func_80065870 Race_CarUpdate  /* alias */
+
+/* guessed: engine revs (body +0x508) by throttle and gear, road speed (+0x468) from revs x gear ratio */
+#define PSX_FN_Race_EngineStep 0x80066124u
+#define func_80066124 Race_EngineStep  /* alias */
+
+/* confirmed: steering; drive flags 0x400 / 0x800 (L2 / R2 with a direction) widen the limit by 14 and start a slide; checked live */
+#define PSX_FN_Race_CarSteer 0x80066654u
+#define func_80066654 Race_CarSteer  /* alias */
+
+/* guessed: MENUS frame counter 0x80054B28 (wraps at 0x7FFF); copied to the record's race seed when a race is confirmed */
+#define PSX_FN_Menus_FrameCounter 0x80066AA0u
+#define func_80066AA0 Menus_FrameCounter  /* alias */
 
 /* confirmed: fills the HUD record from the HUD car: speed, gauges, weapons, radar */
 #define PSX_FN_Race_HudFill 0x800675BCu
@@ -115,6 +139,10 @@
 /* guessed: decomp: gives back the last stat level's EXP price */
 #define PSX_FN_Menus_StatUpgradeRefund 0x80067C08u
 #define func_80067C08 Menus_StatUpgradeRefund  /* alias */
+
+/* confirmed: results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live */
+#define PSX_FN_Menus_RaceRewards 0x80068274u
+#define func_80068274 Menus_RaceRewards  /* alias */
 
 /* confirmed: wrecks a car: body flag 2, explosion, wreck timer +0x0E = 60 (traced at 0x80069B0C) */
 #define PSX_FN_Race_CarWreck 0x80069A80u
@@ -131,6 +159,10 @@
 /* confirmed: one pad entry -> car controls via button map 0x80048E10; Start pauses */
 #define PSX_FN_Race_ApplyPad 0x8006B094u
 #define func_8006B094 Race_ApplyPad  /* alias */
+
+/* guessed: track pickups: starts effect kind + 10 (ghost, shield, ...); kind 7 is a hazard */
+#define PSX_FN_Race_PickupCollect 0x8006BA10u
+#define func_8006BA10 Race_PickupCollect  /* alias */
 
 /* confirmed: phase 9 from the title: replays the intro movies, then the main loop plays an attract demo race in phase 9 (RA30, idle run) */
 #define PSX_FN_Menus_AttractIntro 0x8006C850u
@@ -168,9 +200,25 @@
 #define PSX_FN_Race_CameraNitroZoom 0x8006F1DCu
 #define func_8006F1DC Race_CameraNitroZoom  /* alias */
 
+/* confirmed: lap time limit (RACE 0x80086CF4) and target lap (0x80086D30) for the world and track, +6 / +3 s target slack on Sissy Boy / Veteran; checked live */
+#define PSX_FN_Race_HudTimesInit 0x8006F704u
+#define func_8006F704 Race_HudTimesInit  /* alias */
+
 /* confirmed: pause menu pad handler: cursor 0x80056498, state 0x80056494; RESTART checked live (39 frames) */
 #define PSX_FN_Race_PauseMenuInput 0x800704BCu
 #define func_800704BC Race_PauseMenuInput  /* alias */
+
+/* confirmed: refills the lap time limit (skull counter 0x80056404) and clears the lap clock; refills seen live at each crossing */
+#define PSX_FN_Race_LapLimitReset 0x800749A4u
+#define func_800749A4 Race_LapLimitReset  /* alias */
+
+/* confirmed: lap clock, lap time limit tick and time out (race state 4), start-line crossings and record laps (0x80098E14); checked live */
+#define PSX_FN_Race_LapClockUpdate 0x800749E4u
+#define func_800749E4 Race_LapClockUpdate  /* alias */
+
+/* guessed: draws the skull icon and the seconds left (red; blink below 11) */
+#define PSX_FN_Race_HudDrawLapLimit 0x80074E70u
+#define func_80074E70 Race_HudDrawLapLimit  /* alias */
 
 /* guessed: decomp: weapon AI fire decision for one car */
 #define PSX_FN_Race_AiWeaponFireTest 0x80076DC4u
@@ -204,6 +252,26 @@
 #define PSX_FN_Race_FeedPads 0x8007D764u
 #define func_8007D764 Race_FeedPads  /* alias */
 
+/* guessed: per car each frame: lock-on (Race_LockOnUpdate) while laps to go is 1..3, AI fire decisions */
+#define PSX_FN_Race_CarWeaponsUpdate 0x8007DE24u
+#define func_8007DE24 Race_CarWeaponsUpdate  /* alias */
+
+/* guessed: lock-on state machine in body +0x3C (search, acquire, locked); target slot body +0x40 */
+#define PSX_FN_Race_LockOnUpdate 0x8007E05Cu
+#define func_8007E05C Race_LockOnUpdate  /* alias */
+
+/* guessed: L1: switch the lock-on target to the next valid car */
+#define PSX_FN_Race_LockOnNext 0x8007E294u
+#define func_8007E294 Race_LockOnNext  /* alias */
+
+/* guessed: nearest car that Race_LockOnValid accepts */
+#define PSX_FN_Race_LockOnPick 0x8007E2F4u
+#define func_8007E2F4 Race_LockOnPick  /* alias */
+
+/* guessed: a car is a valid target: tracked, squared distance <= 0x4D3F63F, not a ghost, within about 45 degrees ahead */
+#define PSX_FN_Race_LockOnValid 0x8007E3F0u
+#define func_8007E3F0 Race_LockOnValid  /* alias */
+
 /* guessed: decomp: fills the 0xF8-byte track path record for a segment */
 #define PSX_FN_Race_TrackPathFill 0x8007E91Cu
 #define func_8007E91C Race_TrackPathFill  /* alias */
@@ -224,6 +292,18 @@
 #define PSX_FN_Race_TrackSegFlags 0x8007F964u
 #define func_8007F964 Race_TrackSegFlags  /* alias */
 
+/* confirmed: weapon record by kind and level: damage = level damage x (0.92 + 0.02 x Aggression); 128 x 1.08 = 138 checked live */
+#define PSX_FN_Race_WeaponCreate 0x80081DA0u
+#define func_80081DA0 Race_WeaponCreate  /* alias */
+
+/* guessed: charge >= cost and the shot timer +0x16 below 1 */
+#define PSX_FN_Race_WeaponReady 0x80082584u
+#define func_80082584 Race_WeaponReady  /* alias */
+
 /* confirmed: stores a pending hit on the target body (+0x30 kind, +0x31 attacker, +0x34 damage); flags 0x10180 block it; traced at 0x80083314 */
 #define PSX_FN_Race_WeaponHit 0x800832D8u
 #define func_800832D8 Race_WeaponHit  /* alias */
+
+/* guessed: weapon +0x0A shot delay = kind row x (0.9 + 0.025 x (8 - Tactical)) */
+#define PSX_FN_Race_WeaponSetDelay 0x8008473Cu
+#define func_8008473C Race_WeaponSetDelay  /* alias */

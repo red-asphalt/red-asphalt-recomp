@@ -402,3 +402,143 @@ name = "Race_TrackSegFlags"
 emit = false
 status = "confirmed"
 note = "(segment +0x02 >> shift) & mask; RA12 port TrackSegFlags"
+
+[[func]]
+pc = 0x80013A20
+name = "RandomSeed"
+emit = false
+status = "guessed"
+note = "seeds the game's random generator and fills the 256-entry table 0x8008A510; RACE calls it with the record's race seed (+0x90)"
+
+[[func]]
+pc = 0x80061210
+name = "Race_EffectStart"
+emit = false
+status = "guessed"
+note = "starts a timed car effect by number (ghost, shield and other pickups); durations in the 12-byte table 0x800865E4"
+
+[[func]]
+pc = 0x80065588
+name = "Race_CarSetup"
+emit = false
+status = "confirmed"
+note = "car body from the 6-int setup (car, upgrade levels): body +0x10 upgrade bits, both weapons by level; written upgrade levels changed the car live"
+
+[[func]]
+pc = 0x80066124
+name = "Race_EngineStep"
+emit = false
+status = "guessed"
+note = "engine revs (body +0x508) by throttle and gear, road speed (+0x468) from revs x gear ratio"
+
+[[func]]
+pc = 0x80066654
+name = "Race_CarSteer"
+emit = false
+status = "confirmed"
+note = "steering; drive flags 0x400 / 0x800 (L2 / R2 with a direction) widen the limit by 14 and start a slide; checked live"
+
+[[func]]
+pc = 0x8006BA10
+name = "Race_PickupCollect"
+emit = false
+status = "guessed"
+note = "track pickups: starts effect kind + 10 (ghost, shield, ...); kind 7 is a hazard"
+
+[[func]]
+pc = 0x8006F704
+name = "Race_HudTimesInit"
+emit = false
+status = "confirmed"
+note = "lap time limit (RACE 0x80086CF4) and target lap (0x80086D30) for the world and track, +6 / +3 s target slack on Sissy Boy / Veteran; checked live"
+
+[[func]]
+pc = 0x8007DE24
+name = "Race_CarWeaponsUpdate"
+emit = false
+status = "guessed"
+note = "per car each frame: lock-on (Race_LockOnUpdate) while laps to go is 1..3, AI fire decisions"
+
+[[func]]
+pc = 0x8007E05C
+name = "Race_LockOnUpdate"
+emit = false
+status = "guessed"
+note = "lock-on state machine in body +0x3C (search, acquire, locked); target slot body +0x40"
+
+[[func]]
+pc = 0x8007E294
+name = "Race_LockOnNext"
+emit = false
+status = "guessed"
+note = "L1: switch the lock-on target to the next valid car"
+
+[[func]]
+pc = 0x8007E2F4
+name = "Race_LockOnPick"
+emit = false
+status = "guessed"
+note = "nearest car that Race_LockOnValid accepts"
+
+[[func]]
+pc = 0x8007E3F0
+name = "Race_LockOnValid"
+emit = false
+status = "guessed"
+note = "a car is a valid target: tracked, squared distance <= 0x4D3F63F, not a ghost, within about 45 degrees ahead"
+
+[[func]]
+pc = 0x800749A4
+name = "Race_LapLimitReset"
+emit = false
+status = "confirmed"
+note = "refills the lap time limit (skull counter 0x80056404) and clears the lap clock; refills seen live at each crossing"
+
+[[func]]
+pc = 0x800749E4
+name = "Race_LapClockUpdate"
+emit = false
+status = "confirmed"
+note = "lap clock, lap time limit tick and time out (race state 4), start-line crossings and record laps (0x80098E14); checked live"
+
+[[func]]
+pc = 0x80074E70
+name = "Race_HudDrawLapLimit"
+emit = false
+status = "guessed"
+note = "draws the skull icon and the seconds left (red; blink below 11)"
+
+[[func]]
+pc = 0x80081DA0
+name = "Race_WeaponCreate"
+emit = false
+status = "confirmed"
+note = "weapon record by kind and level: damage = level damage x (0.92 + 0.02 x Aggression); 128 x 1.08 = 138 checked live"
+
+[[func]]
+pc = 0x80082584
+name = "Race_WeaponReady"
+emit = false
+status = "guessed"
+note = "charge >= cost and the shot timer +0x16 below 1"
+
+[[func]]
+pc = 0x8008473C
+name = "Race_WeaponSetDelay"
+emit = false
+status = "guessed"
+note = "weapon +0x0A shot delay = kind row x (0.9 + 0.025 x (8 - Tactical))"
+
+[[func]]
+pc = 0x80066AA0
+name = "Menus_FrameCounter"
+emit = false
+status = "guessed"
+note = "MENUS frame counter 0x80054B28 (wraps at 0x7FFF); copied to the record's race seed when a race is confirmed"
+
+[[func]]
+pc = 0x80068274
+name = "Menus_RaceRewards"
+emit = false
+status = "confirmed"
+note = "results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live"

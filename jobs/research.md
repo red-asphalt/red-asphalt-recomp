@@ -158,3 +158,78 @@ camera options.
 
 Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
 run.py options.
+
+## RA32 - Game state map: open questions
+
+Answer the open questions listed at the end of
+documentation/06-game-state-map.md with decomp evidence and a live test
+each (watch, write or trace through the debug server): the career's six
+option words and the other unknown record fields, how the points threshold
+and the prizes are chosen, L1 targeting and the L2 / R2 drive flags, the
+body flags that block hits, body +0x45C 0x10 and +0x508, the weapon kinds
+behind the shop's names, the skull counter, and the lap clock, lap count
+and lap bonus timer. The unreached phases move to RA35. Each answer goes
+into the map (Evidence column), `ra_state.h`, `symbols.toml` and the tweak
+panel where useful; questions that stay open say why.
+
+### Status (2026-12-05): Review
+
+Answers in documentation/06-game-state-map.md (pass 7), each from the
+decomp and, where marked, a live probe race (Vanilla, headless, blank test
+memory card; BOMBACK, Jack, L.A. track 1):
+
+- Career record: the six words are car upgrade levels (armor, engine,
+  tires, weapon 1, weapon 2, an unused nitro word); +0x48 nitro count;
+  +0x8C difficulty; +0x90 the race's random seed; +0x06 / +0x07 the
+  two-player and coop flags. Live: armour level 3 gave 1,280 armour,
+  weapon level 3 with Aggression 8 gave Fazer damage 138 (128 x 1.08),
+  nitro count 7 started the race with 7, difficulty 0 lowered the AI
+  armour and moved the target lap from 1:00 to 1:03.
+- Prizes and advancing: prize, EXP and chaos tables by world and rank,
+  2,000,000 points per world, lap bonus = record laps x world rate. Live:
+  three record laps (target written above each lap) paid LAP BONUS 30.
+- Lap timing: the skull counter is the lap time limit (s16, per track,
+  refilled at each crossing); at 0 the car is wrecked and the race ends
+  without results (race state 4). Lap clock with frames, target lap
+  (HUD LAP BONUS) with difficulty slack, record lap count. Live.
+- Body: status flags (wrecked, ghost 210 race frames after a respawn,
+  shield, drain, finished), +0x45C 0x10 = facing backwards (108 of 108
+  samples), +0x508 engine revs and +0x468 road speed (correcting pass 1),
+  L2 / R2 slide and wider steering (live), lock-on fields (code only).
+- Weapons: damage formula (Aggression factor explains 29 vs 30), +0x0A
+  shot delay (live: a shot every 7 race frames), kinds of the six player
+  cars.
+- Fog mode 2 is used by no track: all 25 track files read from the disc
+  image (Neo 4..6 carry the cycling fog entries, no segment selects them).
+- `ra_state.h`, 20 function names in `symbols.toml` (7 confirmed live),
+  tweak panel rows (upgrades, nitro count, difficulty, lap timing, revs,
+  speed cap, status flags); `race_state.py` read the lap limit and the
+  lap clock with the wrong widths (fixed, checked live).
+- Still open: the lock-on was not seen live (no AI car came into range
+  ahead in the probe); the engine and tires upgrade effects; the cash
+  bonus pickups. Phases moved to RA35.
+
+## RA33 - File formats
+
+Document the disc layout (the game's own file table) and the formats of the
+track packs, models, textures and sound banks from the decomp's loaders,
+and add a read-only extractor tool that decodes them from the player's disc.
+Extracted media is written under the build tree and never committed.
+
+## RA34 - Computer-driven cars
+
+How the AI cars drive: the racing line through the segments, speed and
+braking, catch-up (rubber band) behaviour, weapon and nitro use, and how the
+Driving / Aggression / Tactical levels or the difficulty option change it.
+Decomp evidence plus live watches; groundwork for difficulty options.
+
+## RA35 - Menu screens and unreached phases
+
+Drive every menu screen under the tools, explain phases 7, 12, 14..16 and 20
+(routes, or the code that makes them unreachable), and raise the MENUS
+coverage (38.7% reached in RA15) with the screens found.
+
+## RA36 - Naming pass
+
+Name the race code's functions in `symbols.toml`, ranked by how often each
+runs (coverage counts), each name backed by decomp evidence or a live test.

@@ -54,6 +54,11 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Parked (owner, 2026-12-02: the game's 2P is a link-cable mode needing SIO1 link emulation; left out for now) |
 | RA30 | research | Game state map: cars, race state, camera, from decomp evidence | Done (race, career, weapons / kills, game flow, track and segment-flag passes: documentation/06-game-state-map.md; every phase traced or explained from code; segment flags decoded and checked live: walls, sky, fog mode, reverb) |
 | RA31 | research | Chase camera research (distance, height, FOV) | Done (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
+| RA32 | research | Close the game state map's open questions with live tests (career words, targeting, body flags, boost, skull counter, lap clock, weapons) | Review (upgrades, difficulty, prizes, lap timing and time out, body flags, revs, slides, weapon damage and delay: checked in live probe races; fog mode 2 unused on the disc; lock-on code only) |
+| RA33 | research | File formats: disc layout, tracks, models, textures, sound banks; read-only extractor (output never committed) | Ready |
+| RA34 | research | Computer-driven cars: racing line, speed control, catch-up, weapon use | Ready |
+| RA35 | research | Menu screens and the unreached phases (7, 12, 14..16, 20); menu coverage | Ready |
+| RA36 | research | Naming pass over the race code, ranked by calls (symbols.toml) | Ready |
 
 Details and acceptance criteria: [project](jobs/project.md),
 [bridge](jobs/bridge.md), [graphics](jobs/graphics.md),

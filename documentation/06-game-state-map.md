@@ -9,6 +9,9 @@ pause menu and the overlay memory layout. Pass 5 mapped the track data:
 segments, laps, the pit lane, race progress and the fog. Pass 6 finished
 the game flow (attract mode, LOAD GAME, QUIT, the link-cable phases) and
 decoded the segment flags: walls, sky, fog mode and reverb per segment.
+Pass 7 (RA32) closed most open questions: the car upgrade levels and
+difficulty, the prizes, the lap clock, time limit and lap bonus, the body
+status flags, engine revs, steering slides, weapon damage and shot delay.
 
 The same addresses are in [`recomp/src/ra/ra_state.h`](../recomp/src/ra/ra_state.h)
 for native code. Function names are in [`recomp/symbols.toml`](../recomp/symbols.toml),
@@ -43,6 +46,9 @@ Each entry comes from one or more of these, named in the Evidence column:
 - **search**: full 2 MB RAM snapshots searched for a value the HUD showed.
 - **write**: a value written through the debug server and the HUD or view
   changed to match (screenshots).
+- **pass 7**: RA32 probe races (Vanilla, headless, blank test memory card:
+  buy the BOMBACK, pick Jack, race L.A. track 1), with writes before the
+  race and samples during it.
 
 Runs started from a savestate taken at the start of the race, so every
 experiment began from the same frame.
@@ -52,8 +58,8 @@ experiment began from the same frame.
 | Address | Type | Meaning | Evidence |
 | --- | --- | --- | --- |
 | `0x800543A4` | int | Race state, see Game flow | RA20 pause work; RA26 load timeline; flow run; decomp (`Race_ApplyPad` stores 2 on Start) |
-| `0x80054D18` | int | Current lap time in whole seconds; 0 when the lap starts | search (followed the HUD lap clock across eight snapshots) |
-| `0x80056404` | int | HUD skull counter, seconds; about 120 at the start line, then -1 per second | search; write (42 appeared on the HUD) |
+| `0x80054D18` | s8 | Latch of the lap clock's seconds; the lap time limit ticks when the clock's seconds differ from it | search; decomp (`Race_LapClockUpdate`); pass 7 (equal to the clock's seconds in 40 samples) |
+| `0x80056404` | s16 | HUD skull counter: seconds left in this lap (see Lap timing) | search; write (42 appeared on the HUD); pass 7 |
 | `0x80056520` | CarElem * | The car the HUD shows (player 1) | decomp; write (pointing it at an AI car switched rank, nitro and speed on the HUD; the camera stayed) |
 | `0x8005D9A0` | CarElem[7] | Car elements, 0x38 bytes each (RACE overlay BSS) | decomp (`carelem.h`); watch |
 | `0x8005DB28` | CarElem *[7] | Car table; null slot = no car (slot 1 is empty in a six-car race) | decomp; watch |
@@ -211,6 +217,7 @@ Race states (`0x800543A4`) while the phase is 11:
 | 1 | Racing | flow run |
 | 2 | Paused | flow run |
 | 3 | Restarting (pause menu RESTART) | flow run |
+| 4 | Time out: the lap time limit reached 0, the car is wrecked; then 6 and the world menu (phase 3) with no results | pass 7 (written limit 1: 1 -> 4 -> 6, phase 11 -> 3) |
 | 5 | Crossing the finish line | flow run |
 | 8 | Race over; the phase moves to 13 when MENUS has loaded | flow run |
 
@@ -291,6 +298,34 @@ cameo file names (NITCAMEO...) in MENUS. Code that reads these addresses
 must check which overlay is resident (the RACE guard words, as
 `race_state.py` and `presentation.c` do).
 
+## Lap timing
+
+`Race_LapClockUpdate` (RACE `0x800749E4`) runs every race frame: it copies
+the main time stamp into the lap clock, counts the lap time limit down,
+and handles the start-line crossings. A race is four crossings: the first
+(laps to go 4 -> 3) ends the run-up from the grid, then three timed laps.
+
+| Address | Type | Meaning | Evidence |
+| --- | --- | --- | --- |
+| `0x80056444` | u8[4] | Lap clock: +1 minutes, +2 seconds, +3 frames 0..59; cleared at each crossing, frozen while paused | decomp; pass 7 (frames ran 58, 2, 12 .. 56, 0 as the seconds stepped) |
+| `0x80056400` / `0x80056401` | u8 | This track's lap time limit, minutes / seconds, from RACE `0x80086CF4` by world and track (L.A. 2:00, 2:15, 2:30, 1:30, 1:35, 1:55; Hell 1:40 .. 2:45; Neo and Cloud 3:00) | decomp (`Race_HudTimesInit`, `0x8006F704`); pass 7 (2, 0 on L.A. 1) |
+| `0x80056404` | s16 | Seconds left in this lap (the skull counter): limit minutes x 60 + seconds at every crossing (`Race_LapLimitReset`, `0x800749A4`), -1 per clock second | pass 7 (115 at 0:05; refilled at each crossing) |
+| `0x8005640C` / `0x8005640D` | u8 | Target lap, minutes / seconds, shown under LAP BONUS: RACE `0x80086D30` (L.A. 0:57, 1:03, 1:05, 0:48, 0:48, 1:00) plus 6 s on Sissy Boy, 3 s on Veteran | decomp; pass 7 (1:00 on Veteran, 1:03 with difficulty 0 written; the HUD showed LAP BONUS 1:00.00) |
+| `0x80098E14` | s16 | Record laps this race | pass 7 (see below) |
+
+- **Time out:** at 0 seconds left the car's armour is set to 0 (a
+  wreck) and the race state becomes 4; the race ends like QUIT, without
+  results (pass 7). Below 11 the red digits blink. The Arena (world 4)
+  uses the counter only in a two-player versus race, as a 5:00 match
+  clock that decides the winner by kills (decomp).
+- **Record laps and the lap bonus:** a lap whose minutes and seconds are
+  at or under the target counts as a record lap and becomes the new
+  target (the target text flashes red), except in TRIAL. Pass 7 wrote a
+  9-minute target before each crossing: all three timed laps counted
+  (record laps 1, 2, 3), the target became each lap time (1:53, 1:41),
+  and the results showed LAP BONUS 30 (thousands) in Los Angeles.
+- There is no race total time and no best lap kept across races.
+
 ## Track data
 
 The RACE overlay loads the track pack and keeps two pointers (decomp B25):
@@ -334,7 +369,7 @@ reader; its 16 call sites in RACE use these fields:
 | 0 / 1 | Left / right edge closed: the car is tested against that edge plane, and the next-segment walk takes the junction on that side only when the bit is clear | `0x8006C358`, `0x8006D208`, `0x8007816C`, `0x8006C5F8`, `0x80083A84` | decomp; dump: on L.A. track 1 bit 0 is clear only at segments 7 and 242, bit 1 only at 249, 263 and 264, exactly where the pit lane leaves and rejoins |
 | 2 | Draw the sky backdrop | `Race_TrackSkyVisible` (`0x8007F83C`) from `Race_DrawFrame` (`0x8007CFFC`) | write: clearing bits 2 and 3 on every segment turned the sky black; restoring them brought it back |
 | 3 | The same, used instead when the HUD car body +0x45C has 0x10 | `Race_TrackSkyVisible` | decomp |
-| 4..5 | Fog mode: 0 or 3 no fog, 1 fog entry 0, 2 the entry in `0x80054E40`, which steps back and forth through 1..header +0x0C each frame when that byte is nonzero | `Race_RenderFrame` (`0x8007ECFC`) | write: mode 0 on every segment made `FogSet` store distance 0 (`0x80054840`), restored 40,000 |
+| 4..5 | Fog mode: 0 or 3 no fog, 1 fog entry 0, 2 the entry in `0x80054E40`, which steps back and forth through 1..header +0x0C each frame when that byte is nonzero | `Race_RenderFrame` (`0x8007ECFC`) | write: mode 0 on every segment made `FogSet` store distance 0 (`0x80054840`), restored 40,000; disc scan: no segment of any track uses mode 2 (see Fog) |
 | 6..7 | Fog mode when the camera faces back (view 3) | `Race_RenderFrame` | decomp |
 | 8..10 | Reverb mode: 1, 2, 3 select SPU reverb types 3, 4, 2 at depth 0x50, other values off | `Race_TrackReverbUpdate` (`0x8007F5B0`) -> `ReverbModeSet` (`0x8001FB9C`, current mode `0x800547BC`) | watch: driving L.A. track 1 the mode was 1 through segments 156..173, 2 through 174..199, 1 again, 0 elsewhere (1,491 samples agreed with the camera segment's bits, 2 lagged one frame at a boundary); write: modes 1, 2, 3, 0 written to every segment appeared in `0x800547BC` |
 | 11..13 | Reverb mode when the camera faces back | `Race_TrackReverbUpdate` | decomp |
@@ -364,6 +399,20 @@ on L.A. track 1 that starts at 40,000 units (about 26 segments), so it is
 faint. Written values: 2,000 and 300 visibly darkened the side stands;
 the game re-reads the header each frame, so writes to `0x80054840` alone
 do not stick.
+
+Every track on the disc (pass 7: the 25 `T*.TK` files read from the
+image; the file starts with a chunk table, and chunk 0 is the header and
+the segment table exactly as the game holds them, checked against the
+live L.A. track 1):
+
+- Fog mode 1 (entry 0) on most segments; mode 0 (no fog) on all of the
+  Arena, L.A. track 6, and parts of Cloud, Hell 1..3 and Neo 3..6. Fog
+  entry 0's distance is 40,000 (Hell 4..6: 60,000; Neo 1..3: 25,000;
+  Neo 4: 20,000).
+- No segment uses mode 2. Only Neo tracks 4..6 have header +0x0C = 7
+  and their own entries 1..3 (colours 17..19, distances 3,200..34,000),
+  so the cycling fog was prepared there but no segment selects it.
+- Reverb mode 3 appears on one segment each of Hell 6 and Neo 6.
 
 ### What is drawn
 
@@ -399,11 +448,12 @@ draws the next 15 segments' lists (RA24, `src/ra/drawdist.c`).
 
 | Offset | Type | Meaning | Evidence |
 | --- | --- | --- | --- |
-| +0x000 | int | Input flags: 8 fire weapon 1, 0x10 fire weapon 2, 0x100000 nitro | decomp (`Race_ApplyPad`) |
+| +0x000 | u32 | Status and input flags, see Body status flags | decomp; pass 7 |
 | +0x008 | s16 | Armour now | decomp (HUD ratio); write (80 of 320 turned the ARMOR bars red) |
 | +0x00A | s16 | Armour maximum (320 player; 416..848 for the AI cars) | decomp; watch |
 | +0x00C | s16 | Nitro charges | search (4 -> 3 on Circle); write (9 appeared on the HUD) |
 | +0x00E | s16 | Wreck timer: 60 when the car is wrecked, 30 after the respawn spawns, counts down | trace (written by `Race_CarWreck`, `Race_CarWreckUpdate`) |
+| +0x010 | u16 | Upgrade levels in the low bits: armour, engine << 2, tires << 4 | decomp (`Race_CarSetup`, `0x80065588`); pass 7 (low bits 3 with armour level 3) |
 | +0x01C | u8 | Rank, 1 = leader | search (the six cars hold 1..6, player 6; two AI cars swapped during the race) |
 | +0x01D | u8 | Laps to go; drops by one at each start-line crossing (4 -> 3 at the first) | watch |
 | +0x022 | s16 | Segments left to the start line in this lap (the segment's +0x08 distance) | track pass (equals 250 minus the nearest segment for every car, at two times) |
@@ -415,27 +465,72 @@ draws the next 15 segments' lists (RA24, `src/ra/drawdist.c`).
 | +0x032 | s8 | Weapon kind hit by this frame, else -1 | decomp (`Race_CarUpdate`) |
 | +0x033 | s8 | Weapon kind of the last hit | trace (17) |
 | +0x034 | s16 | Pending damage (weapon damage, x1.5 when the weapon's +0x12 is set) | trace (7 = kind 17's damage); decomp |
-| +0x040 | s8 | Target slot for L1 (decomp: lane); -1 for the BOMBACK, where L1 then does nothing | watch (stayed -1 through six L1 presses); decomp |
+| +0x038 | u8 | Weapon 1 locks on: kind table +0x06 of weapon 1 (1 for kinds 0, 3, 7) | decomp (`Race_CarSetup`); pass 7 (0 for the BOMBACK) |
+| +0x03C | int | Lock-on state: 0 search, 1 and 2 acquiring (+0x44, +0x42 count down), 3 locked | decomp (`Race_LockOnUpdate`, `0x8007E05C`) |
+| +0x040 | s8 | Lock-on target slot (decomp: lane), -1 none; L1 moves it to the next valid car | decomp; watch (-1 with the BOMBACK's weapons) |
 | +0x360 | CarDrive | Drive block (control bytes +0x1C2..+0x1C6, gear at +0x1AA) | decomp |
-| +0x466 | s16 | Speed; the HUD shows `speed * 360000 / 369600` | decomp; watch (raw 163, HUD 158) |
-| +0x468 | s16 | Engine revs: rise with throttle, fall when coasting | watch |
+| +0x45C | u32 | 0x10: the car faces backwards along the track (forward vector against the segment's direction; player 1's car, not while sliding); switches the sky test to segment flag bit 3 | decomp (`Race_CarUpdate`); pass 7 (car circling: the bit matched the computed heading in 108 of 108 samples) |
+| +0x466 | s16 | Speed; the HUD shows `speed * 360000 / 369600`; about two thirds of +0x468 | decomp; watch (raw 163, HUD 158); pass 7 (166 at road speed 250) |
+| +0x468 | s16 | Road speed: revs x the gear's ratio, up to +0x506 (earlier listed as revs) | decomp (`Race_EngineStep`, `0x80066124`); pass 7 (rose steadily through the gears to 250) |
 | +0x47C | int[3] | World position x, y, z | decomp; watch (z grows driving forward) |
 | +0x48C | int[3] | Position copy (decomp: motion) | decomp; watch |
 | +0x4B4 | int[3] | Forward unit vector (4096 = 1.0) | decomp (radar) |
 | +0x4D4 | int[3] | Side unit vector | decomp (radar) |
-| +0x506 | s16 | Engine gauge maximum (250) | decomp |
+| +0x506 | s16 | Revs and road speed cap (250); the HUD gauges are percentages of it | decomp; pass 7 |
+| +0x508 | s16 | Engine revs (decomp: boost): rise in each gear, recomputed at a gear change | decomp; pass 7 (245 in gear 0, 232 after the shift to 1, 250 at the top in gear 4) |
 | +0x50A | u8 | Gear 0..4 (drive block +0x1AA) | watch (0 -> 4 accelerating, back to 0 after a crash); decomp |
+| +0x51A | s16 | Steering limit (120); L2 / R2 with a direction widen it by 14 | decomp (`Race_CarSteer`, `0x80066654`); pass 7 (steering reached -134 with L2, -120 without) |
+| +0x51C | s16 | Steering now | pass 7 |
+
+### Body status flags (+0x000)
+
+| Bit | Meaning | Evidence |
+| --- | --- | --- |
+| 0x2 | Wrecked (armour reached 0), cleared at the respawn | trace; pass 7 |
+| 0x8 / 0x10 | Fire weapon 1 / 2 this frame | decomp (`Race_ApplyPad`) |
+| 0x40 | Pickup kind 3: weapon 1's kind swapped for 210 frames | decomp (`0x800640F4`) |
+| 0x80 | Ghost: drawn translucent, cannot be hit or locked on; 210 race frames after every respawn, or a pickup | decomp (`Race_EffectStart`, `0x80061210`); pass 7 (armour written 0: 0x402 while wrecked, then 0x80 for 418 vertical blanks, 7 s) |
+| 0x100 | Shield pickup, 210 frames: cannot be hit; an extra model on the car | decomp |
+| 0x200 | Pickup kind 6, 210 frames (ramming) | decomp |
+| 0x400 | Respawning; ends every pickup timer | decomp; pass 7 |
+| 0x2000 | Armour -1 per frame, 30..90 frames, after a hit by weapon kind 14 or 19 | decomp |
+| 0x10000 | Finished (laps to go reached 0): no hits, no damage, grey, auto-brake | decomp |
+| 0x100000 | Nitro this frame | decomp |
+
+`Race_WeaponHit` ignores a car with any of 0x10180 (ghost, shield,
+finished). The HUD shows icons for 0x40, 0x80, 0x100 and 0x200.
 
 ## Weapon record (RaceWeapon, 0x80 bytes)
 
 | Offset | Type | Meaning | Evidence |
 | --- | --- | --- | --- |
 | +0x00 | int | Weapon kind (row of the 20-row table `0x80087870`) | decomp; watch (player: kinds 5 and 13) |
-| +0x08 | u16 | Damage per hit (Fazer 29 / 30, kind 12: 75, kind 17: 7, Optical 0) | trace (kind 17 took 7 armour); decomp (`Race_WeaponHit`) |
-| +0x0A | s16 | Called ammo in the decomp; 5..31 by kind, unchanged when firing | watch |
+| +0x08 | u16 | Damage per hit: the kind's damage for the weapon level x (0.92 + 0.02 x the owner's Aggression), truncated | decomp (`Race_WeaponCreate`, `0x80081DA0`); trace (kind 17 took 7 armour); pass 7 (Fazer level 3, Aggression 8: 128 x 1.08 = 138) |
+| +0x0A | s16 | Shot delay in race frames (decomp: ammo): kind row x (0.9 + 0.025 x (8 - Tactical)) | decomp (`0x8008473C`); pass 7 (Fazer 7: a shot every 14 vertical blanks with Square held) |
 | +0x13 | s8 | Charge 0..100: drops by the cost when fired, then refills about 17 per second | watch (Triangle fired kind 13: 100 -> 15, then back up; Square's Fazer refilled 95 -> 96) |
 | +0x14 | s8 | Charge cost per use (Fazer 5, kind 12: 25, Optical 100) | watch |
+| +0x16 | s16 | Shot timer: set to +0x0A at a shot, counts down; the weapon fires again below 1 with charge >= cost | decomp (`Race_WeaponReady`, `0x80082584`); pass 7 |
 | +0x20 | s8 | Owner's car slot | watch (equals the car's slot for every record) |
+
+The Fazer's 29 for the player and 30 for the AI cars is the Aggression
+factor: level 0 damage 32, Jack's Aggression 0 gives 29.4, the L.A. AI
+cars' Aggression 1 gives 30.08.
+
+Weapon kinds of the six player cars (CAR_EQ_1 records, names from MENUS
+`0x80076FBC` / `0x80076FD4`; decomp and the disc's table, read in pass 7):
+
+| Car | Weapon 1 | Weapon 2 |
+| --- | --- | --- |
+| BOMBACK | 5 Fazer | 13 Optical |
+| TIGER | 1 Trident | 12 Spin Cycle |
+| AZTEK | 3 Predator | 10 Plasma |
+| HFALCON | 0 Daraq | 14 Missiles |
+| TORMENT | 6 Matter | 15 Masters |
+| NITEMARE | 7 Judgment | 16 Knight |
+
+Kinds 2, 4, 8, 9, 11, 17 and 19 belong to AI cars only; kind 18 follows
+Matter. The weapons that lock on are Daraq, Predator and Judgment (kind
+table +0x06).
 
 The BOMBACK's shop page lists its weapons package as "Fazer, Optical":
 weapon 1 is kind 5 (Fazer), weapon 2 kind 13 (Optical, no damage; it spends
@@ -543,11 +638,19 @@ and the one in the test save:
 | Fire weapon 1 | Square | decomp; trace (Fazer charge dropped and refilled) |
 | Fire weapon 2 | Triangle | decomp; watch (weapon 2 fired) |
 | Nitro | Circle | decomp; watch (nitro 4 -> 3) |
-| Next target, when the car has one (`func_8007E294`, body +0x40) | L1 | decomp; watch (no effect with the BOMBACK's weapons) |
-| With Left / Right: drive flags 0x400 / 0x800 | L2 / R2 | decomp |
+| Next lock-on target (`Race_LockOnNext`, `0x8007E294`), with a weapon that locks on | L1 | decomp; watch (no effect with the BOMBACK's weapons) |
+| With Left / Right: a sharper turn (limit +14) that starts a slide (drive bits 4 and 8, tyre screech); the AI uses the same flags | L2 / R2 | decomp (`Race_CarSteer`); pass 7 (at speed 150: slide bits set in 2 of 2 tries with L2, 0 of 2 without) |
 | Camera view | Select | decomp; watch (view toggled) |
 | Pause | Start | decomp; RA20 |
 | Steer | Left / Right | decomp |
+
+Lock-on (decomp, `Race_LockOnUpdate`): while laps to go is 1..3, a car
+whose weapon 1 locks on picks the nearest car that is tracked, within a
+squared distance of 0x4D3F63F, not a ghost, and within about 45 degrees
+ahead; after the acquire counts it is locked and the shot homes on it.
+Pass 7 forced +0x38 to 1 on the BOMBACK and drove for 60 s after the
+first crossing, but no car passed the range and angle test while sampled,
+so the lock itself was not seen live.
 
 Presets 0..4 are digital layouts; 5..10 leave accelerate and brake unmapped
 (analog wheel and pad layouts).
@@ -579,6 +682,7 @@ screen and after it); **screen** = the value matched what a screen showed.
 | --- | --- | --- | --- | --- |
 | +0x00 | - | int | World: 0 Los Angeles, 1 Hell, 2 Neo, 3 Cloud, 4 Arena (the damage code special-cases 4) | RA03 (the files each world's races load: LADR / HELLDR / NEODR / CLOUDDR / TRINITY) |
 | +0x04 | - | s16 | Track within the world, 0..5 (T1..T6); advances to the next track when the results screens are left | race; RA03 (a demo record with track 0..5 loaded T1..T6.TK) |
+| +0x06 / +0x07 | - | u8 | Two-player (link cable) and cooperative flags; versus (two-player, not cooperative) loads CAR_EQ_2 and adds per-kind weapon damage | decomp (debug screen labels "2 Player", "Coop") |
 | +0x0C | +0x00 | u16 | Cash in thousands (150 at the start, 50 after buying the $100,000 car, 120 after a $50,000 prize and a $20,000 lap bonus) | route; race; screen (CASH 150,000) |
 | +0x0E | +0x02 | u16 | Experience points (5 at the start, 8 after a race that paid 3) | race; screen (EXPERIENCE POINTS 5); decomp (spent by `Menus_StatUpgradeBuy`) |
 | +0x10 | +0x04 | u8 | Driving level 0..8 (screen shows level + 1) | route; screen; decomp |
@@ -591,7 +695,34 @@ screen and after it); **screen** = the value matched what a screen showed.
 | +0x1F | +0x13 | u8 | Pause menu RADAR option: radar shows every car on the track when nonzero (0 by default) | decomp (`Race_HudFill`, `Race_PauseMenuInput`); write (1 put the out-of-range AI cars on the radar) |
 | +0x24 | +0x18 | int | Driver; -1 = none (0 = Handsome Jack Bloodwheel) | route; screen |
 | +0x2C | +0x20 | int | Owned car; -1 = none (0 = BOMBACK) | route; screen |
-| +0x30 | +0x24 | int[6] | Six option words, probably the car upgrade levels (0 in a new career; the demos carry 3, 3, 3, 3, 3, 0, and the shop text names three levels per part) | decomp; demo files |
+| +0x30 | +0x24 | int[6] | Car upgrade levels 0..3, see Upgrades (0 in a new career; the demos carry 3, 3, 3, 3, 3, 0) | decomp; demo files; pass 7 |
+| +0x48 | +0x3C | int | Nitro count: 4 at the start, +1 per shop purchase up to 10; a race starts with it and writes back what is left | decomp; pass 7 (7 written: the race started with NITRO 7) |
+| +0x8C | - | u8 | Difficulty: 0 Sissy Boy, 1 Veteran (new career), 2 Death Wish | decomp; pass 7 (1 in a new career; 0 written: target lap +6 s, AI armour lower) |
+| +0x90 | - | int | Race seed: the MENUS frame counter (`0x80054B28`, wraps at 0x7FFF) when a race is confirmed; RACE seeds the random table with it (`RandomSeed`, `0x80013A20`) | decomp; pass 7 (0x3B7D after a race) |
+| +0x95 | - | u8 | Failed attempts at a world's last track (Veteran and Death Wish; 3 ends the game) | decomp |
+
+### Upgrades
+
+The debug screen (MENUS `0x8006B35C`) names the six words Armor, Eng,
+Tires, OWeap, DWeap and Nitros. The car shop raises a level 0 -> 3; the
+price per car, part and level is in MENUS `0x80077018` (BOMBACK, in
+thousands: armour 20 / 30 / 40, engine 40 / 50 / 60, tires 25 / 35 / 45,
+weapon 1 25 / 40 / 55, weapon 2 15 / 25 / 35, a nitro 10). The race
+setup (`Race_CarSetup`, `0x80065588`) reads them when the race loads:
+
+| Word | Part | In the race | Evidence |
+| --- | --- | --- | --- |
+| 0 | Armor | Armour maximum = the car's armour byte for the level x 16 (BOMBACK 320 / 640 / 960 / 1280; x1.5 in the Arena) | pass 7 (level 3 written in the world menu: armour 1280 / 1280) |
+| 1 | Engine | 0.7 x the car's engine value for the level, into the drive parameters | decomp |
+| 2 | Tires | Grip and steering values (body +0x511, +0x518, +0x51A) | decomp |
+| 3 | OWeap | Weapon 1's level (damage, cost, recharge) | pass 7 (level 3: Fazer damage 138) |
+| 4 | DWeap | Weapon 2's level | decomp |
+| 5 | Nitros | Unused (the shop's nitro row changes +0x48 instead) | decomp |
+
+The AI cars get armour, engine and tires = the difficulty, and weapon
+levels from a world and track table plus the difficulty: with difficulty
+0 written, four of the five AI cars started with less armour (320 instead
+of 640, 528 instead of 848; pass 7).
 
 Picking a driver writes the driver's starting levels (Jack: Driving 2,
 Aggression 0, Tactical 1, shown as 3 / 1 / 2).
@@ -621,6 +752,26 @@ HIROWIN, JACKLWIN, MOTORWIN, THULAWIN, JUNKWIN), the cars (BOMBACK, TIGER,
 AZTEK, HFALCON, TORMENT, NITEMARE and others) and the worlds (Los Angeles,
 NEO, HELL, CLOUD, ARENA).
 
+### Prizes and advancing
+
+`Menus_RaceRewards` (MENUS `0x80068274`) pays the race by rank (only the
+first three places are paid) and world:
+
+| Reward | Rule | Los Angeles | Evidence |
+| --- | --- | --- | --- |
+| Cash prize, thousands | MENUS table `0x80076EE8` [world x 3 + rank - 1] | 50 / 40 / 30 | decomp; race (50 for 1st); pass 7 (0 for 5th) |
+| EXP | `0x80054B78` | 3 / 2 / 1 | decomp; race |
+| Chaos points | `0x80054B84` [rank] + 25,000 per kill - 25,000 per death | 500,000 / 400,000 / 300,000 | decomp; RA30 weapons pass (3 kills, 2 deaths: 25,000 more) |
+| Lap bonus, thousands | record laps x MENUS `0x80076F08` [world] | 10 per record lap (Hell 15, Neo 20, Cloud 25) | pass 7 (3 record laps: LAP BONUS 30, cash 50 -> 95 with a 15 cash bonus) |
+| Cash bonus, thousands | `0x80098E0C`, raised during the race by `0x80086828` [world] per pickup | 5 per pickup | decomp; pass 7 (15) |
+
+POINTS NEEDED TO ADVANCE is 2,000,000 per world (0 for the Arena) minus
+the world's chaos points (profile +0x0C); pass 7's 5th place showed
+2,000,000. After a world's last track, enough points open the next world;
+otherwise Veteran and Death Wish take the cash and the world's points and
+count a failed attempt (record +0x95; three end the game, phase 16), and
+the world starts again (decomp).
+
 ## Results screen
 
 After a race the results screen (MENUS) counts each row up to its value,
@@ -647,13 +798,14 @@ NEXT WORLD, TRIAL, RACE). The kill and death counts come from the race
 
 ## Corrections to the decomp's labels
 
-The live runs disagree with three decomp labels. These are worth reporting to
+The live runs disagree with these decomp labels. These are worth reporting to
 the decomp project:
 
 - `race_800675BC.c` calls body +0x468 `hp` and its HUD percentage `health`.
-  It behaves as engine revs (rises with throttle, falls when coasting, about
-  0 at rest). Armour is body +0x008 / +0x00A, which the same function turns
-  into its `ratio` value.
+  It is the road speed (pass 7; RA30 pass 1 had listed it as engine revs),
+  and body +0x508, called `boost`, is the engine revs. Armour is body
+  +0x008 / +0x00A, which the same function turns into its `ratio` value.
+- RaceWeapon +0x0A, called `ammo`, is the delay between shots (pass 7).
 - The profile's +0x02 (record +0x0E) is called `cash` in the B31 notes.
   It is the experience points: the stat shop spends it, and it went
   5 -> 8 when the results screen paid 3 EXP. POINTS. Cash is +0x00, in
@@ -664,20 +816,12 @@ the decomp project:
 
 ## Open questions
 
-- Career: the six option words (+0x30; the shop text lists upgrade
-  categories with three named levels each, likely what they count), header +0x07 / +0x8C, profile
-  +0x3C (4 for player 1), how the points threshold and the prizes are
-  chosen.
-- L1 with a weapon that sets a target (+0x40), and the L2 / R2 drive flags.
-- Phases 7, 12, 14..16 and 20 (no route found) and the link phases 6, 18,
-  19, which need a link cable (see Game flow).
-- Which body flag +0x45C 0x10 is (it switches the sky test to bit 3), and
-  which tracks use fog mode 2 (the cycling entries 1..3).
-- Kind numbers for the other weapon names in the shop text; what makes
-  the player's Fazer 29 and an AI car's 30; the record's +0x0A.
-- Body flag bits 0x80 / 0x100 / 0x10000 (they block hits; 0x10000 also
-  blocks damage), probably the respawn grace and shields.
-- Body +0x508: a second engine value that also rises with throttle, scaled
-  by +0x506 in the HUD record (the decomp calls it `boost`).
-- The skull counter's meaning (it resets to about 120 at the start line).
-- The lap clock's fraction of a second, the lap count and the lap bonus timer.
+- The lock-on itself was not seen live (see Controls): it needs a car
+  with Daraq, Predator or Judgment, or a test that brings an AI car into
+  range ahead.
+- The engine and tires upgrades: which drive parameters they set, and
+  how much faster or grippier each level is.
+- The cash bonus pickups: where on the track they are and what calls the
+  bonus routine (an indirect call).
+- Phases 7, 12, 14..16 and 20, and the link phases 6, 18 and 19: moved to
+  RA35 (menu screens and unreached phases).

@@ -35,7 +35,7 @@
 /* ---- The game's own file table (main data; FileFind 0x80023EE0) --------- */
 #define RA_FILE_TABLE        0x80049260u /* {char name[16]; u32 lba; u32 size;}, 0x18 bytes each */
 #define RA_FILE_DIR_FIRST    0x80049218u /* s16[34]: first file index per directory */
-#define RA_RACE_STATE        0x800543A4u /* int: 6 loading, 0 flyover, 1 racing, 2 paused, 3 restarting, 5 finish, 8 over */
+#define RA_RACE_STATE        0x800543A4u /* int: 6 loading, 0 flyover, 1 racing, 2 paused, 3 restarting, 4 time out, 5 finish, 8 over */
 #define RA_RACE_STATE_PAUSED 2u
 #define RA_RACE_STATE_RESTART 3u
 #define RA_VOLUME_EFFECTS    0x80054398u /* u16: 0..127 */
@@ -55,8 +55,12 @@
 #define RA_PAUSE_CURSOR      0x80056498u /* int: 0 CONTINUE 1 RESTART 2 VOLUME 3 RADAR 4 INDICATORS 5 TUNE 6 QUIT */
 
 /* ---- Race globals (RACE overlay unless noted) --------------------------- */
-#define RA_LAP_SECONDS       0x80054D18u /* int: current lap time, whole seconds; 0 at the line */
-#define RA_SKULL_COUNTDOWN   0x80056404u /* int: HUD skull counter, seconds; about 120 at the line */
+#define RA_LAP_SECONDS       0x80054D18u /* s8: latch of the lap clock's seconds (the lap time limit ticks when it changes) */
+#define RA_LAP_TIME_LEFT     0x80056404u /* s16: HUD skull counter: seconds left in this lap; refilled at the line, at 0 time out */
+#define RA_LAP_LIMIT_MIN     0x80056400u /* u8: this track's lap time limit, minutes (+1: seconds; L.A. 1: 2:00) */
+#define RA_LAP_CLOCK         0x80056444u /* u8[4]: +1 minutes, +2 seconds, +3 frames 0..59; cleared at the line */
+#define RA_LAP_TARGET_MIN    0x8005640Cu /* u8: target lap (HUD LAP BONUS) minutes, +1 seconds; a lap at or under it is a record */
+#define RA_RECORD_LAPS       0x80098E14u /* s16: record laps this race (LAP BONUS = count x world rate) */
 #define RA_HUD_CAR           0x80056520u /* struct CarElem *: the car the HUD shows (player 1) */
 #define RA_CAR_ELEMS         0x8005D9A0u /* struct CarElem[7], stride 0x38 (RACE overlay BSS) */
 #define RA_CAR_ELEM_SIZE     0x38u
@@ -76,7 +80,16 @@
 #define RA_ELEM_BODY         0x34u /* void *: the car body (below) */
 
 /* ---- Car body (elem +0x34, about 0x6F0 bytes, heap) --------------------- */
-#define RA_BODY_FLAGS        0x000u /* int: input flags (8 fire, 0x10 alt fire, 0x100000 nitro) */
+#define RA_BODY_FLAGS        0x000u /* u32: state and input flags below */
+#define RA_BODYF_WRECKED     0x00000002u /* armour reached 0; cleared at the respawn */
+#define RA_BODYF_FIRE1       0x00000008u /* fire weapon 1 this frame */
+#define RA_BODYF_FIRE2       0x00000010u /* fire weapon 2 this frame */
+#define RA_BODYF_GHOST       0x00000080u /* 210 race frames (7 s) after a respawn or pickup: translucent, no hits, no lock-on */
+#define RA_BODYF_SHIELD      0x00000100u /* shield pickup, 210 race frames: no hits */
+#define RA_BODYF_RESPAWNING  0x00000400u /* set while a wreck respawns; ends pickup timers */
+#define RA_BODYF_DRAIN       0x00002000u /* armour -1 per frame (hit by weapon kinds 14 / 19) */
+#define RA_BODYF_FINISHED    0x00010000u /* laps to go reached 0: no hits, no damage, auto-brake */
+#define RA_BODYF_NITRO       0x00100000u /* nitro this frame */
 #define RA_BODY_ARMOUR       0x008u /* s16: armour now (HUD ARMOR bars) */
 #define RA_BODY_ARMOUR_MAX   0x00Au /* s16: armour maximum (320 on the test car) */
 #define RA_BODY_NITRO        0x00Cu /* s16: nitro charges (HUD NITRO) */
@@ -91,24 +104,32 @@
 #define RA_BODY_HIT_ATTACKER 0x031u /* s8: attacker's car slot of the last hit */
 #define RA_BODY_LAST_KIND    0x033u /* s8: weapon kind of the last hit */
 #define RA_BODY_HIT_DAMAGE   0x034u /* s16: pending damage */
-#define RA_BODY_TARGET       0x040u /* s8: L1 target slot (decomp: lane), -1 none */
+#define RA_BODY_UPGRADES     0x010u /* u16: armour | engine << 2 | tires << 4 upgrade levels (low bits) */
+#define RA_BODY_LOCK_ON      0x038u /* u8: weapon 1 locks on (kind table +0x06: kinds 0, 3, 7) */
+#define RA_BODY_LOCK_STATE   0x03Cu /* int: 0 search, 1 / 2 acquiring, 3 locked */
+#define RA_BODY_TARGET       0x040u /* s8: lock-on target slot (L1 picks the next), -1 none */
+#define RA_BODY_BACKWARDS    0x45Cu /* u32: 0x10 = the car faces backwards along the track (player 1 only) */
 #define RA_BODY_DRIVE        0x360u /* CarDrive block (race.h) */
-#define RA_BODY_SPEED        0x466u /* s16: speed; HUD shows speed * 360000 / 369600 */
-#define RA_BODY_ENGINE       0x468u /* s16: engine revs (rises with throttle) */
+#define RA_BODY_SPEED        0x466u /* s16: speed; HUD shows speed * 360000 / 369600; about 2/3 of road speed */
+#define RA_BODY_ROAD_SPEED   0x468u /* s16: road speed = revs x gear ratio, capped by RA_BODY_ENGINE_MAX */
 #define RA_BODY_POS          0x47Cu /* int[3]: world position x, y, z */
 #define RA_BODY_POS_PREV     0x48Cu /* int[3]: position copy (decomp: motion) */
 #define RA_BODY_FORWARD      0x4B4u /* int[3]: forward unit vector (4096 = 1.0) */
 #define RA_BODY_SIDE         0x4D4u /* int[3]: side unit vector */
-#define RA_BODY_ENGINE_MAX   0x506u /* s16: engine gauge maximum (250 on the test car) */
+#define RA_BODY_ENGINE_MAX   0x506u /* s16: revs and road speed cap (250 on the test car) */
+#define RA_BODY_REVS         0x508u /* s16: engine revs (decomp: boost); recomputed at each gear change */
+#define RA_BODY_STEER_LIMIT  0x51Au /* s16: steering limit (L2 / R2 with a direction widen it by 14) */
+#define RA_BODY_STEER        0x51Cu /* s16: steering now */
 #define RA_BODY_GEAR         0x50Au /* u8: gear, 0 .. 4 */
 
 /* ---- Live weapon record (RaceWeapon, 0x80 bytes, 15 at RACE 0x80059808) - */
 #define RA_WEAPONS           0x80059808u
 #define RA_WEAPON_TYPE       0x00u /* int: weapon kind, row of D_80087870[20] */
 #define RA_WEAPON_DAMAGE     0x08u /* u16: damage per hit (x1.5 when +0x12 is set) */
-#define RA_WEAPON_AMMO       0x0Au /* s16: decomp name; 5..31 by kind, unchanged when firing */
+#define RA_WEAPON_DELAY      0x0Au /* s16: race frames between shots (decomp: ammo); kind row x Tactical factor */
 #define RA_WEAPON_CHARGE     0x13u /* s8: 0 .. 100; drops by the cost when fired, recharges */
 #define RA_WEAPON_COST       0x14u /* s8: charge per use (Fazer 5, Optical 100) */
+#define RA_WEAPON_TIMER      0x16u /* s16: set to the delay at a shot, counts down; fires again below 1 */
 #define RA_WEAPON_OWNER      0x20u /* s8: owner's car slot */
 
 /* ---- Kills and deaths (main BSS) ---------------------------------------- */
@@ -162,6 +183,10 @@
 #define RA_REC_TRACK         0x04u /* s16: track in the world, 0..5 (T1..T6); next one after a race */
 #define RA_REC_PROFILE_P1    0x0Cu /* profile of player 1 (MENUS pointer 0x80054B2C) */
 #define RA_REC_PROFILE_P2    0x4Cu /* profile of player 2, same layout */
+#define RA_REC_TWO_PLAYER    0x06u /* u8: link-cable two-player race */
+#define RA_REC_COOP          0x07u /* u8: two-player cooperative (else versus) */
+#define RA_REC_DIFFICULTY    0x8Cu /* u8: 0 Sissy Boy, 1 Veteran, 2 Death Wish */
+#define RA_REC_RACE_SEED     0x90u /* int: random seed for the next race (menu frame counter at RACE) */
 #define RA_PROF_CASH_K       0x00u /* u16: cash in thousands (150 at the start) */
 #define RA_PROF_EXP          0x02u /* u16: experience points (5 at the start) */
 #define RA_PROF_DRIVING      0x04u /* u8: Driving level 0..8 (screen shows +1) */
@@ -174,7 +199,8 @@
 #define RA_PROF_RADAR_ALL    0x13u /* u8: pause menu RADAR option: radar shows every car (checked live) */
 #define RA_PROF_DRIVER       0x18u /* int: driver, -1 none (0 Handsome Jack Bloodwheel) */
 #define RA_PROF_CAR_OWNED    0x20u /* int: owned car, -1 none (0 BOMBACK) */
-#define RA_PROF_OPTIONS      0x24u /* int[6]: probably car upgrade levels (demos: 3,3,3,3,3,0) */
+#define RA_PROF_UPGRADES     0x24u /* int[6]: car upgrade levels 0..3: armor, engine, tires, weapon 1, weapon 2, (nitro row, unused) */
+#define RA_PROF_NITROS       0x3Cu /* int: nitro count (4 at the start, max 10); a race spends it */
 
 /* ---- Results screen (MENUS phase; RACE pointers live here during a race) -- */
 #define RA_RES_CASH_PRIZE_K  0x80056288u /* int: CASH PRIZE shown, thousands */

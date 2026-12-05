@@ -20,11 +20,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rdbg  # noqa: E402
 
-RACE_STATE, LAP_SECONDS, SKULL = 0x800543A4, 0x80054D18, 0x80056404
+RACE_STATE, LAP_CLOCK, LAP_LIMIT = 0x800543A4, 0x80056444, 0x80056404
 HUD_CAR, CAR_TABLE, CAMERA = 0x80056520, 0x8005DB28, 0x800999F0
 RACE_INPUT_FN = 0x8007D764
 RACE_GUARD = (0x93820A8E, 0x27BDFFC8, 0xAFB40030, 0x3C148005)  # RACE resident
-STATES = {1: "racing", 2: "paused", 5: "over", 6: "over"}
+STATES = {1: "racing", 2: "paused", 4: "time out", 5: "over", 6: "over"}
 
 
 class Game:
@@ -46,8 +46,10 @@ def snapshot(g: Game) -> str:
     if struct.unpack("<4I", g.rd(RACE_INPUT_FN, 16)) != RACE_GUARD:
         return f"frame {g.frame()}: not in a race (RACE overlay not resident)"
     state = g.u32(RACE_STATE)
+    clock = g.rd(LAP_CLOCK, 4)              # +1 minutes, +2 seconds, +3 frames (0..59)
+    left = struct.unpack("<h", g.rd(LAP_LIMIT, 2))[0]
     out = [f"frame {g.frame()}  state {state} ({STATES.get(state, '?')})  "
-           f"lap time {g.u32(LAP_SECONDS)} s  skull {g.u32(SKULL)}"]
+           f"lap {clock[1]}:{clock[2]:02d}.{clock[3]:02d}  time left {left} s"]
     hud = g.u32(HUD_CAR)
     out.append(" slot  who     rank laps-to-go armour   nitro speed gear  position (x, y, z)")
     for slot, elem in enumerate(struct.unpack("<7I", g.rd(CAR_TABLE, 28))):
@@ -66,7 +68,7 @@ def snapshot(g: Game) -> str:
     hb = g.rd(g.u32(hud + 0x34), 0x30)
     for n, off in (("weapon 1", 0x28), ("weapon 2", 0x2C)):
         w = g.rd(struct.unpack_from("<I", hb, off)[0], 0x20)
-        out.append(f" {n}: kind {struct.unpack_from('<i', w, 0)[0]}, ammo "
+        out.append(f" {n}: kind {struct.unpack_from('<i', w, 0)[0]}, shot delay "
                    f"{struct.unpack_from('<h', w, 0x0A)[0]}, charge {struct.unpack_from('<b', w, 0x13)[0]}")
     cam = g.rd(CAMERA, 0x1C0)
     out.append(f" camera: view {'chase' if cam[0] == 1 else 'bumper' if cam[0] == 0 else cam[0]}, "
