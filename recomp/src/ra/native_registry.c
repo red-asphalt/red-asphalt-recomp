@@ -56,6 +56,15 @@ enum {
 #include "native/ports.def"
 #undef RA_PORT
 
+/* A port is registered at this address (callee recorders skip those:
+ * ra_native_enter records them itself). */
+static int port_registered(uint32_t addr)
+{
+    for (int i = 0; i < RA_PORT_COUNT; i++)
+        if (s_enabled[i] && ((s_ports[i].address ^ addr) & 0x1FFFFFFFu) == 0u) return 1;
+    return 0;
+}
+
 static int selected(const RANativePort *p, const char *spec)
 {
     if (spec && !strcmp(spec, "everything"))
@@ -117,6 +126,12 @@ void ra_native_register_all(void)
         s_enabled[i] = 1;
         on++;
     }
+    if (s_check_every) {
+        /* Callee recorders exist only in check runs: in normal play an
+         * RA_PORT_CALLS port's ra_call is a plain guest call. */
+        ra_callrec_init();
+        ra_callrec_register_callees(port_registered);
+    }
     psx_mod_register_command("ra_native", stats_command);
     ra_log("native ports: %d of %d enabled%s", on, RA_PORT_COUNT,
            s_check_every ? " (differential check on)" : "");
@@ -126,10 +141,15 @@ int ra_native_enter(const RANativePort *port, struct CPUState *cpu)
 {
     const int idx = (int)(port - s_ports);
     RANativeStats *st = &s_stats[idx];
+    /* Reached as a callee while another port's original is being recorded
+     * (callrec.c): record it, or let the original run when nested. */
+    if (ra_callrec_recording())
+        return ra_callrec_callee(cpu, port->address);
     st->calls++;
-    if (s_check_every && (port->flags & RA_PORT_PURE) &&
+    if (s_check_every && (port->flags & (RA_PORT_PURE | RA_PORT_CALLS)) &&
         (st->calls <= s_check_warmup || (st->calls % s_check_every) == 0)) {
-        return ra_diffcheck_run(port, st, cpu);
+        return (port->flags & RA_PORT_CALLS) ? ra_callrec_run(port, st, cpu)
+                                             : ra_diffcheck_run(port, st, cpu);
     }
     if (port->fn(cpu)) {
         st->handled++;
@@ -153,19 +173,26 @@ void ra_native_write_report(void)
         const RANativeStats *s = &s_stats[i];
         const double avg = s->orig_cycles_samples ?
             (double)s->orig_cycles_total / (double)s->orig_cycles_samples : 0.0;
+        const double self = s->orig_cycles_samples ?
+            (double)(s->orig_cycles_total - s->callee_cycles_total) / (double)s->orig_cycles_samples : 0.0;
         fprintf(f,
             "  {\"unit\": \"%s\", \"address\": \"0x%08X\", \"name\": \"%s\", \"decomp_source\": \"%s\","
             " \"enabled\": %s, \"credit\": %u, \"calls\": %" PRIu64 ", \"handled\": %" PRIu64
             ", \"declined\": %" PRIu64 ", \"checked\": %" PRIu64 ", \"check_match\": %" PRIu64
             ", \"check_diverged\": %" PRIu64 ", \"check_declined\": %" PRIu64
-            ", \"original_cycles\": {\"samples\": %" PRIu64 ", \"min\": %u, \"avg\": %.1f, \"max\": %u}}%s\n",
+            ", \"check_skipped\": %" PRIu64 ", \"calls_recorded\": %" PRIu64
+            ", \"original_cycles\": {\"samples\": %" PRIu64 ", \"min\": %u, \"avg\": %.1f, \"max\": %u"
+            ", \"self_avg\": %.1f}}%s\n",
             p->unit, (unsigned)p->address, p->name, p->decomp_source,
             s_enabled[i] ? "true" : "false", (unsigned)p->credit, s->calls, s->handled,
             s->declined, s->checked, s->check_match, s->check_diverged, s->check_declined,
+            s->check_skipped, s->calls_recorded,
             s->orig_cycles_samples, (unsigned)(s->orig_cycles_samples ? s->orig_cycles_min : 0u),
-            avg, (unsigned)s->orig_cycles_max, i + 1 < RA_PORT_COUNT ? "," : "");
+            avg, (unsigned)s->orig_cycles_max, self, i + 1 < RA_PORT_COUNT ? "," : "");
     }
-    fprintf(f, " ],\n \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
+    fprintf(f, " ],\n");
+    if (s_check_every) ra_callrec_write_report(f);
+    fprintf(f, " \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
     const int n = g_ra_divergence_count < RA_DIVERGENCE_LOG ? g_ra_divergence_count : RA_DIVERGENCE_LOG;
     for (int i = 0; i < n; i++) {
         const RADivergence *d = &g_ra_divergences[i];
@@ -173,11 +200,13 @@ void ra_native_write_report(void)
             "  {\"port\": \"%s\", \"call\": %" PRIu64 ", \"a0\": \"0x%08X\", \"a1\": \"0x%08X\","
             " \"a2\": \"0x%08X\", \"a3\": \"0x%08X\", \"sp\": \"0x%08X\", \"ra\": \"0x%08X\","
             " \"reg\": %d, \"reg_native\": \"0x%08X\", \"reg_original\": \"0x%08X\","
-            " \"ram_addr\": \"0x%08X\", \"ram_bytes\": %u, \"decline_changed_state\": %s}%s\n",
+            " \"ram_addr\": \"0x%08X\", \"ram_bytes\": %u, \"decline_changed_state\": %s,"
+            " \"call_index\": %d, \"call_what\": \"%s\", \"call_addr\": \"0x%08X\"}%s\n",
             d->port, d->call, (unsigned)d->args[0], (unsigned)d->args[1], (unsigned)d->args[2],
             (unsigned)d->args[3], (unsigned)d->sp, (unsigned)d->ra, d->reg, (unsigned)d->reg_native,
             (unsigned)d->reg_original, (unsigned)d->ram_addr, (unsigned)d->ram_bytes,
-            d->decline_changed_state ? "true" : "false", i + 1 < n ? "," : "");
+            d->decline_changed_state ? "true" : "false", d->call_index,
+            d->call_what ? d->call_what : "", (unsigned)d->call_addr, i + 1 < n ? "," : "");
     }
     fprintf(f, " ]\n}\n");
     fclose(f);

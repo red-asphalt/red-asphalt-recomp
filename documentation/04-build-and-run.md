@@ -71,7 +71,7 @@ They need Python 3 on PATH.
 | CMake configure + Ninja build | `recomp/build/Red_Asphalt_Recompiled.exe` (no `.exe` on Linux / macOS) |
 | `psxrecomp_cli.py rebuild` (staging only) | `build/overlay_toolchain/` with `compiler.txt` naming MinGW gcc, so overlays the runtime meets are compiled in the background |
 | `--overlays` | compiles every captured overlay (`build/overlay_captures.json`) into gcc shards under `build/cache/` now |
-| `--test` | host tests: the oracle tests (`ra-native-test`, `ra-native-race-test`, with the decomp checkout) and `ra-input-test` (ctest `ra_*`) |
+| `--test` | host tests: the oracle tests (`ra-native-test`, `ra-native-race-test`, `ra-native-calls-test`, with the decomp checkout) and `ra-input-test` (ctest `ra_*`) |
 
 The first configure uses the options `psxrecomp_cli.py rebuild` configures
 with (Release, debug tools off, the same compiler launcher), so the rebuild

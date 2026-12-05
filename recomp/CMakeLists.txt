@@ -39,6 +39,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/ra_main.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native_registry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/diffcheck.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/callrec.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/guest_mem.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/presentation.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/camera.c"
@@ -50,6 +51,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/coverage.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_physics.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_calls.c"
 )
 # Native ports reproduce MIPS two's-complement arithmetic; never let the host
 # compiler treat signed overflow as undefined in title code.
@@ -151,6 +153,33 @@ if(_ra_have_oracle)
     endif()
     target_link_libraries(ra-native-race-test PRIVATE ra-decomp-oracle-race)
     add_test(NAME ra_native_race COMMAND ra-native-race-test)
+
+    # RA14 RACE ports that call guest functions: the decomp's source of each
+    # port, with its callees replaced by the test's doubles.
+    set(_ra_calls_oracle_srcs)
+    foreach(_a 80066B10 800688F0 80068AA4)
+        list(APPEND _ra_calls_oracle_srcs "${RA_DECOMP_ROOT}/decomp/src/race/race_${_a}.c")
+    endforeach()
+    add_library(ra-decomp-oracle-calls STATIC EXCLUDE_FROM_ALL ${_ra_calls_oracle_srcs})
+    target_include_directories(ra-decomp-oracle-calls PRIVATE
+        "${RA_DECOMP_ROOT}/decomp/include"
+        "${RA_DECOMP_ROOT}/decomp/third_party/psyq-4.0/include")
+    target_compile_options(ra-decomp-oracle-calls PRIVATE -fwrapv -funsigned-char -fcommon -w)
+    # race_800688F0.c includes only race.h, whose array of struct RacePolyFT4
+    # (defined in main.h) the original compiler accepted incomplete; modern
+    # GCC needs main.h first (declarations only).
+    set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src/race/race_800688F0.c"
+        PROPERTIES COMPILE_OPTIONS "-include;main.h")
+    add_executable(ra-native-calls-test EXCLUDE_FROM_ALL
+        tests/native/test_native_calls.c
+        tests/native/guest_mem_stub.c
+        src/ra/guest_mem.c
+        src/ra/native/race_calls.c)
+    target_include_directories(ra-native-calls-test PRIVATE src/ra "${PSXRECOMP_ROOT}/runtime/include")
+    target_compile_definitions(ra-native-calls-test PRIVATE RA_HOST_TEST=1)
+    target_compile_options(ra-native-calls-test PRIVATE -fwrapv)
+    target_link_libraries(ra-native-calls-test PRIVATE ra-decomp-oracle-calls)
+    add_test(NAME ra_native_calls COMMAND ra-native-calls-test)
 else()
     message(STATUS "red-asphalt: decomp checkout not found at ${RA_DECOMP_ROOT}; oracle tests skipped")
 endif()

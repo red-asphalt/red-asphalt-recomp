@@ -3,7 +3,8 @@
 ## Adding a port
 
 1. Pick a function from `recomp/decomp_index.json` with state `matched` (or
-   `port`). Prefer leaf functions: no calls, no device I/O. Read its decomp
+   `port`). Leaf functions (no calls, no device I/O) are `RA_PORT_PURE`;
+   functions that call others are `RA_PORT_CALLS` (see below). Read its decomp
    source and header comment. The coverage report (`coverage.py`,
    documentation/11-coverage.md) ranks reached functions by calls.
 2. Find the original's first two instruction words (residency guard) and its
@@ -69,6 +70,77 @@ Outputs:
 Negative control: `run.py --check 1 --fault` flips the native `$v0` on every
 checked call. Every checked call must then be reported as diverged. A checker
 that cannot fail proves nothing.
+
+## Ports that call guest functions (RA14)
+
+A port whose original calls other functions cannot run twice: a callee may
+touch the GPU, SPU, CD or timers, and the pure check above would do that
+twice. Such a port is flagged `RA_PORT_CALLS`, makes its calls through
+`ra_call()` (`native_registry.h`), and is checked by callee record / replay
+(`recomp/src/ra/callrec.c`):
+
+```mermaid
+sequenceDiagram
+    participant C as checker
+    participant O as original
+    participant K as callee
+    participant N as native port
+    C->>C: snapshot S (registers, RAM, scratchpad)
+    C->>O: run (record)
+    O->>K: call (intercepted at depth 1)
+    K-->>O: runs once; target, $ra, $a0-$a3, $sp, RAM at the call, changed bytes, registers, GTE recorded
+    O-->>C: state O
+    C->>C: save O, restore S
+    C->>N: run (replay)
+    N->>C: ra_call(target, $ra)
+    C->>C: compare with the record: target, $ra, $a0-$a3, $sp, RAM and scratchpad
+    C-->>N: apply the recorded effect and registers (callee not run)
+    N-->>C: state N
+    C->>C: compare N with O (end state, GTE), then restore O
+```
+
+- The original runs first and its run stands: every callee runs exactly
+  once, with its real device effects, and the game continues from O.
+- At every call the native port must match the record: the same target,
+  call site (`$ra`), `$a0-$a3`, `$sp` (the port lowers `$sp` to the
+  original's frame) and all RAM and scratchpad outside the original's dead
+  frame. Stack locals passed by pointer are inside that frame; the port
+  names them with `ra_call_arg_span()` so they are compared too. An extra,
+  missing or reordered call is a divergence.
+- Callees are intercepted by recording overrides on the addresses in
+  `recomp/src/ra/native/callees.def` (registered only in check runs; they
+  decline unless a check is recording) and, when the callee is itself a
+  native port, by `ra_native_enter`. Nested calls inside a callee are not
+  recorded: they are part of its effect.
+- A check whose original makes more than 8 calls, or whose callees change
+  more than 1 MiB, is skipped (`check_skipped`); the original still stands.
+- Negative controls: `--fault` (`RA_NATIVE_CHECK_FAULT=1`) flips the native
+  `$v0`; `RA_NATIVE_CHECK_FAULT=2` alters the first call's `$a1` as the
+  checker sees it, exercising the boundary compare.
+- The report adds per port `calls_recorded`, `check_skipped` and
+  `original_cycles.self_avg` (the original's cycles minus its callees':
+  the port's credit), and a `callees` list: recorded calls, and for each
+  recorder how often the dispatcher consulted it and how often its residency
+  guard declined. A recorder that only misses its guard records nothing,
+  and the port's calls to it then diverge as "extra call".
+- Limits: arguments beyond `$a3` on the stack are compared only through
+  `ra_call_arg_span`; an interrupt taken in the port's own code during the
+  record (not inside a callee) would show as a divergence. A port reached
+  inside a callee that another check is recording runs as the original and
+  is not counted for that call: BodyLerp is called from inside the car
+  update that CarMoveStep calls, so with both on it is checked only
+  outside CarMoveStep's checks. Check such a port on its own
+  (`RA_NATIVE=BodyLerp`).
+
+Host oracle (`recomp/tests/native/test_native_calls.c`): the decomp's source
+of each port runs against test doubles of its callees, and the port runs
+with a test `ra_call` over the same doubles; both must make the same calls
+with the same arguments (pointer arguments as record offsets, stack locals
+by content) and leave the same bytes. The doubles' effects come from a
+per-case random stream, so ordering errors (reading a field before a call
+that changes it) show up. The port side also checks each call's `$ra` and
+`$sp`. `recomp/tests/tools/test_guards.py` checks every guard word in
+`ports.def` and `callees.def` against the decomp's assembly listings.
 
 ## What the checks prove
 

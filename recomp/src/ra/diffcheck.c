@@ -41,8 +41,8 @@ static int s_fault_injection;
 RADivergence g_ra_divergences[RA_DIVERGENCE_LOG];
 int g_ra_divergence_count;
 
-static RADivergence *record_divergence(const RANativePort *port, const RANativeStats *st,
-                                       const CPUState *before)
+RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *st,
+                                const CPUState *before)
 {
     if (g_ra_divergence_count >= RA_DIVERGENCE_LOG) { g_ra_divergence_count++; return NULL; }
     RADivergence *d = &g_ra_divergences[g_ra_divergence_count++];
@@ -53,6 +53,7 @@ static RADivergence *record_divergence(const RANativePort *port, const RANativeS
     d->sp = before->gpr[29];
     d->ra = before->gpr[31];
     d->reg = -1;
+    d->call_index = -1;
     return d;
 }
 
@@ -133,7 +134,7 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         const long ds = first_diff(s_scr_before, g_psx_scratchpad, 0u, RA_SCRATCH_SIZE);
         if (d >= 0 || ds >= 0 || memcmp(&before, cpu, sizeof before) != 0) {
             st->check_diverged++;
-            RADivergence *rec = record_divergence(port, st, &before);
+            RADivergence *rec = ra_divergence_new(port, st, &before);
             if (rec) {
                 rec->decline_changed_state = 1;
                 rec->ram_addr = d >= 0 ? 0x80000000u + (uint32_t)d :
@@ -181,7 +182,7 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         st->check_match++;
     } else {
         st->check_diverged++;
-        RADivergence *rec = record_divergence(port, st, &before);
+        RADivergence *rec = ra_divergence_new(port, st, &before);
         if (rec) {
             if (bad_reg >= 0) {
                 rec->reg = bad_reg;

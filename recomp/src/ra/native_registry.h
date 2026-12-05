@@ -30,6 +30,7 @@
 #define RA_NATIVE_REGISTRY_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,6 +46,12 @@ typedef int (*RANativeFn)(struct CPUState *cpu);
 /* Not yet accepted (no in-game differential check over exercised calls):
  * registered only when named in RA_NATIVE or with RA_NATIVE=everything. */
 #define RA_PORT_OPT_IN 0x2u
+/* The port calls guest functions, only through ra_call(), and does no device
+ * I/O itself. It is checked by callee record / replay (callrec.c, RA14):
+ * the original runs first and its calls are recorded, then the port runs
+ * against the record with every call boundary compared. Its callees that
+ * are not native ports are listed in native/callees.def. */
+#define RA_PORT_CALLS 0x4u
 
 typedef struct RANativePort {
     uint32_t    address;        /* guest entry (KSEG0) */
@@ -64,7 +71,10 @@ typedef struct RANativePort {
 typedef struct RANativeStats {
     uint64_t calls, handled, declined;
     uint64_t checked, check_match, check_diverged, check_declined;
+    uint64_t check_skipped;      /* RA_PORT_CALLS: record too large, not compared */
+    uint64_t calls_recorded;     /* RA_PORT_CALLS: guest calls compared */
     uint64_t orig_cycles_total, orig_cycles_samples;
+    uint64_t callee_cycles_total; /* RA_PORT_CALLS: the part spent in callees */
     uint32_t orig_cycles_min, orig_cycles_max;
 } RANativeStats;
 
@@ -83,6 +93,9 @@ typedef struct RADivergence {
     uint32_t ram_addr;           /* first differing byte (RAM, else scratchpad), or 0 */
     uint32_t ram_bytes;          /* differing byte count there (outside the dead frame) */
     int decline_changed_state;
+    int call_index;              /* RA_PORT_CALLS: call where lockstep failed, or -1 */
+    const char *call_what;       /* what differed there (target, arguments, RAM, ...) */
+    uint32_t call_addr;          /* the target or address involved */
 } RADivergence;
 extern RADivergence g_ra_divergences[RA_DIVERGENCE_LOG];
 extern int g_ra_divergence_count;
@@ -90,6 +103,24 @@ extern int g_ra_divergence_count;
 /* diffcheck.c */
 int  ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu);
 void ra_diffcheck_init(void);
+RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *st,
+                                const struct CPUState *before);
+
+/* callrec.c (RA14) */
+void ra_callrec_init(void);
+void ra_callrec_register_callees(int (*is_port)(uint32_t addr));
+int  ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu);
+int  ra_callrec_recording(void);
+int  ra_callrec_callee(struct CPUState *cpu, uint32_t target);
+void ra_callrec_write_report(FILE *f);
+/* For RA_PORT_CALLS ports: call guest function `target` with the arguments
+ * already in $a0-$a3 (and $sp lowered to the original's frame), as the
+ * original's `jal` at site_ra - 8 would. Returns $v0. During a check it
+ * replays the recorded call instead. */
+uint32_t ra_call(struct CPUState *cpu, uint32_t target, uint32_t site_ra);
+/* Before ra_call: [addr, addr + len) in the port's own frame is an input of
+ * the next call (a stack local passed by pointer); compare it there. */
+void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);
 
 #ifdef __cplusplus
 }

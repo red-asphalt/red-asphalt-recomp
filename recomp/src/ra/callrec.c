@@ -1,0 +1,453 @@
+/* callrec.c - differential checks for native ports that call guest functions
+ * (RA14: callee record / replay with lockstep call boundaries).
+ *
+ * A pure port can simply run twice (diffcheck.c). A port that calls other
+ * guest functions cannot: a callee may touch devices (GPU, SPU, CD, timers),
+ * and running it twice would do that twice. So for a checked call of an
+ * RA_PORT_CALLS port:
+ *
+ *   1. snapshot the CPU state, main RAM and scratchpad              (state S)
+ *   2. RECORD: run the ORIGINAL (func_override_call_original). Every call it
+ *      makes to a function in native/callees.def, or to another native port,
+ *      is intercepted at depth 1: the target, $ra, $a0-$a3, $sp, the RAM and
+ *      scratchpad at the call, the callee's effect (every byte it changed),
+ *      the caller-saved registers, HI / LO and the GTE registers it returned
+ *      with, and its guest cycles. The callee itself runs normally, once:
+ *      its device effects are the real ones.                       -> state O
+ *   3. restore S and REPLAY: run the native port. Its guest calls go through
+ *      ra_call(), which does not run the callee: it checks the call against
+ *      the next record (target, $ra, $a0-$a3, $sp, RAM and scratchpad outside
+ *      the original's dead stack frame, plus any frame bytes the port named
+ *      with ra_call_arg_span) and then applies the recorded effect and
+ *      registers. A call out of order, an extra call or a missing call is a
+ *      divergence.                                                  -> state N
+ *   4. compare N with O as diffcheck.c does (strict $v0, $s0-$s8, $gp, $sp,
+ *      $fp, $ra, all RAM and scratchpad except the dead frame), plus the GTE
+ *      registers.
+ *   5. restore O: the original's run stands, so checking never changes the
+ *      game and every callee ran exactly once.
+ *
+ * Costs: per checked call, one 2 MiB snapshot and diff per callee plus the
+ * three copies of a pure check; ra_native_enter samples checks. A check whose
+ * original makes more than RA_CALLREC_MAX_CALLS calls, or whose callee
+ * effects overflow the delta pool, is abandoned (counted, not compared); the
+ * original's result still stands.
+ *
+ * Limits (documented in documentation/05-native-ports-and-validation.md):
+ * stack arguments beyond $a3 are compared only through ra_call_arg_span; an
+ * interrupt taken inside the port's own code (not a callee) during the record
+ * would show up as a divergence.
+ */
+#include "native_registry.h"
+#include "guest_mem.h"
+#include "ra.h"
+
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cpu_state.h"
+#include "func_override.h"
+#include "psx_cycles.h"
+
+#define RA_CALLREC_MAX_CALLS 8
+#define RA_CALLREC_MAX_SPANS 4
+#define RA_CALLREC_POOL      (1u << 20)   /* bytes of recorded callee effects per check */
+
+typedef struct {
+    uint32_t addr, len;
+} Span;
+
+typedef struct {
+    uint32_t target, site_ra, a[4], sp;
+    uint32_t delta_off, delta_len;       /* in s_pool: runs of {u32 off, u32 len, bytes} */
+    uint32_t gpr[32], hi, lo;
+    uint32_t gte_data[32], gte_ctrl[32];
+    uint32_t cycles;
+    uint8_t *ram;                        /* RAM and scratchpad at the call (record) */
+    uint8_t  scr[RA_SCRATCH_SIZE];
+    Span     spans[RA_CALLREC_MAX_SPANS];
+    int      nspans;
+} CallRec;
+
+enum { MODE_OFF, MODE_RECORD, MODE_REPLAY };
+
+static int      s_mode;
+static int      s_depth;                  /* RECORD: nested callee depth */
+static int      s_ncalls, s_next, s_overflow;
+static CallRec  s_rec[RA_CALLREC_MAX_CALLS];
+static uint8_t *s_pool;
+static uint32_t s_pool_used;
+static uint32_t s_dead_lo, s_dead_hi;     /* REPLAY: the port's dead frame, guest addresses */
+static Span     s_pending[RA_CALLREC_MAX_SPANS];
+static int      s_npending;
+static int      s_fault;
+
+/* REPLAY result: first lockstep failure. */
+static int         s_fail_call = -1;
+static const char *s_fail_what;
+static uint32_t    s_fail_addr;
+
+static uint64_t s_recorded_by_callee[64]; /* per callees.def entry */
+static int callee_index(uint32_t target);
+
+static uint8_t *s_ram_s, *s_ram_o;
+static uint8_t  s_scr_s[RA_SCRATCH_SIZE], s_scr_o[RA_SCRATCH_SIZE];
+static int      s_ready;
+
+void ra_callrec_init(void)
+{
+    if (s_ready) return;
+    s_ram_s = (uint8_t *)malloc(RA_RAM_SIZE);
+    s_ram_o = (uint8_t *)malloc(RA_RAM_SIZE);
+    s_pool = (uint8_t *)malloc(RA_CALLREC_POOL);
+    for (int i = 0; i < RA_CALLREC_MAX_CALLS; i++) s_rec[i].ram = (uint8_t *)malloc(RA_RAM_SIZE);
+    s_ready = s_ram_s && s_ram_o && s_pool;
+    for (int i = 0; i < RA_CALLREC_MAX_CALLS; i++) s_ready = s_ready && s_rec[i].ram;
+    const char *fi = getenv("RA_NATIVE_CHECK_FAULT");
+    s_fault = fi ? atoi(fi) : 0;
+}
+
+int ra_callrec_recording(void) { return s_mode == MODE_RECORD; }
+
+/* ---- record ------------------------------------------------------------ */
+
+static void pool_put(const void *p, uint32_t n)
+{
+    if (s_pool_used + n > RA_CALLREC_POOL) { s_overflow = 1; return; }
+    memcpy(s_pool + s_pool_used, p, n);
+    s_pool_used += n;
+}
+
+/* Append the runs where `after` differs from `before` (tag marks the
+ * scratchpad: offsets there carry bit 31). */
+static void put_delta(const uint8_t *before, const uint8_t *after, uint32_t size, uint32_t tag)
+{
+    const uint32_t chunk = 4096u;
+    uint32_t i = 0;
+    while (i < size && !s_overflow) {
+        if ((i % chunk) == 0u && size - i >= chunk && !memcmp(before + i, after + i, chunk)) {
+            i += chunk;                    /* skip equal pages quickly */
+            continue;
+        }
+        if (before[i] == after[i]) { i++; continue; }
+        uint32_t j = i;
+        while (j < size && before[j] != after[j]) j++;
+        const uint32_t off = i | tag, len = j - i;
+        pool_put(&off, 4);
+        pool_put(&len, 4);
+        pool_put(after + i, len);
+        i = j;
+    }
+}
+
+/* Called for a callee reached while the original runs: from the callee
+ * trampolines below, and from ra_native_enter for callees that are native
+ * ports themselves. Returns 1 when it ran (and recorded) the callee's
+ * original, 0 to let the dispatcher run it unrecorded (nested calls). */
+int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
+{
+    if (s_mode != MODE_RECORD || s_depth > 0) return 0;
+    if (s_ncalls >= RA_CALLREC_MAX_CALLS) {
+        s_overflow = 1;
+        return 0;
+    }
+    CallRec *r = &s_rec[s_ncalls++];
+    const int ci = callee_index(target);
+    if (ci >= 0) s_recorded_by_callee[ci]++;
+    r->target = target;
+    r->site_ra = cpu->gpr[31];
+    for (int i = 0; i < 4; i++) r->a[i] = cpu->gpr[4 + i];
+    r->sp = cpu->gpr[29];
+    memcpy(r->ram, g_psx_ram, RA_RAM_SIZE);
+    memcpy(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE);
+    const uint64_t c0 = psx_cycle_count;
+    s_depth++;
+    func_override_call_original(cpu);
+    s_depth--;
+    r->cycles = (uint32_t)(psx_cycle_count - c0);
+    r->delta_off = s_pool_used;
+    put_delta(r->ram, g_psx_ram, RA_RAM_SIZE, 0u);
+    put_delta(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE, 0x80000000u);
+    r->delta_len = s_pool_used - r->delta_off;
+    memcpy(r->gpr, cpu->gpr, sizeof r->gpr);
+    r->hi = cpu->hi;
+    r->lo = cpu->lo;
+    memcpy(r->gte_data, cpu->gte_data, sizeof r->gte_data);
+    memcpy(r->gte_ctrl, cpu->gte_ctrl, sizeof r->gte_ctrl);
+    return 1;
+}
+
+/* ---- callees that are not ports: one guarded trampoline each ---------- */
+
+#define RA_CALLEE(sym, addr, g0, g1) \
+    static int sym##_rec(struct CPUState *cpu) { return ra_callrec_callee(cpu, addr); }
+#include "native/callees.def"
+#undef RA_CALLEE
+
+static const struct { const char *name; uint32_t addr; FuncOverrideFn fn; uint32_t guard[2]; } s_callees[] = {
+#define RA_CALLEE(sym, addr, g0, g1) { #sym, addr, sym##_rec, { g0, g1 } },
+#include "native/callees.def"
+#undef RA_CALLEE
+};
+
+static int callee_index(uint32_t target)
+{
+    for (size_t i = 0; i < sizeof s_callees / sizeof s_callees[0] && i < 64; i++)
+        if (((s_callees[i].addr ^ target) & 0x1FFFFFFFu) == 0u) return (int)i;
+    return -1;
+}
+
+/* "callees" for ra_native_report.json: per callees.def entry, how many calls
+ * were recorded and, for recorder overrides, how often the dispatcher
+ * consulted them and how often the residency guard declined. A recorder
+ * whose guard never matches records nothing, and its calls then show up as
+ * "extra call" divergences. */
+void ra_callrec_write_report(FILE *f)
+{
+    fprintf(f, " \"callees\": [\n");
+    const size_t n = sizeof s_callees / sizeof s_callees[0];
+    for (size_t i = 0; i < n; i++) {
+        uint64_t consults = 0, misses = 0;
+        int recorder = 0;
+        for (int k = 0; k < func_override_count(); k++) {
+            char id[FO_MAX_ID];
+            uint32_t addr;
+            uint64_t calls, gm;
+            int guarded;
+            int32_t credit;
+            if (!func_override_get_ex(k, id, sizeof id, &addr, &calls, &gm, &guarded, &credit)) continue;
+            if (strcmp(id, s_callees[i].name) != 0) continue;
+            recorder = 1;
+            consults = calls;
+            misses = gm;
+        }
+        fprintf(f, "  {\"name\": \"%s\", \"address\": \"0x%08X\", \"recorder\": %s, \"recorded\": %" PRIu64
+                ", \"consults\": %" PRIu64 ", \"guard_misses\": %" PRIu64 "}%s\n",
+                s_callees[i].name, (unsigned)s_callees[i].addr, recorder ? "true" : "false",
+                i < 64 ? s_recorded_by_callee[i] : 0u, consults, misses, i + 1 < n ? "," : "");
+    }
+    fprintf(f, " ],\n");
+}
+
+void ra_callrec_register_callees(int (*is_port)(uint32_t addr))
+{
+    int n = 0;
+    for (size_t i = 0; i < sizeof s_callees / sizeof s_callees[0]; i++) {
+        if (is_port(s_callees[i].addr)) continue;   /* recorded by ra_native_enter */
+        /* Declines unless a check is recording: the original runs untouched.
+         * FO_CREDIT_SELF: the recorded original charges its own cycles. */
+        if (func_override_add_guarded(s_callees[i].name, s_callees[i].addr, s_callees[i].fn,
+                                      s_callees[i].guard, 2, FO_CREDIT_SELF) == FO_OK)
+            n++;
+    }
+    ra_log("callrec: %d callee recorders registered", n);
+}
+
+/* ---- replay (the native port's guest calls) --------------------------- */
+
+void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len)
+{
+    (void)cpu;
+    if (s_mode == MODE_REPLAY && s_npending < RA_CALLREC_MAX_SPANS)
+        s_pending[s_npending++] = (Span){ addr, len };
+}
+
+static void fail(int k, const char *what, uint32_t addr)
+{
+    if (s_fail_call >= 0) return;
+    s_fail_call = k;
+    s_fail_what = what;
+    s_fail_addr = addr;
+}
+
+static int in_dead(uint32_t guest)
+{
+    return guest >= s_dead_lo && guest < s_dead_hi;
+}
+
+/* RAM / scratchpad at a call boundary: equal outside the dead frame, and
+ * equal inside it wherever the port named an argument span. */
+static void check_boundary(int k, const CallRec *r)
+{
+    for (int pass = 0; pass < 2; pass++) {
+        const uint8_t *x = pass ? g_psx_scratchpad : g_psx_ram;
+        const uint8_t *y = pass ? r->scr : r->ram;
+        const uint32_t size = pass ? RA_SCRATCH_SIZE : RA_RAM_SIZE;
+        const uint32_t base = pass ? RA_SCRATCH_BASE : 0x80000000u;
+        if (!memcmp(x, y, size)) continue;
+        for (uint32_t i = 0; i < size; i++) {
+            if (x[i] == y[i]) continue;
+            const uint32_t g = base + i;
+            int named = 0;
+            for (int s = 0; s < s_npending; s++)
+                named |= g >= s_pending[s].addr && g - s_pending[s].addr < s_pending[s].len;
+            if (in_dead(g) && !named) continue;
+            fail(k, pass ? "scratchpad at call" : "RAM at call", g);
+            return;
+        }
+    }
+}
+
+uint32_t ra_call(struct CPUState *cpu, uint32_t target, uint32_t site_ra)
+{
+    if (s_mode != MODE_REPLAY) {
+        func_override_guest_call(cpu, target, site_ra);
+        return cpu->gpr[2];
+    }
+    const int k = s_next++;
+    if (k >= s_ncalls) {
+        fail(k, "extra call", target);
+        s_npending = 0;
+        return cpu->gpr[2];
+    }
+    const CallRec *r = &s_rec[k];
+    uint32_t a1 = cpu->gpr[5];
+    if (s_fault == 2 && k == 0) a1 ^= 4u;          /* negative control: a wrong argument */
+    if (r->target != target) fail(k, "call target", target);
+    else if (r->site_ra != site_ra) fail(k, "call $ra", site_ra);
+    else if (r->a[0] != cpu->gpr[4] || r->a[1] != a1 || r->a[2] != cpu->gpr[6] || r->a[3] != cpu->gpr[7])
+        fail(k, "call arguments", target);
+    else if (r->sp != cpu->gpr[29]) fail(k, "call $sp", cpu->gpr[29]);
+    else check_boundary(k, r);
+    s_npending = 0;
+    /* Apply the callee's recorded effect and registers. */
+    for (uint32_t p = r->delta_off; p < r->delta_off + r->delta_len;) {
+        uint32_t off, len;
+        memcpy(&off, s_pool + p, 4);
+        memcpy(&len, s_pool + p + 4, 4);
+        if (off & 0x80000000u) memcpy(g_psx_scratchpad + (off & 0x7FFFFFFFu), s_pool + p + 8, len);
+        else memcpy(g_psx_ram + off, s_pool + p + 8, len);
+        p += 8 + len;
+    }
+    static const int k_caller_saved[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25 };
+    for (size_t i = 0; i < sizeof k_caller_saved / sizeof k_caller_saved[0]; i++)
+        cpu->gpr[k_caller_saved[i]] = r->gpr[k_caller_saved[i]];
+    cpu->hi = r->hi;
+    cpu->lo = r->lo;
+    memcpy(cpu->gte_data, r->gte_data, sizeof r->gte_data);
+    memcpy(cpu->gte_ctrl, r->gte_ctrl, sizeof r->gte_ctrl);
+    return cpu->gpr[2];
+}
+
+/* ---- the check ---------------------------------------------------------- */
+
+static const int k_strict_regs[] = { 2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31 };
+
+static long first_diff_skip(const uint8_t *x, const uint8_t *y, uint32_t size, uint32_t base)
+{
+    if (!memcmp(x, y, size)) return -1;
+    for (uint32_t i = 0; i < size; i++)
+        if (x[i] != y[i] && !in_dead(base + i)) return (long)i;
+    return -1;
+}
+
+int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu)
+{
+    if (!s_ready || !g_psx_ram || !g_psx_scratchpad || s_mode != MODE_OFF) {
+        if (port->fn(cpu)) { st->handled++; return 1; }
+        st->declined++;
+        return 0;
+    }
+    CPUState before = *cpu;
+    memcpy(s_ram_s, g_psx_ram, RA_RAM_SIZE);
+    memcpy(s_scr_s, g_psx_scratchpad, RA_SCRATCH_SIZE);
+
+    /* 2. Record the original. */
+    s_mode = MODE_RECORD;
+    s_depth = 0;
+    s_ncalls = 0;
+    s_overflow = 0;
+    s_pool_used = 0;
+    const uint64_t c0 = psx_cycle_count;
+    func_override_call_original(cpu);
+    const uint32_t spent = (uint32_t)(psx_cycle_count - c0);
+    s_mode = MODE_OFF;
+    uint32_t callee_cycles = 0;
+    for (int i = 0; i < s_ncalls; i++) callee_cycles += s_rec[i].cycles;
+    st->orig_cycles_total += spent;
+    st->callee_cycles_total += callee_cycles;
+    if (!st->orig_cycles_samples || spent < st->orig_cycles_min) st->orig_cycles_min = spent;
+    if (spent > st->orig_cycles_max) st->orig_cycles_max = spent;
+    st->orig_cycles_samples++;
+    st->handled++;
+    if (s_overflow) {                      /* too many calls or effects: not compared */
+        st->check_skipped++;
+        return 1;
+    }
+    st->calls_recorded += (uint64_t)s_ncalls;
+    CPUState orig = *cpu;
+    memcpy(s_ram_o, g_psx_ram, RA_RAM_SIZE);
+    memcpy(s_scr_o, g_psx_scratchpad, RA_SCRATCH_SIZE);
+
+    /* 3. Restore S and replay the native port against the record. */
+    memcpy(g_psx_ram, s_ram_s, RA_RAM_SIZE);
+    memcpy(g_psx_scratchpad, s_scr_s, RA_SCRATCH_SIZE);
+    *cpu = before;
+    s_dead_hi = before.gpr[29];
+    s_dead_lo = before.gpr[29] - port->dead_stack;
+    s_next = 0;
+    s_npending = 0;
+    s_fail_call = -1;
+    s_fail_what = NULL;
+    s_mode = MODE_REPLAY;
+    const int handled = port->fn(cpu);
+    s_mode = MODE_OFF;
+    if (s_fault == 1 && handled) cpu->gpr[2] ^= 1u;
+    if (handled && s_next < s_ncalls) fail(s_next, "missing call", s_rec[s_next].target);
+
+    int bad_reg = -1;
+    long ram_d = -1, scr_d = -1;
+    int gte_bad = 0;
+    if (!handled) {
+        /* A decline must leave S untouched, calls included. */
+        st->check_declined++;
+        if (s_next > 0) fail(0, "call before decline", s_rec[0].target);
+        ram_d = memcmp(g_psx_ram, s_ram_s, RA_RAM_SIZE) ? 0 : -1;
+        scr_d = memcmp(g_psx_scratchpad, s_scr_s, RA_SCRATCH_SIZE) ? 0 : -1;
+        if (memcmp(&before, cpu, sizeof before) != 0) bad_reg = 0;
+    } else {
+        st->checked++;
+        for (size_t i = 0; i < sizeof k_strict_regs / sizeof k_strict_regs[0]; i++) {
+            const int r = k_strict_regs[i];
+            if (cpu->gpr[r] != orig.gpr[r]) { bad_reg = r; break; }
+        }
+        ram_d = first_diff_skip(g_psx_ram, s_ram_o, RA_RAM_SIZE, 0x80000000u);
+        scr_d = first_diff_skip(g_psx_scratchpad, s_scr_o, RA_SCRATCH_SIZE, RA_SCRATCH_BASE);
+        gte_bad = memcmp(cpu->gte_data, orig.gte_data, sizeof orig.gte_data) != 0 ||
+                  memcmp(cpu->gte_ctrl, orig.gte_ctrl, sizeof orig.gte_ctrl) != 0;
+    }
+    const int ok = s_fail_call < 0 && bad_reg < 0 && ram_d < 0 && scr_d < 0 && !gte_bad;
+    if (ok) {
+        if (handled) st->check_match++;
+    } else {
+        st->check_diverged++;
+        RADivergence *d = ra_divergence_new(port, st, &before);
+        if (d) {
+            d->decline_changed_state = !handled;
+            if (bad_reg >= 0 && handled) {
+                d->reg = bad_reg;
+                d->reg_native = cpu->gpr[bad_reg];
+                d->reg_original = orig.gpr[bad_reg];
+            }
+            if (ram_d >= 0) d->ram_addr = 0x80000000u + (uint32_t)ram_d;
+            else if (scr_d >= 0) d->ram_addr = RA_SCRATCH_BASE + (uint32_t)scr_d;
+            d->call_index = s_fail_call;
+            d->call_what = s_fail_what ? s_fail_what : (gte_bad ? "GTE registers" : NULL);
+            d->call_addr = s_fail_addr;
+        }
+        ra_log("callrec %s %s 0x%08X DIVERGED (call %" PRIu64 "): %s%s call %d 0x%08X reg $%d RAM 0x%08lX",
+               port->unit, port->name, (unsigned)port->address, st->calls,
+               handled ? "" : "declined, ", s_fail_what ? s_fail_what : (gte_bad ? "GTE" : "end state"),
+               s_fail_call, (unsigned)s_fail_addr, bad_reg,
+               ram_d >= 0 ? (unsigned long)(0x80000000u + (uint32_t)ram_d) :
+               scr_d >= 0 ? (unsigned long)(RA_SCRATCH_BASE + (uint32_t)scr_d) : 0ul);
+    }
+
+    /* 5. The original's state stands. */
+    memcpy(g_psx_ram, s_ram_o, RA_RAM_SIZE);
+    memcpy(g_psx_scratchpad, s_scr_o, RA_SCRATCH_SIZE);
+    *cpu = orig;
+    return 1;
+}

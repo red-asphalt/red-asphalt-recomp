@@ -1,0 +1,22 @@
+/* callees.def - guest functions that RA_PORT_CALLS ports call (RA14).
+ *
+ * In check runs (RA_NATIVE_CHECK) each entry that is not itself a registered
+ * native port gets a recording override (callrec.c): it declines unless a
+ * check is recording an original, so the game is unchanged. Native ports
+ * reached as callees are recorded by ra_native_enter, but are listed here too
+ * so they are still recorded when that port is switched off.
+ *
+ * RA_CALLEE(sym, address, guard0, guard1)
+ *   guard0/1: the callee's first two instruction words (residency guard;
+ *   RACE and MENUS share addresses).
+ */
+
+/* main */
+RA_CALLEE(main_80013B60, 0x80013B60u, 0x27BDFFD8u, 0x00A05021u)  /* called by BodyLerp */
+RA_CALLEE(main_80013E90, 0x80013E90u, 0x27BDFFE0u, 0xAFB00018u)  /* called by BodyLerp */
+
+/* race */
+RA_CALLEE(race_80067058, 0x80067058u, 0x27BDFFB0u, 0xAFB00028u)  /* car update, called by CarMoveStep */
+RA_CALLEE(race_800679F4, 0x800679F4u, 0x84830000u, 0x8C820004u)  /* MoverPlace (a port) */
+RA_CALLEE(race_80067AC8, 0x80067AC8u, 0x27BDFFE0u, 0xAFB10014u)  /* oscillator step, called by SteerOscillate */
+RA_CALLEE(race_80069E88, 0x80069E88u, 0x00803021u, 0x8CC40044u)  /* VelocityDamp (a port) */

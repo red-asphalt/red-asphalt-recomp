@@ -9,6 +9,8 @@
  * - credit_cycles  guest cycles charged per handled call (calibrate from the
  *                  "original_cycles" average a RA_NATIVE_CHECK run reports)
  * - flags          RA_PORT_PURE when the port may be differentially checked;
+ *                  RA_PORT_CALLS when it calls guest functions (ra_call),
+ *                  checked by callee record / replay (callees.def);
  *                  RA_PORT_OPT_IN until an in-game check has exercised it
  * - dead_stack     frame bytes the ORIGINAL writes below its entry $sp
  * - guard words    the original's first two instruction words (residency)
@@ -28,12 +30,25 @@ RA_PORT(ra_main_seg_plane_intersect, 0x8001476Cu, "main", "SegPlaneIntersect",
  * Guard words: the RACE.BIN instructions at the entry (MENUS.BIN holds other
  * code at these addresses). Credits: average original cycles over the RA12
  * check runs (scripted race and the three attract demos). */
+/* RA14: RACE routines that call guest functions (native/race_calls.c),
+ * checked by callee record / replay. Credits: the original's own cycles
+ * (self_avg: total minus callees) over the RA14 check runs. Opt-in until
+ * accepted (RA_NATIVE=everything or by name). */
+RA_PORT(ra_race_car_move_step, 0x80066B10u, "race", "CarMoveStep",
+        "decomp/src/race/race_80066B10.c", 47u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x28u,
+        0x27BDFFD8u, 0xAFB00020u)
 RA_PORT(ra_race_mover_place, 0x800679F4u, "race", "MoverPlace",
         "decomp/src/race/race_800679F4.c", 106u, RA_PORT_PURE, 16u,
         0x84830000u, 0x8C820004u)
+RA_PORT(ra_race_steer_oscillate, 0x800688F0u, "race", "SteerOscillate",
+        "decomp/src/race/race_800688F0.c", 44u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x30u,
+        0x27BDFFD0u, 0xAFB00020u)
 RA_PORT(ra_race_steer_accum, 0x800689BCu, "race", "SteerAccum",
         "decomp/src/race/race_800689BC.c", 20u, RA_PORT_PURE, 0u,
         0x948201B2u, 0x94870204u)
+RA_PORT(ra_race_body_lerp, 0x80068AA4u, "race", "BodyLerp",
+        "decomp/src/race/race_80068AA4.c", 52u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x20u,
+        0x27BDFFE0u, 0xAFB00010u)
 RA_PORT(ra_race_angle_decay, 0x80069E44u, "race", "AngleDecay",
         "decomp/src/race/race_80069E44.c", 14u, RA_PORT_PURE, 0u,
         0x84860000u, 0x00000000u)

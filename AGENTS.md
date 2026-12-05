@@ -55,9 +55,12 @@ Every guest function runs in exactly one tier at a time:
   3. the negative control (`run.py --check 1 --fault`) is detected.
   Record the counts in the job log. Checks prove exercised paths, not all
   paths; say so.
-- Only `RA_PORT_PURE` ports (no guest calls, no device I/O) may be checked.
-  Impure ports need their own validation plan before they are enabled by
-  default.
+- Only `RA_PORT_PURE` ports (no guest calls, no device I/O) are checked by
+  running twice. A port that calls guest functions is `RA_PORT_CALLS`: it
+  calls them only through `ra_call()`, lists its non-port callees in
+  `native/callees.def`, and is checked by callee record / replay
+  (documentation/05-native-ports-and-validation.md). A port whose own code
+  touches devices still has no check and must not be enabled by default.
 - Calibrate `credit_cycles` from the `original_cycles.avg` that a check run
   writes to `ra_native_report.json`.
 

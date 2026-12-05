@@ -140,6 +140,63 @@ the callee results from the original run and replay them to the native run;
 lockstep comparison at each guest call boundary; or per-callee pure stubs.
 Choose and prototype one.
 
+### Status (2026-12-05): Review
+
+Chosen: record / replay with lockstep call boundaries (both of the first
+two options; documentation/05-native-ports-and-validation.md, "Ports that
+call guest functions"). Per-callee stubs were not chosen: a stub is a
+second implementation of the callee that would itself need checking.
+
+- `src/ra/callrec.c`: the original runs first and its direct calls are
+  recorded (target, `$ra`, `$a0-$a3`, `$sp`, RAM and scratchpad at the call,
+  the bytes the callee changed, its registers and GTE state, its cycles);
+  then the native port runs from the same snapshot and its `ra_call()`s
+  are compared with the record and answered from it without running the
+  callee; then the end states are compared and the original's run stands.
+  Every callee runs once, so device effects are never doubled.
+- New port flag `RA_PORT_CALLS`, `ra_call()` / `ra_call_arg_span()`,
+  `native/callees.def` (callee recorders, only in check runs), report
+  fields `calls_recorded`, `check_skipped`, `self_avg` and a `callees`
+  list with recorder consults and guard misses.
+- Prototype ports (`native/race_calls.c`, opt-in): CarMoveStep `0x80066B10`
+  (a stack local passed by pointer; two port callees and the 824-byte car
+  update), SteerOscillate `0x800688F0` (the callee writes the port's stack
+  local), BodyLerp `0x80068AA4` (two main-unit callees, a condition read
+  after a call).
+- Host oracle `ra-native-calls-test`: the decomp's source of each port
+  against test doubles of the callees; 100,000 cases each, 0 failures.
+  Mutants: 6 of 7 caught (call order, a wrong field, the result mask, a
+  condition read before a call, the oscillator step, a wrong call site);
+  the 7th (`<` to `<=` in a clamp) changes nothing observable.
+- In game, every call checked (RA_NATIVE=everything, RA_NATIVE_CHECK=1):
+  scripted race CarMoveStep 4,312, SteerOscillate 4,262, BodyLerp 1;
+  DEMO0..2 CarMoveStep 21,170, SteerOscillate 19,732, BodyLerp 20; all
+  matched, 0 divergences of any port; the three demos ended in their
+  recorded states (3489cbcdcb7672d5, 0e31774f701d0776, dc6abae2060af438)
+  with the checks on. BodyLerp is called from inside the car update that
+  CarMoveStep calls, so in those runs it was checked only outside
+  CarMoveStep's checks; checked on its own (RA_NATIVE=BodyLerp) over
+  DEMO0..2: 17,514 calls, all matched, end states unchanged.
+- Ports on without checks (RA_NATIVE=everything): DEMO0..2 end in their
+  recorded states (handled: CarMoveStep 21,170, SteerOscillate 19,732,
+  BodyLerp 17,514).
+- Negative controls (scripted race, the three ports only, so MoverPlace and
+  VelocityDamp were recorded by callee recorders): `$v0` flipped (fault 1):
+  9,509 of 9,509 checked calls diverged; first call's `$a1` altered
+  (fault 2): every checked call that makes a call diverged with "call
+  arguments" (SteerOscillate: exactly its 532 calls that reached the
+  oscillator).
+- Found by the checker on the first run: one callee guard word copied from
+  the listing without swapping its bytes; the recorder never matched, so
+  the port's calls showed as "extra call". New tool test
+  `tests/tools/test_guards.py` checks every guard word in `ports.def` and
+  `callees.def` against the decomp listings.
+- Credits from `self_avg`: CarMoveStep 47, SteerOscillate 44, BodyLerp 52
+  cycles (each original takes 92 to 1,900 cycles including its callees).
+- Not done: enabling these ports by default (an owner decision; they are
+  checked but opt-in), stack arguments beyond `$a3` (compared only when
+  named), ports whose own code touches devices.
+
 ## RA15 - Coverage report
 
 A generated report of every function by unit and address: decomp state,
