@@ -210,8 +210,8 @@ note = "resets a car; restores the armour to its maximum on respawn (traced at 0
 pc = 0x8001157C
 name = "GameMainLoop"
 emit = false
-status = "guessed"
-note = "decomp asm: the phase loop over 0x800543A0 (jump table 0x800100AC); phase values checked live"
+status = "confirmed"
+note = "runs the game from the phase word 0x800543A0; the phase stores at 0x800116A0 (title), 0x80011720 (title menu result), 0x80011880 (world menu result) and 0x80011C34 (race result) were traced live (RA30 flow pass 2)"
 
 [[func]]
 pc = 0x800704BC
@@ -311,3 +311,94 @@ name = "CdVolumeSet"
 emit = false
 status = "guessed"
 note = "decomp: SPU CD input volume = (a0 << 8, a1 << 8) through the common attributes; the race passes the music volume 0x8005439A before Music_Play"
+
+[[func]]
+pc = 0x8001FB9C
+name = "ReverbModeSet"
+emit = false
+status = "confirmed"
+note = "sets the SPU reverb once per change from a track segment's mode (1 -> type 3, 2 -> 4, 3 -> 2, depth 0x50; else off); current mode at 0x800547BC, which followed the segment bits live (RA30)"
+
+[[func]]
+pc = 0x80012E40
+name = "LinkHandshake"
+emit = false
+status = "guessed"
+note = "decomp: phase 6 (TWO PLAYER) link-cable handshake over the serial port; Triangle cancels"
+
+[[func]]
+pc = 0x80013524
+name = "LinkReceivePhase"
+emit = false
+status = "guessed"
+note = "decomp: phase 18, waits for the link partner's next phase"
+
+[[func]]
+pc = 0x80013590
+name = "LinkSendPhase"
+emit = false
+status = "guessed"
+note = "decomp: sends the phase to the link partner after a link race (phase 19)"
+
+[[func]]
+pc = 0x8005FFE8
+name = "Menus_WorldMenu"
+emit = false
+status = "confirmed"
+note = "runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live)"
+
+[[func]]
+pc = 0x8006C850
+name = "Menus_AttractIntro"
+emit = false
+status = "confirmed"
+note = "phase 9 from the title: replays the intro movies, then the main loop plays an attract demo race in phase 9 (RA30, idle run)"
+
+[[func]]
+pc = 0x8006CAC4
+name = "Menus_TitleMenu"
+emit = false
+status = "confirmed"
+note = "title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link"
+
+[[func]]
+pc = 0x8006D6E0
+name = "Race_ViewQuadrant"
+emit = false
+status = "guessed"
+note = "camera heading vs the followed car's +0x364 frame: 0 ahead, 3 behind, 1 / 2 sideways; selects the visibility table and the segment flag bits for that heading (RA12 port ViewQuadrant)"
+
+[[func]]
+pc = 0x8007A6FC
+name = "Race_Main"
+emit = false
+status = "confirmed"
+note = "the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live)"
+
+[[func]]
+pc = 0x8007CFFC
+name = "Race_DrawFrame"
+emit = false
+status = "guessed"
+note = "per-frame draw: Race_ViewQuadrant, the sky backdrop when Race_TrackSkyVisible, Race_RenderFrame, Race_TrackReverbUpdate"
+
+[[func]]
+pc = 0x8007F5B0
+name = "Race_TrackReverbUpdate"
+emit = false
+status = "confirmed"
+note = "ReverbModeSet((segment flags >> 8) & 7, or >> 11 when the camera faces back); written flags changed the reverb mode live"
+
+[[func]]
+pc = 0x8007F83C
+name = "Race_TrackSkyVisible"
+emit = false
+status = "confirmed"
+note = "segment flag bit 2 (bit 3 when the HUD car body +0x45C has 0x10): draw the sky backdrop; clearing the bits blacked out the sky live"
+
+[[func]]
+pc = 0x8007F964
+name = "Race_TrackSegFlags"
+emit = false
+status = "confirmed"
+note = "(segment +0x02 >> shift) & mask; RA12 port TrackSegFlags"

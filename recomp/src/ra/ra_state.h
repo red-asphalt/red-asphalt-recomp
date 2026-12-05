@@ -16,6 +16,11 @@
 #define RA_PHASE_RACE        11u
 #define RA_PHASE_RESULTS     13u
 #define RA_PHASE_DEMO        8u  /* OPTIONS > DEMO race; 5 = OPTIONS after it */
+#define RA_PHASE_TITLE       1u
+#define RA_PHASE_WORLD       3u
+#define RA_PHASE_CARD_SCREEN 4u  /* title LOAD GAME: memory card screen, then the world menu */
+#define RA_PHASE_ATTRACT     9u  /* title idle: intro movies, then an attract demo race */
+#define RA_PHASE_TRIAL       10u
 
 /* ---- Demo playback (RACE; files SPLASH/DEMO0..2.SCR) --------------------- */
 #define RA_DEMO_ACTIVE       0x80054E22u /* u8: 1 while a demo plays */
@@ -127,6 +132,19 @@
 #define RA_SEG_TO_LINE       0x08u /* u16: segments to the start line */
 #define RA_SEG_LEFT          0x0Cu /* int[3]: left edge point */
 #define RA_SEG_RIGHT         0x1Cu /* int[3]: right edge point */
+#define RA_SEG_FLAGS         0x02u /* u16: bits below (Race_TrackSegFlags) */
+#define RA_SEGF_WALL_LEFT    0x0001u /* left edge closed; clear where the pit lane joins */
+#define RA_SEGF_WALL_RIGHT   0x0002u /* right edge closed */
+#define RA_SEGF_SKY          0x0004u /* draw the sky backdrop */
+#define RA_SEGF_SKY_ALT      0x0008u /* the same when the HUD car body +0x45C has 0x10 */
+#define RA_SEGF_FOG_SHIFT    4u      /* 2 bits: 0 / 3 no fog, 1 fog entry 0, 2 cycling entries */
+#define RA_SEGF_FOG_BACK_SHIFT 6u    /* 2 bits: the same when the camera faces back (view 3) */
+#define RA_SEGF_REVERB_SHIFT 8u      /* 3 bits: reverb mode for ReverbModeSet (0 off) */
+#define RA_SEGF_REVERB_BACK_SHIFT 11u /* 3 bits: the same when the camera faces back */
+#define RA_SEGF_LINK_LEFT    0x4000u /* respawn walk (Race_CarReset) may take the left junction past a wall */
+#define RA_SEGF_LINK_RIGHT   0x8000u /* the same on the right */
+#define RA_CAM_SEG_DRAWN     0x800565C0u /* int: segment Race_RenderFrame last drew from */
+#define RA_REVERB_MODE       0x800547BCu /* u32: mode last set by ReverbModeSet (main) */
 #define RA_FOG_NOW           0x80054840u /* u16: fog distance in use (main; rewritten every frame) */
 
 /* ---- Camera record (CamRec) --------------------------------------------- */

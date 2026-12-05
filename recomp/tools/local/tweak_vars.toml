@@ -237,6 +237,25 @@ offset = 0x12
 type = "u16"
 widget = "label"
 
+[[var]]
+group = "Track"
+name = "Camera segment"
+base = "abs"
+offset = 0x800565C0
+type = "s32"
+widget = "label"
+note = "the segment the renderer last drew from (its flags pick sky, fog and reverb)"
+
+[[var]]
+group = "Track"
+name = "Reverb mode"
+base = "abs"
+offset = 0x800547BC
+type = "u32"
+widget = "label"
+race = false
+note = "from the camera segment's flags: 0 off, 1..3 reverb types (tunnels)"
+
 # ---- Weapons -------------------------------------------------------------
 [[var]]
 group = "Weapons (HUD car)"

@@ -52,7 +52,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA26 | qol | Fast loads and intro/FMV skip | Done (Modernized CD reads 8x: race load 11.9 -> 4.7 s; movies already skip with Start) |
 | RA27 | qol | Quick restart race and pause-menu options | Done (Modernized: Select + Start restarts through the game's own pause-menu RESTART; --quick-restart off) |
 | RA28 | multiplayer | Two-player split-screen on two controllers; netplay feasibility | Parked (owner, 2026-12-02: the game's 2P is a link-cable mode needing SIO1 link emulation; left out for now) |
-| RA30 | research | Game state map: cars, race state, camera, from decomp evidence | In progress (race, career, weapons / kills, game flow and track passes done: documentation/06-game-state-map.md; track draw range, two-player / trial paths open) |
+| RA30 | research | Game state map: cars, race state, camera, from decomp evidence | Review (race, career, weapons / kills, game flow, track and segment-flag passes: documentation/06-game-state-map.md; every phase traced or explained from code; segment flags decoded and checked live: walls, sky, fog mode, reverb) |
 | RA31 | research | Chase camera research (distance, height, FOV) | Done (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
 
 Details and acceptance criteria: [project](jobs/project.md),

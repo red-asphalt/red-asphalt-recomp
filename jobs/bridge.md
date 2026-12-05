@@ -81,7 +81,7 @@ different words at every one of these addresses).
 | `0x800689BC` | SteerAccum | `race_800689BC.c` | steering accumulator clamped to half the limit |
 | `0x80069E44` | AngleDecay | `race_80069E44.c` | spin angle decays toward 0, sign kept |
 | `0x80069E88` | VelocityDamp | `race_80069E88.c` | velocity * 3482 / 4096; stops and clears the moving flag below 11 |
-| `0x8006D6E0` | HitSide | `race_8006D6E0.c` | contact normal vs the car: front, back, left or right |
+| `0x8006D6E0` | ViewQuadrant | `race_8006D6E0.c` | camera heading vs the followed car: 0 ahead, 3 behind, 1 / 2 sideways (named HitSide until RA30 found its one caller, the frame renderer) |
 | `0x8007E610` | TrackSegNext | `race_8007E610.c` | next track segment or -1 |
 | `0x8007F964` | TrackSegFlags | `race_8007F964.c` | a track segment's flag bits |
 
@@ -93,14 +93,14 @@ Evidence:
 - Host oracle (`ra-native-race-test`, the decomp's own C compiled for the
   host): 200,000 randomized and edge cases per port (the track pair shares
   a run), 0 failures; declines leave registers and memory untouched. Exact
-  threshold cases for HitSide. Mutation check: 5 of 7 single-operator
+  threshold cases for ViewQuadrant. Mutation check: 5 of 7 single-operator
   mutants fail (79,765 / 1,753 / 380,498 / 159,510 / 8,385 failures); the 2
   that pass write the same memory and differ only in `$v0`, which the oracle
   cannot see and the in-game check compares.
 - In-game check, every call (`RA_NATIVE_CHECK=1`, scripted race, 60 s) and
   sampled soak (`RA_NATIVE_CHECK=8` after 4,096 warm-up calls, DEMO0..2):
   0 diverged for every port. Checked: MoverPlace 17,983, SteerAccum
-  16,947, AngleDecay 21,681, VelocityDamp 17,543, HitSide 4,775,
+  16,947, AngleDecay 21,681, VelocityDamp 17,543, ViewQuadrant 4,775,
   TrackSegNext 14,142, TrackSegFlags 32,309. On Linux (GCC 13), a 30 s
   scripted race with every call checked: 0 diverged.
 - Negative control (`--fault`): scripted race 25,506 of 25,506 checked

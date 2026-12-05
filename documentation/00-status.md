@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-04. Numbers were measured on the Windows desktop with
+Last updated 2026-12-05. Numbers were measured on the Windows desktop with
 MSYS2 MinGW-w64 GCC 16.1 and the USA disc unless a row says Linux.
 
 ## Works
@@ -27,7 +27,7 @@ MSYS2 MinGW-w64 GCC 16.1 and the USA disc unless a row says Linux.
 | race | `0x800689BC` | SteerAccum (`race_800689BC.c`) | 200,000, 0 failures | 16,947 checked, 0 diverged | on |
 | race | `0x80069E44` | AngleDecay (`race_80069E44.c`) | 200,000, 0 failures | 21,681 checked, 0 diverged | on |
 | race | `0x80069E88` | VelocityDamp (`race_80069E88.c`) | 200,000, 0 failures | 17,543 checked, 0 diverged | on |
-| race | `0x8006D6E0` | HitSide (`race_8006D6E0.c`) | 200,000, 0 failures | 4,775 checked, 0 diverged | on |
+| race | `0x8006D6E0` | ViewQuadrant (`race_8006D6E0.c`) | 200,000, 0 failures | 4,775 checked, 0 diverged | on |
 | race | `0x8007E610` | TrackSegNext (`race_8007E610.c`) | 200,000, 0 failures | 14,142 checked, 0 diverged | on |
 | race | `0x8007F964` | TrackSegFlags (`race_8007F964.c`) | 200,000, 0 failures | 32,309 checked, 0 diverged | on |
 
@@ -54,5 +54,5 @@ demos).
 | Unit | Functions | Matched C | Port C | Assembly only |
 | --- | --- | --- | --- | --- |
 | main | 975 | 396 | 20 | 559 (mostly Psy-Q SDK) |
-| MENUS | 238 | 188 | 6 | 44 |
-| RACE | 490 | 415 | 21 | 54 |
+| MENUS | 238 | 188 | 9 | 41 |
+| RACE | 490 | 415 | 22 | 53 |

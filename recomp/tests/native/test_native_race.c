@@ -25,7 +25,7 @@ int ra_race_angle_decay(CPUState *cpu);
 int ra_race_mover_place(CPUState *cpu);
 int ra_race_vel_damp(CPUState *cpu);
 int ra_race_steer_accum(CPUState *cpu);
-int ra_race_hit_side(CPUState *cpu);
+int ra_race_view_quadrant(CPUState *cpu);
 
 /* Oracles. */
 int func_8007F964(int id, int shift, int mask);
@@ -207,8 +207,8 @@ static int test_steer(int cases)
     return fails;
 }
 
-/* ---- HitSide ------------------------------------------------------------ */
-static int test_hit(int cases)
+/* ---- ViewQuadrant -------------------------------------------------------- */
+static int test_view(int cases)
 {
     int fails = 0;
     for (int i = 0; i < cases; i++) {
@@ -229,11 +229,11 @@ static int test_hit(int cases)
         to_guest(G_REC + 0x100u, car, sizeof car);
         const int want = func_8006D6E0(o, car);
         CPUState c = call4(G_REC, G_REC + 0x100u, 0, 0);
-        if (!ra_race_hit_side(&c)) { FAIL("hit declined\n"); continue; }
+        if (!ra_race_view_quadrant(&c)) { FAIL("view declined\n"); continue; }
         if ((int32_t)c.gpr[2] != want) FAIL("hit case %d: %d != %d\n", i, (int)c.gpr[2], want);
         if (!same(G_REC, o, sizeof o) || !same(G_REC + 0x100u, car, sizeof car)) FAIL("hit changed memory\n");
     }
-    printf("HitSide: %d cases, %d failures\n", cases, fails);
+    printf("ViewQuadrant: %d cases, %d failures\n", cases, fails);
     return fails;
 }
 
@@ -244,7 +244,7 @@ static int test_declines(void)
     CPUState c = call4(0x1F801000u, 5, 0, 0);       /* I/O ports: never a valid span */
     const CPUState before = c;
     if (ra_race_angle_decay(&c) || ra_race_mover_place(&c) || ra_race_vel_damp(&c) ||
-        ra_race_steer_accum(&c) || ra_race_hit_side(&c))
+        ra_race_steer_accum(&c) || ra_race_view_quadrant(&c))
         FAIL("a port handled an invalid record\n");
     if (memcmp(&c, &before, sizeof c)) FAIL("a declining port changed registers\n");
     printf("declines: %d failures\n", fails);
@@ -259,7 +259,7 @@ int main(void)
     fails += test_mover(200000);
     fails += test_vel(200000);
     fails += test_steer(200000);
-    fails += test_hit(200000);
+    fails += test_view(200000);
     fails += test_declines();
     printf(fails ? "FAILED: %d\n" : "all passed\n", fails);
     return fails ? 1 : 0;

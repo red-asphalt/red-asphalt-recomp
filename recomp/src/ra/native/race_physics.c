@@ -211,16 +211,18 @@ int ra_race_steer_accum(CPUState *cpu)
 }
 
 /* ---------------------------------------------------------------------------
- * race 0x8006D6E0  HitSide  (decomp/src/race/race_8006D6E0.c, 248 bytes)
+ * race 0x8006D6E0  ViewQuadrant  (decomp/src/race/race_8006D6E0.c, 248 bytes)
  *
  * int func_8006D6E0(Obj *o, Car *c)
- * Classifies a contact normal n (o + 0x3C) against the car: d = n . fwd
+ * The frame renderer's only call passes the camera record (o) and the
+ * followed car's +0x364 record (c): the camera heading n (o + 0x3C) is
+ * classified against the car's frame (RA30): d = n . fwd
  * (c + 0xC4) >> 12; 0 when d >= 3000, 3 when d < -2999, otherwise 1 when
  * n . side (c + 0xB4) >> 12 > 0, else 2. Products and sums wrap (mult /
  * addu). The original copies fwd into a 16-byte frame below $sp
  * (dead_stack 16).
  */
-int ra_race_hit_side(CPUState *cpu)
+int ra_race_view_quadrant(CPUState *cpu)
 {
     const uint32_t o = A0, c = A1;
     if (!ra_span_ok(o + 0x3Cu, 12u, 4u) || !ra_span_ok(c + 0xB4u, 12u, 4u) ||

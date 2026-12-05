@@ -39,7 +39,7 @@ first address.
 | race | `0x800689BC` | SteerAccum | on | matched C | 23,430 |
 | race | `0x80069E44` | AngleDecay | on | matched C | 39,428 |
 | race | `0x80069E88` | VelocityDamp | on | matched C | 26,101 |
-| race | `0x8006D6E0` | HitSide | on | matched C | 4,911 |
+| race | `0x8006D6E0` | ViewQuadrant | on | matched C | 4,911 |
 | race | `0x8007E610` | TrackSegNext | on | matched C | 15,017 |
 | race | `0x8007F964` | TrackSegFlags | on | matched C | 83,958 |
 

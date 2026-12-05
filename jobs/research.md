@@ -97,6 +97,36 @@ entry per settled name.
   (headless and OpenGL), a no-input control stayed on the line; tests in
   `recomp/tests/tools/test_demo_scr.py`.
 
+### Status (2026-12-05): flow and segment flags; Review
+
+- Game flow: every store to the phase word traced with its PC on four
+  routes (blank test memory card). Title idle -> 9: the intro movies, then
+  an attract demo race, then the title again. LOAD GAME -> 4: the card
+  screen (OPTIONS > LOAD / SAVE stay in phase 3). TWO PLAYER is skipped by
+  the cursor without a link cable. Pause QUIT, YES -> phase 3 with no
+  results.
+- The phases not reached are explained from the main loop's code (decomp
+  B148 diagnostic draft): 6 / 18 / 19 are the link-cable handshake, the
+  partner's wait and the link race; 17 is the forced controller
+  configuration for an uncalibrated NeGcon; 7, 12, 14..16 and 20 have no
+  route found.
+- Segment flags (+0x02) decoded from all 16 reader sites: bits 0 / 1 walls
+  (open only at the pit-lane junctions on L.A. track 1), 2 / 3 sky, 4..5
+  fog mode (6..7 facing back), 8..10 reverb mode (11..13 facing back),
+  14 / 15 respawn junctions. Checked live: clearing bit 2 blacked out the
+  sky; fog mode 0 gave fog distance 0; reverb modes written to the table
+  appeared in `0x800547BC`; while driving, the reverb mode followed the
+  camera segment's bits (1,491 samples; tunnel stretches 156..224).
+- The "view" that selects the facing-back bits and the four visibility
+  tables is RACE `0x8006D6E0`, the camera heading against the followed car.
+  RA12 had named that port HitSide; it is now ViewQuadrant.
+- 13 new names in `recomp/symbols.toml`, flag bits and phases in
+  `ra_state.h`, two Track read-outs in the tweak panel.
+- Still open (listed in the document): career option words, L1 / L2 / R2,
+  weapon kind names, body flag bits, the skull counter, lap fractions, and
+  the unreached phases above. They are follow-ups rather than gaps in the
+  map's structure.
+
 ## RA31 - Chase camera
 
 Locate the chase-camera computation (camera record, `camrec.h`) and its

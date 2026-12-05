@@ -40,7 +40,7 @@ RA_PORT(ra_race_angle_decay, 0x80069E44u, "race", "AngleDecay",
 RA_PORT(ra_race_vel_damp, 0x80069E88u, "race", "VelocityDamp",
         "decomp/src/race/race_80069E88.c", 83u, RA_PORT_PURE, 0u,
         0x00803021u, 0x8CC40044u)
-RA_PORT(ra_race_hit_side, 0x8006D6E0u, "race", "HitSide",
+RA_PORT(ra_race_view_quadrant, 0x8006D6E0u, "race", "ViewQuadrant",
         "decomp/src/race/race_8006D6E0.c", 84u, RA_PORT_PURE, 16u,
         0x27BDFFF0u, 0x00A03821u)
 RA_PORT(ra_race_seg_next, 0x8007E610u, "race", "TrackSegNext",

@@ -5326,8 +5326,8 @@
    "functions": 238,
    "counts": {
     "matched": 188,
-    "port": 6,
-    "asm": 44
+    "port": 11,
+    "asm": 39
    },
    "rows": [
     {
@@ -5976,7 +5976,8 @@
     {
      "address": "0x8006A728",
      "name": "func_8006A728",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/menus/menus_8006A728.c"
     },
     {
      "address": "0x8006ABA8",
@@ -6045,7 +6046,8 @@
     {
      "address": "0x8006C590",
      "name": "func_8006C590",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/menus/menus_8006C590.c"
     },
     {
      "address": "0x8006C770",
@@ -6166,7 +6168,8 @@
     {
      "address": "0x80070ADC",
      "name": "func_80070ADC",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/menus/menus_80070ADC.c"
     },
     {
      "address": "0x80070D1C",
@@ -6177,7 +6180,8 @@
     {
      "address": "0x800710F0",
      "name": "func_800710F0",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/menus/menus_800710F0.c"
     },
     {
      "address": "0x800712B4",
@@ -6622,7 +6626,8 @@
     {
      "address": "0x800765B0",
      "name": "func_800765B0",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/menus/menus_800765B0.c"
     },
     {
      "address": "0x80078A18",
@@ -6720,8 +6725,8 @@
    "functions": 490,
    "counts": {
     "matched": 415,
-    "port": 21,
-    "asm": 54
+    "port": 22,
+    "asm": 53
    },
    "rows": [
     {
@@ -8845,7 +8850,8 @@
     {
      "address": "0x8007DAF4",
      "name": "func_8007DAF4",
-     "state": "asm"
+     "state": "port",
+     "source": "decomp/src_nonmatching/race/race_8007DAF4.c"
     },
     {
      "address": "0x8007DD90",

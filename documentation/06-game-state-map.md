@@ -6,7 +6,9 @@ the camera and the controls. Pass 2 mapped the career: the player profiles
 and the results screen. Pass 3 mapped weapons, damage, wrecks, kills and
 deaths. Pass 4 mapped the game flow: the phases, the race states, the
 pause menu and the overlay memory layout. Pass 5 mapped the track data:
-segments, laps, the pit lane, race progress and the fog.
+segments, laps, the pit lane, race progress and the fog. Pass 6 finished
+the game flow (attract mode, LOAD GAME, QUIT, the link-cable phases) and
+decoded the segment flags: walls, sky, fog mode and reverb per segment.
 
 The same addresses are in [`recomp/src/ra/ra_state.h`](../recomp/src/ra/ra_state.h)
 for native code. Function names are in [`recomp/symbols.toml`](../recomp/symbols.toml),
@@ -75,11 +77,49 @@ press, then a race, the pause menu and the results):
 | 13 | Results, then TOTAL CHAOS POINTS; back to 3 | MENUS |
 | 8 | A demo race (OPTIONS > DEMO) | RACE |
 | 5 | OPTIONS, back from a demo | MENUS |
-| 4 | World menu after LOAD GAME from the title | MENUS |
+| 4 | LOAD GAME from the title: the memory card screen (LOAD / SAVE / DELETE / EXIT), then the world menu; Triangle goes back to 1 | MENUS |
 | 10 | TRIAL (solo race) | RACE |
+| 9 | Title left alone for about 30 s: the intro movies again, then an attract demo race (race states 0, 1, 5, 8), then the title (1) | MENUS, then RACE |
 
-Other values in the loop's code (2, 6, 7, 9, 0x11, 0x12, 20) were not
-reached (two-player, trial, save and load paths).
+Pass 6 traced every store to the phase word (write trace with the storing
+PC) on four routes from a fresh boot, with a blank test memory card:
+
+- Idle title: 1 -> 9 at frame 7,615 (stored after the title menu
+  `Menus_TitleMenu`, `0x8006CAC4`, returned 9). `Menus_AttractIntro`
+  (`0x8006C850`) replays the movies; the main loop then runs phase 9 as a
+  race: the LSMENUS loading screen and a demo race with the HUD, the same
+  path as OPTIONS > DEMO (phase 8). After it the title comes back and the
+  cycle repeats (1 -> 9 again at frame 18,160).
+- LOAD GAME: 1 -> 4 and the card screen; Triangle returns to 1. The card
+  screens behind OPTIONS > LOAD and SAVE run inside phase 3 (no phase
+  change).
+- TWO PLAYER: the title cursor skips it (Down goes from ONE PLAYER to LOAD
+  GAME), also with a pad in port 2, as RA28 found: the mode needs a link
+  cable.
+- Pause menu QUIT, YES: race state 2 -> 6, then phase 11 -> 3 (the world
+  menu) with no results screen; `Race_Main` (`0x8007A6FC`) returned 3.
+
+The phases not reached, from the main loop's code (decomp B148 diagnostic
+draft of `GameMainLoop`, written from its instructions, and the accepted
+callees `main_80012E40.c`, `main_80013524.c`, `main_80013590.c`,
+`main_800234DC.c`):
+
+| Phase | What the code does | Why not reached |
+| --- | --- | --- |
+| 2 | Kept inside the title loop: `Menus_TitleMenu` is called again while it returns 2 | internal |
+| 6 | TWO PLAYER: `LinkHandshake` (`0x80012E40`) exchanges ids over the serial port (Triangle cancels); on success the record's link flag (+0x06) is set | no link cable |
+| 18 | Link partner: `LinkReceivePhase` (`0x80013524`) waits for the other console's next phase | no link cable |
+| 19 | Link race: RACE with the link flag held; a result of 13 is sent to the partner (`LinkSendPhase`, `0x80013590`) | no link cable |
+| 7 | `0x8006DFA0` (MENUS) runs until it returns something other than 17 | not found from the menus tried |
+| 17 | Controller configuration (`0x8006EF50`): entered before a race when the port-1 pad's type is 2 (a NeGcon, `main_800234DC.c`) and it is not calibrated (`0x8009B3D4`), which is the forced CONTROLLER CONFIG that RA23 met | the gamepad is a NeGcon only in races (RA23) |
+| 12 | A race phase with the same loading as 11 | no route found |
+| 14, 15, 16 | World-menu phases (`Menus_WorldMenu` takes 14; 15 / 16 go through `0x8006C8AC`) | no route found |
+| 20 | Leaves the main loop and calls `0x80031AEC` | no route found |
+
+The race phases (8..12, 19) pick the track's heap size from the record's
+world and track (`0x8001B4A4`: 60,000 for world 2 track 6, 82,000 for
+world 2 track 3, world 0 track 3 and world 1 track 6, else 90,000) and show
+NOTRACK.BS instead when the track file is missing.
 
 ### Demos
 
@@ -187,6 +227,9 @@ RESTART, VOLUME, RADAR, INDICATORS, CHANGE TUNE, QUIT.
 | `0x80054398` | Effects volume 0..127 (also the menu sounds) | decomp |
 | `0x800543A9` / `0x800543AA` | Music selection (0 random, 1..9) / track count (9 on this disc) | music runs (RA25) |
 
+QUIT asks QUIT? with NO preselected; YES (Left, Cross) ends the race
+without results: race state 6, then phase 3, the world menu (pass 6).
+
 RESTART is already in the original and needs no reload: race state
 2 -> 3 -> 0 -> 1 in 39 frames, with the lap clock, laps to go (4) and the
 track segment back at their start values. Modernized quick restart (RA27,
@@ -266,7 +309,7 @@ Segments are 0x3C bytes (`TrackSeg`):
 | Offset | Type | Meaning | Evidence |
 | --- | --- | --- | --- |
 | +0x00 | u8 | Kind: 0 road, 64 corner (the four bends), 8 pit lane, 1 end marker | track pass (map) |
-| +0x02 | u16 | Flags (0x5F on most; 0x95B / 0x95F / 0x125F on stretches; meaning open) | track pass |
+| +0x02 | u16 | Flags: walls, sky, fog mode, reverb (see Segment flags) | decomp; pass 6 |
 | +0x04 / +0x06 | s16 | Next / previous segment | decomp; track pass |
 | +0x08 | u16 | Segments to the start line (segment 1: 248, segment 248: 1, segment 0: 0) | track pass |
 | +0x0A | s16 | Link to a junction pair in `0x800565FC`, -1 none | decomp; track pass |
@@ -281,10 +324,39 @@ straight: they leave the loop at 242 and rejoin at 7 (junction pairs
 drawn from the segment edges showed the loop, the four corner stretches
 and the pit lane under the PIT sign.
 
+### Segment flags
+
+`Race_TrackSegFlags` (`0x8007F964`, `(flags >> shift) & mask`) is the only
+reader; its 16 call sites in RACE use these fields:
+
+| Bits | Meaning | Readers | Evidence |
+| --- | --- | --- | --- |
+| 0 / 1 | Left / right edge closed: the car is tested against that edge plane, and the next-segment walk takes the junction on that side only when the bit is clear | `0x8006C358`, `0x8006D208`, `0x8007816C`, `0x8006C5F8`, `0x80083A84` | decomp; dump: on L.A. track 1 bit 0 is clear only at segments 7 and 242, bit 1 only at 249, 263 and 264, exactly where the pit lane leaves and rejoins |
+| 2 | Draw the sky backdrop | `Race_TrackSkyVisible` (`0x8007F83C`) from `Race_DrawFrame` (`0x8007CFFC`) | write: clearing bits 2 and 3 on every segment turned the sky black; restoring them brought it back |
+| 3 | The same, used instead when the HUD car body +0x45C has 0x10 | `Race_TrackSkyVisible` | decomp |
+| 4..5 | Fog mode: 0 or 3 no fog, 1 fog entry 0, 2 the entry in `0x80054E40`, which steps back and forth through 1..header +0x0C each frame when that byte is nonzero | `Race_RenderFrame` (`0x8007ECFC`) | write: mode 0 on every segment made `FogSet` store distance 0 (`0x80054840`), restored 40,000 |
+| 6..7 | Fog mode when the camera faces back (view 3) | `Race_RenderFrame` | decomp |
+| 8..10 | Reverb mode: 1, 2, 3 select SPU reverb types 3, 4, 2 at depth 0x50, other values off | `Race_TrackReverbUpdate` (`0x8007F5B0`) -> `ReverbModeSet` (`0x8001FB9C`, current mode `0x800547BC`) | watch: driving L.A. track 1 the mode was 1 through segments 156..173, 2 through 174..199, 1 again, 0 elsewhere (1,491 samples agreed with the camera segment's bits, 2 lagged one frame at a boundary); write: modes 1, 2, 3, 0 written to every segment appeared in `0x800547BC` |
+| 11..13 | Reverb mode when the camera faces back | `Race_TrackReverbUpdate` | decomp |
+| 14 / 15 | The respawn walk (`0x8006B35C`, called by `Race_CarReset`) may take the left / right junction even where that edge is closed | `0x8006B35C` | decomp |
+
+L.A. track 1 by segment: 0x5F (both walls, sky, fog entry 0, no reverb) on
+most of the lap; 0x95F / 0x95B on 156..173 and 200..224 (reverb 1; 0x95B
+also drops the forward sky); 0x125F on 174..199 (reverb 2); 0x5E at 7 and
+242 and 0x5D at 249, 263, 264 (an open edge at the pit-lane junctions).
+
+The camera's "view" that picks the heading variants is
+`Race_ViewQuadrant` (`0x8006D6E0`, the RA12 port ViewQuadrant): the camera
+direction (camera record +0x3C) against the followed car's frame (its
++0x364 record): 0 when it points ahead (dot product of 3,000 / 4,096 or
+more), 3 when it points back, else 1 or 2 by side. The same value indexes
+the four visibility tables in What is drawn. `0x800565C0` holds the
+segment `Race_RenderFrame` last drew from.
+
 ### Fog
 
 Every race frame the renderer (`func_8007ECFC`) passes the header's fog
-setting to `FogSet` (main `0x8001B3D0`): the distance goes to
+setting chosen by the camera segment's fog mode (Segment flags) to `FogSet` (main `0x8001B3D0`): the distance goes to
 `0x80054840` and, when nonzero, the far colour is set (`0x8003A340`) and
 the GTE fog starts at that distance (`0x80038DE8`, with the camera's
 screen distance). Geometry darkens toward the far colour with distance;
@@ -597,10 +669,10 @@ the decomp project:
   +0x3C (4 for player 1), how the points threshold and the prizes are
   chosen.
 - L1 with a weapon that sets a target (+0x40), and the L2 / R2 drive flags.
-- Phases 2, 6, 7, 9, 0x11, 0x12, 20 (two-player, trial, load / save
-  paths); QUIT from the pause menu.
-- Track: the draw range in `func_8007ECFC`, the segment flags, how the fog
-  entry index is chosen (entries 1..3 hold a much nearer fog).
+- Phases 7, 12, 14..16 and 20 (no route found) and the link phases 6, 18,
+  19, which need a link cable (see Game flow).
+- Which body flag +0x45C 0x10 is (it switches the sky test to bit 3), and
+  which tracks use fog mode 2 (the cycling entries 1..3).
 - Kind numbers for the other weapon names in the shop text; what makes
   the player's Fazer 29 and an AI car's 30; the record's +0x0A.
 - Body flag bits 0x80 / 0x100 / 0x10000 (they block hits; 0x10000 also

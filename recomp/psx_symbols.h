@@ -4,13 +4,25 @@
  */
 #pragma once
 
-/* guessed: decomp asm: the phase loop over 0x800543A0 (jump table 0x800100AC); phase values checked live */
+/* confirmed: runs the game from the phase word 0x800543A0; the phase stores at 0x800116A0 (title), 0x80011720 (title menu result), 0x80011880 (world menu result) and 0x80011C34 (race result) were traced live (RA30 flow pass 2) */
 #define PSX_FN_GameMainLoop 0x8001157Cu
 #define func_8001157C GameMainLoop  /* alias */
 
 /* guessed: decomp: resets the game record D_80099948 (career profiles: $150,000, 5 EXP, no driver or car) and mode flags */
 #define PSX_FN_GameModeReset 0x80011C98u
 #define func_80011C98 GameModeReset  /* alias */
+
+/* guessed: decomp: phase 6 (TWO PLAYER) link-cable handshake over the serial port; Triangle cancels */
+#define PSX_FN_LinkHandshake 0x80012E40u
+#define func_80012E40 LinkHandshake  /* alias */
+
+/* guessed: decomp: phase 18, waits for the link partner's next phase */
+#define PSX_FN_LinkReceivePhase 0x80013524u
+#define func_80013524 LinkReceivePhase  /* alias */
+
+/* guessed: decomp: sends the phase to the link partner after a link race (phase 19) */
+#define PSX_FN_LinkSendPhase 0x80013590u
+#define func_80013590 LinkSendPhase  /* alias */
 
 /* confirmed: SetGeomScreen(camera +0x196), geometry offset, view matrix from +0x19C */
 #define PSX_FN_CameraApplyProjection 0x80019564u
@@ -27,6 +39,10 @@
 /* confirmed: loads RACE.BIN / MENUS.BIN to 0x8005DE90 */
 #define PSX_FN_OverlayLoad 0x8001F8ACu
 #define func_8001F8AC OverlayLoad  /* alias */
+
+/* confirmed: sets the SPU reverb once per change from a track segment's mode (1 -> type 3, 2 -> 4, 3 -> 2, depth 0x50; else off); current mode at 0x800547BC, which followed the segment bits live (RA30) */
+#define PSX_FN_ReverbModeSet 0x8001FB9Cu
+#define func_8001FB9C ReverbModeSet  /* alias */
 
 /* guessed: decomp: random mode = (selection == 0); called by the pause menu CHANGE TUNE and the options */
 #define PSX_FN_Music_SetRandom 0x8002090Cu
@@ -72,6 +88,10 @@
 #define PSX_FN_BootEntry 0x8003DD38u
 #define func_8003DD38 BootEntry  /* alias */
 
+/* confirmed: runs phases 3, 4, 5, 13 and 14 and returns the next phase (11 after RACE, traced live) */
+#define PSX_FN_Menus_WorldMenu 0x8005FFE8u
+#define func_8005FFE8 Menus_WorldMenu  /* alias */
+
 /* guessed: decomp: character screen confirm: moves the cursor or buys Driving (+0x10), Tactical (+0x12), Aggression (+0x11) */
 #define PSX_FN_Menus_CharacterScreenInput 0x80061764u
 #define func_80061764 Menus_CharacterScreenInput  /* alias */
@@ -111,6 +131,18 @@
 /* confirmed: one pad entry -> car controls via button map 0x80048E10; Start pauses */
 #define PSX_FN_Race_ApplyPad 0x8006B094u
 #define func_8006B094 Race_ApplyPad  /* alias */
+
+/* confirmed: phase 9 from the title: replays the intro movies, then the main loop plays an attract demo race in phase 9 (RA30, idle run) */
+#define PSX_FN_Menus_AttractIntro 0x8006C850u
+#define func_8006C850 Menus_AttractIntro  /* alias */
+
+/* confirmed: title: returns 3 (ONE PLAYER), 4 (LOAD GAME card screen) or 9 (idle about 30 s); the cursor skips TWO PLAYER without a link */
+#define PSX_FN_Menus_TitleMenu 0x8006CAC4u
+#define func_8006CAC4 Menus_TitleMenu  /* alias */
+
+/* guessed: camera heading vs the followed car's +0x364 frame: 0 ahead, 3 behind, 1 / 2 sideways; selects the visibility table and the segment flag bits for that heading (RA12 port ViewQuadrant) */
+#define PSX_FN_Race_ViewQuadrant 0x8006D6E0u
+#define func_8006D6E0 Race_ViewQuadrant  /* alias */
 
 /* confirmed: per-frame race camera: eye = car - distance * dir + height * up (RA31) */
 #define PSX_FN_Race_CameraUpdate 0x8006D7D8u
@@ -152,6 +184,14 @@
 #define PSX_FN_Race_SpawnNextCar 0x8007A25Cu
 #define func_8007A25C Race_SpawnNextCar  /* alias */
 
+/* confirmed: the RACE overlay's phase entry; returns the next phase: 13 after a race, 3 after pause-menu QUIT (traced live) */
+#define PSX_FN_Race_Main 0x8007A6FCu
+#define func_8007A6FC Race_Main  /* alias */
+
+/* guessed: per-frame draw: Race_ViewQuadrant, the sky backdrop when Race_TrackSkyVisible, Race_RenderFrame, Race_TrackReverbUpdate */
+#define PSX_FN_Race_DrawFrame 0x8007CFFCu
+#define func_8007CFFC Race_DrawFrame  /* alias */
+
 /* confirmed: loads SPLASH/DEMOn.SCR: record image over 0x80099948, per-frame counts and pad entries; sets 0x80054E22 (checked live for all three demos) */
 #define PSX_FN_Race_DemoLoad 0x8007D5D4u
 #define func_8007D5D4 Race_DemoLoad  /* alias */
@@ -171,6 +211,18 @@
 /* confirmed: race frame render (camera segment, view): fog from the header, then the models of the segment's visibility-list entry (D_800565E0[view]) through MeshRender / 0x8001B764 */
 #define PSX_FN_Race_RenderFrame 0x8007ECFCu
 #define func_8007ECFC Race_RenderFrame  /* alias */
+
+/* confirmed: ReverbModeSet((segment flags >> 8) & 7, or >> 11 when the camera faces back); written flags changed the reverb mode live */
+#define PSX_FN_Race_TrackReverbUpdate 0x8007F5B0u
+#define func_8007F5B0 Race_TrackReverbUpdate  /* alias */
+
+/* confirmed: segment flag bit 2 (bit 3 when the HUD car body +0x45C has 0x10): draw the sky backdrop; clearing the bits blacked out the sky live */
+#define PSX_FN_Race_TrackSkyVisible 0x8007F83Cu
+#define func_8007F83C Race_TrackSkyVisible  /* alias */
+
+/* confirmed: (segment +0x02 >> shift) & mask; RA12 port TrackSegFlags */
+#define PSX_FN_Race_TrackSegFlags 0x8007F964u
+#define func_8007F964 Race_TrackSegFlags  /* alias */
 
 /* confirmed: stores a pending hit on the target body (+0x30 kind, +0x31 attacker, +0x34 damage); flags 0x10180 block it; traced at 0x80083314 */
 #define PSX_FN_Race_WeaponHit 0x800832D8u
