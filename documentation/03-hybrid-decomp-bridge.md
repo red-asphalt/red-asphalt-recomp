@@ -51,7 +51,49 @@ The decomp's NON_MATCHING bodies may use modeled memory accessors
 `psx_lwl/lwr/swl/swr`, each tagged with the original instruction's address).
 `recomp/src/ra/guest_mem.c` implements that API over the runtime's guest RAM.
 A body written against it can therefore be linked into this runtime without
-edits. Job RA13 adds guest-call thunks for the functions those bodies call.
+edits.
+
+### Bodies compiled in place (RA13)
+
+When the decomp checkout is present, CMake compiles chosen
+`decomp/src_nonmatching/` files straight from it (`NON_MATCHING`,
+`PSX_MEM_PORT`, the port-only include root) into the runtime, and
+`recomp/src/ra/native/decomp_bodies.c` wraps each as a native port: the
+argument registers go in as guest addresses and words, the return value
+comes back in `$v0`. Without the checkout the ports are left out
+(`RA_DECOMP_BODIES`, the last block of `native/ports.def`).
+
+A body cannot validate its spans before its first store, so the wrapper
+opens a write journal: each `psx_w*` store records the bytes it replaces,
+and an unmapped or misaligned access rolls them back and long-jumps to the
+wrapper, which declines (the original runs on untouched state). The
+accessors map main RAM (mirrored through the first 8 MiB) and the
+scratchpad only, so a body that touches device registers declines.
+
+What each body needs, over the 69 files in `src_nonmatching/` (52 bodies
+and 17 callee access models; 2026-12-05):
+
+| Files | Kind | In place |
+| ---: | --- | --- |
+| 12 | Leaf, accessors only, returns a value | yes: wrapped as is (4 are wired up, below) |
+| 6 | Leaf, `void` | the wrapper must set `$v0` to what the original leaves there (traced per function; the checker compares it) |
+| 4 | Calls callee access models (`func_XXXXXXXX_guest`) | compile the models with it; a model that itself calls out needs thunks |
+| 2 | Own-frame records (`psx_frame_record`) | needs records carved below the guest `$sp` |
+| 32 | Calls C-prototyped functions or converts pointers (`PSX_PTR`, `PSX_ADDR`) | needs guest-call thunks: a host definition of each callee that turns host pointers back into guest addresses (`PSX_PTR` gives a pointer into guest RAM, `ra_span`) and calls the guest function through `ra_call` (`RA_PORT_CALLS`, record / replay check); a stop after a callee has run cannot be rolled back |
+| 13 | Plain C on host pointers (`main.h` structures) | no: these are ports in the old sense, not modeled memory |
+
+Wired up (opt-in, `RA_NATIVE=DecompMemset,DecompStrcmp,DecompStrlen,
+DecompMatScale`): main `0x800288F0` (memset), `0x80028A08` (strcmp),
+`0x80028AB0` (strlen) and `0x80039FE0` (scale a matrix's rotation by a
+vector), from `src_nonmatching/models/`. Checked in a smoke race with every
+call compared: strcmp 968 / 968, strlen 4,972 / 4,972, the matrix scale
+4,469 / 4,469 and memset 11,693 / 11,698 matched; the fault run diverged on
+every call. The 5 memset differences are not in its output: they are 14 to
+70 bytes of the BIOS thread control block at `0x8000EB88` (the saved
+registers of a thread), written by an interrupt that the original's longer
+run (up to 2,291 cycles) took at another moment. `recomp/tests/native/
+test_journal.c` checks the journal and runs the models on stub RAM,
+including a fill that runs off the end of RAM and must leave it unchanged.
 
 ## 4. The decomp as test oracle
 

@@ -33,6 +33,11 @@ if(NOT IS_DIRECTORY "${RA_PRELOADED_MODS}")
     set(RA_PRELOADED_MODS "NONE")
 endif()
 
+set(RA_DECOMP_ROOT "$ENV{RA_DECOMP_ROOT}" CACHE PATH "Red Asphalt matching-decomp checkout")
+if(NOT RA_DECOMP_ROOT)
+    set(RA_DECOMP_ROOT "D:/Projects/RED-ASPHALT-PSX-decomp")
+endif()
+
 # Title sources compiled into the runtime (native replacements, the
 # differential checker, enhancements). Keep this list explicit.
 set(RA_TITLE_SOURCES
@@ -58,6 +63,38 @@ set(RA_TITLE_SOURCES
 # compiler treat signed overflow as undefined in title code.
 set_source_files_properties(${RA_TITLE_SOURCES} PROPERTIES COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
 
+# RA13: the decomp's NON_MATCHING bodies compiled in place, unchanged, from
+# the checkout (nothing is copied here). They reach memory only through the
+# port-only psx_mem.h API, which guest_mem.c implements. Opt-in ports
+# (native/decomp_bodies.c, the RA_DECOMP_BODIES block of ports.def).
+set(RA_DECOMP_BODY_SRCS
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800288F0.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80028A08.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80028AB0.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80039FE0.c")
+set(RA_DECOMP_BODIES OFF)
+if(EXISTS "${RA_DECOMP_ROOT}/decomp/include_port/psx_mem.h")
+    set(RA_DECOMP_BODIES ON)
+    foreach(_ra_b ${RA_DECOMP_BODY_SRCS})
+        if(NOT EXISTS "${_ra_b}")
+            set(RA_DECOMP_BODIES OFF)
+        endif()
+    endforeach()
+endif()
+if(RA_DECOMP_BODIES)
+    set_source_files_properties(${RA_DECOMP_BODY_SRCS} PROPERTIES
+        COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT"
+        INCLUDE_DIRECTORIES "${RA_DECOMP_ROOT}/decomp/include_port"
+        COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
+    set(_ra_dbody_wrapper "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_bodies.c")
+    set_source_files_properties("${_ra_dbody_wrapper}" PROPERTIES
+        COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
+    list(APPEND RA_TITLE_SOURCES "${_ra_dbody_wrapper}" ${RA_DECOMP_BODY_SRCS})
+    message(STATUS "red-asphalt: decomp NON_MATCHING bodies compiled in place (RA13)")
+else()
+    message(STATUS "red-asphalt: decomp NON_MATCHING bodies not found; RA13 ports left out")
+endif()
+
 psxrecomp_add_game_runtime(psx-runtime
     PRELOADED_MODS_DIR "${RA_PRELOADED_MODS}"
     WINDOW_TITLE "Red Asphalt Recompiled"
@@ -76,6 +113,9 @@ psxrecomp_add_game_runtime(psx-runtime
     EXTRAS_SOURCES ${RA_TITLE_SOURCES}
 )
 target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ra")
+if(RA_DECOMP_BODIES)
+    target_compile_definitions(psx-runtime PRIVATE RA_DECOMP_BODIES=1)
+endif()
 
 # Stage runtime configs next to the exe for direct build/ launches.
 foreach(_ra_cfg game.toml game_options.toml)
@@ -93,10 +133,6 @@ endforeach()
 # native port is the matching decomp's own matched C, compiled for the host
 # from RA_DECOMP_ROOT; without that checkout the oracle test is skipped.
 enable_testing()
-set(RA_DECOMP_ROOT "$ENV{RA_DECOMP_ROOT}" CACHE PATH "Red Asphalt matching-decomp checkout")
-if(NOT RA_DECOMP_ROOT)
-    set(RA_DECOMP_ROOT "D:/Projects/RED-ASPHALT-PSX-decomp")
-endif()
 set(_ra_oracle_srcs
     "${RA_DECOMP_ROOT}/decomp/src/main/main_8001448C.c"
     "${RA_DECOMP_ROOT}/decomp/src/main/main_8001476C.c")
@@ -194,3 +230,18 @@ target_include_directories(ra-input-test PRIVATE src/ra "${PSXRECOMP_ROOT}/runti
 target_compile_definitions(ra-input-test PRIVATE RA_HOST_TEST=1)
 target_compile_options(ra-input-test PRIVATE -fwrapv)
 add_test(NAME ra_input COMMAND ra-input-test)
+
+# RA13: the write journal behind decomp bodies compiled in place; with the
+# decomp checkout, the bodies themselves on stub RAM.
+add_executable(ra-journal-test EXCLUDE_FROM_ALL
+    tests/native/test_journal.c
+    tests/native/guest_mem_stub.c
+    src/ra/guest_mem.c)
+target_include_directories(ra-journal-test PRIVATE src/ra "${PSXRECOMP_ROOT}/runtime/include")
+target_compile_definitions(ra-journal-test PRIVATE RA_HOST_TEST=1)
+target_compile_options(ra-journal-test PRIVATE -fwrapv)
+if(RA_DECOMP_BODIES)
+    target_sources(ra-journal-test PRIVATE ${RA_DECOMP_BODY_SRCS})
+    target_compile_definitions(ra-journal-test PRIVATE RA_TEST_BODIES=1)
+endif()
+add_test(NAME ra_journal COMMAND ra-journal-test)

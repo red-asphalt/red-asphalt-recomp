@@ -2,6 +2,7 @@
  * See guest_mem.h. */
 #include "guest_mem.h"
 
+#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -54,8 +55,68 @@ void ra_sb(uint32_t addr, uint32_t value)
  * nothing is substituted, clamped, omitted or invented. */
 typedef unsigned int psx_u32;
 
+/* RA13 write journal for decomp bodies compiled in place. A body cannot
+ * validate its spans before its first store, so while a journal is open every
+ * store first records the bytes it replaces. A stop then rolls them back and
+ * long-jumps to the port's wrapper, which declines: the original runs on
+ * untouched guest state. Without an open journal a stop aborts, as before. */
+typedef struct { uint32_t addr, old, size; } RAJournalEntry;
+static RAJournalEntry *s_journal;
+static size_t s_journal_len, s_journal_cap;
+static int s_journal_open;
+static jmp_buf s_journal_jb;
+static unsigned s_journal_stops;
+
+jmp_buf *ra_psx_journal_begin(void)
+{
+    s_journal_len = 0;
+    s_journal_open = 1;
+    return &s_journal_jb;
+}
+
+void ra_psx_journal_end(void)
+{
+    s_journal_open = 0;
+    s_journal_len = 0;
+}
+
+void ra_psx_journal_rollback(void)
+{
+    while (s_journal_len) {
+        const RAJournalEntry *e = &s_journal[--s_journal_len];
+        if (e->size == 4u) RA_WRITE_WORD(e->addr, e->old);
+        else if (e->size == 2u) RA_WRITE_HALF(e->addr, e->old);
+        else RA_WRITE_BYTE(e->addr, e->old);
+    }
+    s_journal_open = 0;
+}
+
+static void journal_note(uint32_t addr, uint32_t size)
+{
+    if (!s_journal_open) return;
+    if (s_journal_len == s_journal_cap) {
+        const size_t cap = s_journal_cap ? s_journal_cap * 2u : 256u;
+        RAJournalEntry *n = (RAJournalEntry *)realloc(s_journal, cap * sizeof *n);
+        if (!n) {
+            fprintf(stderr, "red-asphalt: decomp body journal out of memory\n");
+            abort();
+        }
+        s_journal = n;
+        s_journal_cap = cap;
+    }
+    const uint32_t old = size == 4u ? ra_lw(addr) : size == 2u ? ra_lhu(addr) : ra_lbu(addr);
+    s_journal[s_journal_len++] = (RAJournalEntry){ addr, old, size };
+}
+
 static void ra_psx_mem_stop(psx_u32 site, psx_u32 addr, const char *what)
 {
+    if (s_journal_open) {
+        if (s_journal_stops++ < 8u)
+            fprintf(stderr, "red-asphalt: decomp body %s at site 0x%08X: address 0x%08X unmapped or "
+                    "misaligned; rolled back, the original runs\n", what, (unsigned)site, (unsigned)addr);
+        ra_psx_journal_rollback();
+        longjmp(s_journal_jb, 1);
+    }
     fprintf(stderr, "red-asphalt: decomp port %s at site 0x%08X: address 0x%08X unmapped or misaligned\n",
             what, (unsigned)site, (unsigned)addr);
     fflush(stderr);
@@ -80,16 +141,19 @@ psx_u32 psx_r32(psx_u32 site, psx_u32 addr)
 void psx_w8(psx_u32 site, psx_u32 addr, psx_u32 value)
 {
     if (!ra_span_ok(addr, 1u, 1u)) ra_psx_mem_stop(site, addr, "w8");
+    journal_note(addr, 1u);
     ra_sb(addr, value);
 }
 void psx_w16(psx_u32 site, psx_u32 addr, psx_u32 value)
 {
     if (!ra_span_ok(addr, 2u, 2u)) ra_psx_mem_stop(site, addr, "w16");
+    journal_note(addr, 2u);
     ra_sh(addr, value);
 }
 void psx_w32(psx_u32 site, psx_u32 addr, psx_u32 value)
 {
     if (!ra_span_ok(addr, 4u, 4u)) ra_psx_mem_stop(site, addr, "w32");
+    journal_note(addr, 4u);
     ra_sw(addr, value);
 }
 
@@ -116,6 +180,7 @@ void psx_swl(psx_u32 site, psx_u32 addr, psx_u32 value)
     if (!ra_span_ok(aligned, 4u, 4u)) ra_psx_mem_stop(site, addr, "swl");
     const psx_u32 w = ra_lw(aligned), sh = (addr & 3u) * 8u;
     const psx_u32 keep = sh == 24u ? 0u : (0xFFFFFF00u << sh);
+    journal_note(aligned, 4u);
     ra_sw(aligned, (w & keep) | (value >> (24u - sh)));
 }
 void psx_swr(psx_u32 site, psx_u32 addr, psx_u32 value)
@@ -124,5 +189,6 @@ void psx_swr(psx_u32 site, psx_u32 addr, psx_u32 value)
     if (!ra_span_ok(aligned, 4u, 4u)) ra_psx_mem_stop(site, addr, "swr");
     const psx_u32 w = ra_lw(aligned), sh = (addr & 3u) * 8u;
     const psx_u32 keep = sh == 0u ? 0u : (0x00FFFFFFu >> (24u - sh));
+    journal_note(aligned, 4u);
     ra_sw(aligned, (w & keep) | (value << sh));
 }

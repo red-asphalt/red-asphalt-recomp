@@ -357,7 +357,7 @@ def main() -> int:
         compile_captured_overlays(env, args.jobs)
     if args.test:
         # ra-native-test exists only when CMake found the decomp oracle sources.
-        targets = ["ra-input-test"]
+        targets = ["ra-input-test", "ra-journal-test"]
         if (decomp_root / "decomp" / "src" / "main" / "main_8001448C.c").exists():
             targets[:0] = ["ra-native-test", "ra-native-race-test", "ra-native-calls-test"]
         run(["cmake", "--build", str(BUILD_DIR), "--target", *targets], env)

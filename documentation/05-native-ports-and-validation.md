@@ -142,6 +142,23 @@ that changes it) show up. The port side also checks each call's `$ra` and
 `$sp`. `recomp/tests/tools/test_guards.py` checks every guard word in
 `ports.def` and `callees.def` against the decomp's assembly listings.
 
+## Decomp bodies compiled in place (RA13)
+
+The decomp's own NON_MATCHING bodies can be ports without being rewritten
+(documentation/03-hybrid-decomp-bridge.md, section 3): they are compiled
+from the checkout, wrapped in `native/decomp_bodies.c` and declined through
+the write journal when an access stops. They are checked like any pure port.
+Two things the checker sees that a hand-written port would avoid:
+
+- `$v0` of a `void` body is not modeled by its C; such a body needs its
+  wrapper to set the traced value before it can pass the check.
+- A long original (memset with a large size) is more likely to take an
+  interrupt during its run than the port: the interrupt then saves a
+  thread's registers into the BIOS thread control block at another moment,
+  and those bytes differ. Check such a difference's address against the
+  TCB table (kernel word `0x110`, 0xC0-byte entries) before treating it as
+  a port bug.
+
 ## What the checks prove
 
 - The oracle test shows the port equals the decomp's C on the tested inputs.

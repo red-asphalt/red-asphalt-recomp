@@ -64,3 +64,26 @@ RA_PORT(ra_race_seg_next, 0x8007E610u, "race", "TrackSegNext",
 RA_PORT(ra_race_seg_flags, 0x8007F964u, "race", "TrackSegFlags",
         "decomp/src/race/race_8007F964.c", 14u, RA_PORT_PURE, 0u,
         0x8F822360u, 0x00041900u)
+
+/* RA13: the decomp's own NON_MATCHING bodies compiled in place
+ * (native/decomp_bodies.c, sources read from RA_DECOMP_ROOT at build time).
+ * Built only when that checkout is present (RA_DECOMP_BODIES); opt-in.
+ * Kept as one block, by address, after the hand-written ports. Credits: the
+ * original's average cycles in the RA13 check run (smoke race, every call
+ * checked: memset 11,693 of 11,698 matched, the 5 others an interrupt saving
+ * a thread's registers at another moment; strcmp 968, strlen 4,972 and
+ * the matrix scale 4,469 all matched; the fault run diverged on every call). */
+#ifdef RA_DECOMP_BODIES
+RA_PORT(ra_dbody_main_memset, 0x800288F0u, "main", "DecompMemset",
+        "decomp/src_nonmatching/models/main_800288F0.c", 73u, RA_PORT_PURE | RA_PORT_OPT_IN, 0u,
+        0x10800009u, 0x00001021u)
+RA_PORT(ra_dbody_main_strcmp, 0x80028A08u, "main", "DecompStrcmp",
+        "decomp/src_nonmatching/models/main_80028A08.c", 32u, RA_PORT_PURE | RA_PORT_OPT_IN, 0u,
+        0x10800003u, 0x00000000u)
+RA_PORT(ra_dbody_main_strlen, 0x80028AB0u, "main", "DecompStrlen",
+        "decomp/src_nonmatching/models/main_80028AB0.c", 25u, RA_PORT_PURE | RA_PORT_OPT_IN, 0u,
+        0x14800004u, 0x00001821u)
+RA_PORT(ra_dbody_main_mat_scale, 0x80039FE0u, "main", "DecompMatScale",
+        "decomp/src_nonmatching/models/main_80039FE0.c", 163u, RA_PORT_PURE | RA_PORT_OPT_IN, 0u,
+        0x8C880000u, 0x8CAB0000u)
+#endif

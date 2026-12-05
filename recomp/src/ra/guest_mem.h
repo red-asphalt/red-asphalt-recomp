@@ -21,6 +21,7 @@
 #ifndef RA_GUEST_MEM_H
 #define RA_GUEST_MEM_H
 
+#include <setjmp.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -102,6 +103,13 @@ static inline uint32_t ra_lbu(uint32_t addr)
 void ra_sw(uint32_t addr, uint32_t value);
 void ra_sh(uint32_t addr, uint32_t value);
 void ra_sb(uint32_t addr, uint32_t value);
+
+/* RA13: decomp NON_MATCHING bodies compiled in place (native/decomp_bodies.c).
+ * Open a journal before running a body: its psx_w* stores record what they
+ * replace; a stop rolls them back and long-jumps to the returned buffer. */
+jmp_buf *ra_psx_journal_begin(void);
+void ra_psx_journal_end(void);
+void ra_psx_journal_rollback(void);
 
 /* MIPS R3000 arithmetic helpers: two's complement wraparound, never host UB. */
 static inline int32_t ra_add(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }

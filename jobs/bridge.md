@@ -137,6 +137,32 @@ thunks for their callees (C prototype -> `func_override_guest_call`).
 Research first: the pointer-conversion forms (`PSX_PTR`, `PSX_ADDR`) and
 which bodies are callable without changing the decomp.
 
+### Status (2026-12-05): Review
+
+Research and a working pilot, documented in
+documentation/03-hybrid-decomp-bridge.md section 3 and
+documentation/05-native-ports-and-validation.md:
+
+- The decomp's port-only accessor API (`psx_mem.h`) was already implemented
+  in `guest_mem.c`. New: CMake compiles chosen NON_MATCHING files straight
+  from `RA_DECOMP_ROOT` (nothing copied), `native/decomp_bodies.c` wraps
+  them as ports, and a write journal in `guest_mem.c` lets a body that hits
+  an unmapped address roll its stores back and decline.
+- Census of the 69 files: 12 value-returning leaf bodies compile in place
+  as they are; 6 void leaves need their `$v0` traced; 4 call callee models;
+  2 need frame records; 32 need guest-call thunks (pointer conversion
+  `PSX_PTR` / `PSX_ADDR` back to guest addresses, calls through `ra_call`);
+  13 are plain C on host pointers and cannot be used this way.
+- Pilot (opt-in): main memset, strcmp, strlen and the matrix scale from the
+  callee models. Smoke race, every call checked: 968 / 968, 4,972 / 4,972,
+  4,469 / 4,469 and memset 11,693 / 11,698 (the 5 others are a thread's
+  saved registers in the BIOS TCB at `0x8000EB88`, written by an interrupt
+  at another moment, not memset's output); the fault run diverged on every
+  call. Credits from the measured averages (73, 32, 25, 163 cycles).
+- Host test `ra_journal` (journal rollback; the models on stub RAM).
+- Open: guest-call thunks (32 bodies), frame records, `$v0` for void
+  bodies; whether the checker should ignore TCB register-save bytes.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
