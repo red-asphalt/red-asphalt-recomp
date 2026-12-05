@@ -122,6 +122,21 @@
 #define RA_BODY_STEER        0x51Cu /* s16: steering now */
 #define RA_BODY_GEAR         0x50Au /* u8: gear, 0 .. 4 */
 
+/* ---- Computer-driven cars (RA34; RACE) ------------------------------------ */
+#define RA_ELEM_SKILLS       0x2Du /* u8[4] in the car element: Driving, Aggression, Tactical, prediction level */
+#define RA_ELEM_AI           0x08u /* AI record * (0xA4 bytes, AI cars only) */
+#define RA_AI_FLAGS          0x40u /* u8: 0x80 may re-pick the lane, 0x20 may slide, 0x10 follow point, 0x04 on line */
+#define RA_AI_RANGE_SQ       0x48u /* int: squared weapon range (+0x4C: a third, rear weapon) */
+#define RA_AI_LANE           0x50u /* s8: lane 0..3, left to right */
+#define RA_AI_PACE_MODE      0x64u /* int: 1 rival (slot 2), 0 rabbit (3, 4), 3 pack (5, 6) */
+#define RA_AI_STEER_ERROR    0x68u /* int: side vector . direction to the target point */
+#define RA_AI_PACE           0x6Cu /* s16[5]: speed caps for catch-up bands 0 (far ahead) .. 4 (far behind) */
+#define RA_AI_LOOKAHEAD      0x80u /* s8: segments ahead to aim at (4, shorter after contact) */
+#define RA_AI_EVENT          0x95u /* s8: current manoeuvre, -1 none */
+#define RA_AI_FIRE_BONUS     0x98u /* s16: 105 x (Aggression - Tactical), added to the fire chance */
+#define RA_AI_BASE_SPEED     0x800564E4u /* s16: player cap - engine level - 1 + difficulty, clamped */
+#define RA_AI_BAND_LIMITS    0x800564F0u /* int[4]: segment gaps 5, 1, -1, -5 that split the five bands */
+
 /* ---- Live weapon record (RaceWeapon, 0x80 bytes, 15 at RACE 0x80059808) - */
 #define RA_WEAPONS           0x80059808u
 #define RA_WEAPON_TYPE       0x00u /* int: weapon kind, row of D_80087870[20] */

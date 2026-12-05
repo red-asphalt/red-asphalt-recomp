@@ -558,6 +558,58 @@ options = ["0:Sissy Boy", "1:Veteran", "2:Death Wish"]
 race = false
 note = "AI armour, engine, tires and weapon levels; target lap slack (+6 s / +3 s / none)"
 
+# ---- AI cars (RA34) --------------------------------------------------------
+[[var]]
+group = "AI cars"
+name = "Base speed"
+base = "abs"
+offset = 0x800564E4
+type = "s16"
+widget = "label"
+note = "set at race load: player cap - engine level - 1 + difficulty; the pace bands derive from it"
+
+[[var]]
+group = "AI cars"
+name = "Catch-up limit: far ahead"
+base = "abs"
+offset = 0x800564F0
+type = "s32"
+widget = "slider"
+min = -100
+max = 100
+note = "AI more than this many segments ahead of the player: band 0 (slowest)"
+
+[[var]]
+group = "AI cars"
+name = "Catch-up limit: ahead"
+base = "abs"
+offset = 0x800564F4
+type = "s32"
+widget = "slider"
+min = -100
+max = 100
+
+[[var]]
+group = "AI cars"
+name = "Catch-up limit: behind"
+base = "abs"
+offset = 0x800564F8
+type = "s32"
+widget = "slider"
+min = -100
+max = 100
+
+[[var]]
+group = "AI cars"
+name = "Catch-up limit: far behind"
+base = "abs"
+offset = 0x800564FC
+type = "s32"
+widget = "slider"
+min = -100
+max = 100
+note = "AI further behind than this: band 4 (fastest)"
+
 # ---- Race ----------------------------------------------------------------
 [[var]]
 group = "Race"

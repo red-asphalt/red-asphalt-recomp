@@ -12,6 +12,8 @@ decoded the segment flags: walls, sky, fog mode and reverb per segment.
 Pass 7 (RA32) closed most open questions: the car upgrade levels and
 difficulty, the prizes, the lap clock, time limit and lap bonus, the body
 status flags, engine revs, steering slides, weapon damage and shot delay.
+Pass 8 (RA34) mapped the computer-driven cars: their setup, racing line,
+speed and catch-up, nitro and weapon use.
 
 The same addresses are in [`recomp/src/ra/ra_state.h`](../recomp/src/ra/ra_state.h)
 for native code. Function names are in [`recomp/symbols.toml`](../recomp/symbols.toml),
@@ -46,7 +48,7 @@ Each entry comes from one or more of these, named in the Evidence column:
 - **search**: full 2 MB RAM snapshots searched for a value the HUD showed.
 - **write**: a value written through the debug server and the HUD or view
   changed to match (screenshots).
-- **pass 7**: RA32 probe races (Vanilla, headless, blank test memory card:
+- **pass 7** / **pass 8**: RA32 / RA34 probe races (Vanilla, headless, blank test memory card:
   buy the BOMBACK, pick Jack, race L.A. track 1), with writes before the
   race and samples during it.
 
@@ -439,9 +441,10 @@ draws the next 15 segments' lists (RA24, `src/ra/drawdist.c`).
 | --- | --- | --- | --- |
 | +0x00 | int | Slot index | decomp; watch (0, 2..6) |
 | +0x04 | ptr | Human cars only; its first byte is the control preset | decomp; watch (non-null only for the player) |
-| +0x08 | ptr | AI cars only | watch (non-null only for AI cars) |
+| +0x08 | ptr | AI cars only: the AI record (0xA4 bytes, see Computer-driven cars) | watch (non-null only for AI cars); decomp |
 | +0x0C | ptr | HUD record (human cars only), filled by `Race_HudFill` | decomp |
 | +0x10 | int[7] | Distance to car *i* (symmetric: car A's entry for B equals B's for A), -1 = not tracked | watch; decomp (radar range test `< 7650 * 7650`, so squared distance) |
+| +0x2D..+0x30 | u8[4] | Skill levels: Driving, Aggression, Tactical and a fourth level (how far ahead the AI predicts other cars); copied from the profile for human cars, from tables for AI cars | decomp (`0x80079A4C`, `Race_AiCarsSetup`); pass 7 (Aggression 8 written: +0x2E = 8); pass 8 (AI values below) |
 | +0x34 | ptr | Car body | decomp; watch |
 
 ## Car body (element +0x34, about 0x6F0 bytes, heap)
@@ -499,6 +502,122 @@ draws the next 15 segments' lists (RA24, `src/ra/drawdist.c`).
 
 `Race_WeaponHit` ignores a car with any of 0x10180 (ghost, shield,
 finished). The HUD shows icons for 0x40, 0x80, 0x100 and 0x200.
+
+## Computer-driven cars (RA34)
+
+Slots 2..6 are AI cars. `Race_CarUpdate` calls `Race_AiDrive` (RACE
+`0x80077110`) for every car with an AI record (car element +0x08). The AI
+drives through the same drive block as the player: throttle (drive +0x1C3,
+on every frame in normal racing), brake (+0x1C4, only in two manoeuvres),
+steering -1 / 0 / +1 (+0x1C5), the L2 / R2 slide flags, nitro and the
+fire flags, so the same engine, steering and weapon code runs for both.
+
+AI record (decomp `Driver`, 0xA4 bytes):
+
+| Offset | Meaning | Evidence |
+| --- | --- | --- |
+| +0x00 / +0x20 | Two tracked cars (nearest two within range, any kind): id, side (0 ahead, 1 beside, 2 behind), cosine, squared distance | decomp (`Race_AiTrackCars`, `0x800767EC`) |
+| +0x40 | u8 flags: 0x80 may pick a new lane, 0x20 may slide, 0x10 follow the target point, 0x04 on line | decomp |
+| +0x48 / +0x4C | Squared weapon range (2,250 units, 3,150 for slot 2 in L.A.) and a third of it for the rear weapon | decomp; pass 8 (5,062,500 / 1,687,500; slot 2 9,922,500) |
+| +0x50 | s8 lane 0..3, left to right | decomp; pass 8 (lane written each frame: the car held 0.23 of the road width from the left edge with lane 0, 0.75 with lane 3, 0.66 free) |
+| +0x64 | Pace mode: 1 rival (slot 2), 0 rabbit (slots 3, 4), 3 pack (slots 5, 6) | decomp; pass 8 |
+| +0x68 | Steering error (side vector . direction to the target point); steers only beyond 111 | decomp |
+| +0x6C | s16[5] pace bands: speed caps from "far ahead of the player" to "far behind" | decomp; pass 8 |
+| +0x80 | s8 look-ahead in segments (4; 1 less per frame of wall or car contact, down to 1) | decomp; pass 8 (4) |
+| +0x95 | s8 current manoeuvre (event), -1 none | decomp |
+| +0x98 | s16 fire bonus = 105 x (Aggression - Tactical) | decomp; pass 8 (-105 for slots 3..6, 0 for slot 2) |
+
+### Setup
+
+`Race_AiCarsSetup` (`0x80079C44`) and `Race_AiUpgrades` (`0x80079E78`)
+build the field when a race loads. Slot 2 is the world's rival car (car
+world + 7), with skills from a table plus the difficulty; slots 3..6 take
+cars from a per-world list and fixed skills (2, 1, 2, 1 plus the world),
+and their armour, engine and tires upgrade levels equal the difficulty.
+L.A. track 1, read live (pass 8):
+
+| Slot | Car | Skills D / A / T / 4th (Veteran; Sissy Boy; Death Wish) | Armour max (Veteran; Sissy Boy; Death Wish) | Weapons (kind, damage) | Pace bands, Veteran |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 7 | 3 / 2 / 2 / 2; 2 / 1 / 1 / 1; 4 / 3 / 3 / 3 | 416; 416; 416 | 2 (30), 17 (7) | 172 / 190 / 230 / 262 / 280 |
+| 3 | 16 | 2 / 1 / 2 / 1 at every difficulty | 640; 320; 960 | 2 (30), 12 (75) | 276 in all five |
+| 4 | 14 | 2 / 1 / 2 / 1 | 640; 320; 960 | the player's car's kinds, 5 and 13 | 250 in all five |
+| 5 | 15 | 2 / 1 / 2 / 1 | 848; 528; 1,168 | 2 (30), 13 | 202 / 214 / 220 / 250 / 262 |
+| 6 | 16 | 2 / 1 / 2 / 1 | 640; 320; 960 | 2 (30), 12 (75) | 202 / 214 / 220 / 250 / 250 |
+
+AI cars start with world + 7 nitros.
+
+### Speed and catch-up
+
+There is no per-corner target speed: the AI holds the throttle and its
+speed is limited by its speed cap (body +0x506). `Race_AiSetupPace`
+(`0x80075F50`) sets a base speed `0x800564E4` = the player's speed cap -
+the player's engine upgrade level - 1 + the difficulty, clamped per world
+and track (L.A. 231..325, +6 per track), then the five pace bands per
+slot: the rival base -54 / -36 / +4 / +36 / +54, the two rabbits a
+multiple of the base in all five bands (1.2 and 1.1 in L.A. and Hell, 1.3
+and 1.2 on Death Wish), the pack -24 / -12 / -6 / +24 / +36 (or +24).
+Below Death Wish, L.A. bands are 24 lower (Hell 12).
+
+Pass 8 measured base 249 / 250 / 251 on Sissy Boy / Veteran / Death Wish,
+and every band above matched the rule (Death Wish: rival 197..305, rabbit
+326 = 1.3 x 251).
+
+Catch-up, every frame (`Race_AiPace`, `0x80077C40`): the gap is the
+segments to the finish of the best-placed human minus the AI car's (body
++0x24); thresholds at `0x800564F0` (5, 1, -1, -5) pick the band, and the
+band's pace becomes the car's speed cap:
+
+| Gap (segments) | Band | Effect |
+| --- | --- | --- |
+| more than 5 ahead of the player | 0 | slowest cap |
+| 2..5 ahead | 1 | |
+| within 1 | 2 | |
+| 2..5 behind | 3 | |
+| more than 5 behind | 4 | fastest cap |
+
+Pass 8 sampled the five AI cars' caps against this rule: 533 of 545
+samples matched while they were all far ahead (band 0); with the
+thresholds written to keep every gap in band 2, 90 of 90; with the
+thresholds shifted step by step to put the real gaps into every band, 258
+of 265. The misses fall during manoeuvres, which set their own speed.
+The rabbits ignore the bands (the same cap in all five) but are slowed at
+quarter-lap checkpoints. A manoeuvre or a segment of kind 0x10 can force
+band 4 with nitro.
+
+### Racing line and manoeuvres
+
+The road between a segment's edges is split into four lanes; the AI aims
+at the centre of its lane on the segment its look-ahead (+0x80) reaches.
+A per-track table (count `0x800565F0`, entries {first segment, last
+segment, lane} at `0x800565F4`) gives the preferred lane, lane 2 by
+default; with flag 0x80 the lane is re-picked with a chance of Driving / 8
+per frame. There is no wall avoidance beyond the look-ahead shortening on
+contact, and no code sends the AI into the pit lane.
+
+With a tracked car near, a manoeuvre starts on 1 frame in 4 (speed 51 or
+more, 16 or more segments left), picked from a per-world list (slot 2:
+0, 1, 3, 7, 8; others 6, 5, 8 in L.A.) and accepted when a score of the
+four skills plus 4 x difficulty beats a random draw (`Race_AiEventScore`,
+`0x80077F44`): 0 lane change, 1 cut in and brake, 2 swerve, 3 drop the
+rear weapon in front of a follower, 5 / 7 steer into the target (ram),
+6 side swipe, 8 / 9 chase or overtake. After a hit with low armour the
+car may change lane away from the attacker.
+
+### Nitro and weapons
+
+- **Nitro:** only when the car is level with or behind the player (bands
+  2..4): chance 1/80, 1/100 or 1/90 per frame, not on corners. Pass 8:
+  while all five cars were far ahead, none used a nitro in 40 s; with
+  every car held in band 2, all five used one within 20 s. The rabbits
+  also use one in the run-up from the grid.
+- **Weapon 1** fires at a tracked car ahead within about 15 degrees,
+  weapon 2 only at a car behind within about 22 degrees and a third of
+  the range. The chance per frame falls with distance and rises with the
+  fire bonus (+0x98); another AI car is skipped 1 frame in 4, so the
+  player is slightly preferred. Lock-on weapons fire on a Tactical-based
+  countdown once locked. Firing runs only while laps to go is 1..3. Pass
+  8: with +0x98 written to -32768 on every AI car, no car fired in 20 s
+  (13 weapon 1 shots with +32767, 8 unchanged).
 
 ## Weapon record (RaceWeapon, 0x80 bytes)
 
@@ -818,7 +937,10 @@ the decomp project:
 
 - The lock-on itself was not seen live (see Controls): it needs a car
   with Daraq, Predator or Judgment, or a test that brings an AI car into
-  range ahead.
+  range ahead. No AI car in the L.A. races has one.
+- AI: the per-track lane tables, the meaning of segment kind bits 0x02,
+  0x04 and 0x10, the quarter-lap gate (body +0x45C bit 8, drive +0xFC bit
+  3), and the Arena behaviours (AI states 0x11..0x13).
 - The engine and tires upgrades: which drive parameters they set, and
   how much faster or grippier each level is.
 - The cash bonus pickups: where on the track they are and what calls the

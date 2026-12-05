@@ -56,7 +56,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA31 | research | Chase camera research (distance, height, FOV) | Done (mapped; options --camera-distance / -height / -fov; owner: keep the original camera as default, 2026-12-01) |
 | RA32 | research | Close the game state map's open questions with live tests (career words, targeting, body flags, boost, skull counter, lap clock, weapons) | Review (upgrades, difficulty, prizes, lap timing and time out, body flags, revs, slides, weapon damage and delay: checked in live probe races; fog mode 2 unused on the disc; lock-on code only) |
 | RA33 | research | File formats: disc layout, tracks, models, textures, sound banks; read-only extractor (output never committed) | Ready |
-| RA34 | research | Computer-driven cars: racing line, speed control, catch-up, weapon use | Ready |
+| RA34 | research | Computer-driven cars: racing line, speed control, catch-up, weapon use | Review (AI field setup, five-band catch-up to the player, nitro and fire rules, lanes; checked in live probe races at three difficulties) |
 | RA35 | research | Menu screens and the unreached phases (7, 12, 14..16, 20); menu coverage | Ready |
 | RA36 | research | Naming pass over the race code, ranked by calls (symbols.toml) | Ready |
 

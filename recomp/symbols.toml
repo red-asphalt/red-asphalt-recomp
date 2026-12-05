@@ -542,3 +542,80 @@ name = "Menus_RaceRewards"
 emit = false
 status = "confirmed"
 note = "results: cash prize, EXP, chaos points (+25,000 per kill, -25,000 per death), lap bonus = record laps x world rate; LAP BONUS 30 for 3 record laps checked live"
+
+[[func]]
+pc = 0x80075F50
+name = "Race_AiSetupPace"
+emit = false
+status = "confirmed"
+note = "AI base speed 0x800564E4 and each AI car's five pace bands (+0x6C) and fire bonus; values matched at three difficulties live"
+
+[[func]]
+pc = 0x800767EC
+name = "Race_AiTrackCars"
+emit = false
+status = "guessed"
+note = "fills an AI record's two tracked cars: nearest two in weapon range, side, cosine, squared distance (predicted ahead)"
+
+[[func]]
+pc = 0x80076C4C
+name = "Race_AiLanePoint"
+emit = false
+status = "guessed"
+note = "the target point at the centre of lane 0..3 between a segment's edges"
+
+[[func]]
+pc = 0x80077110
+name = "Race_AiDrive"
+emit = false
+status = "guessed"
+note = "per-frame AI driver: target point, steering, throttle, manoeuvres, nitro and weapon 2 requests through the drive block"
+
+[[func]]
+pc = 0x8007795C
+name = "Race_AiPickLane"
+emit = false
+status = "guessed"
+note = "lane from the per-track lane table (0x800565F0 / 0x800565F4), lane 2 by default"
+
+[[func]]
+pc = 0x800779D8
+name = "Race_AiEventStart"
+emit = false
+status = "guessed"
+note = "starts a manoeuvre (event table 0x80087354) 1 frame in 4 when a tracked car is near"
+
+[[func]]
+pc = 0x80077C40
+name = "Race_AiPace"
+emit = false
+status = "confirmed"
+note = "catch-up: segment gap to the best-placed human picks a band (limits 0x800564F0), its pace becomes the speed cap; random nitro in bands 2..4; checked live in every band"
+
+[[func]]
+pc = 0x80077F44
+name = "Race_AiEventScore"
+emit = false
+status = "guessed"
+note = "manoeuvre acceptance: weighted skills + 4 x difficulty against a random draw"
+
+[[func]]
+pc = 0x80078010
+name = "Race_AiLookAhead"
+emit = false
+status = "guessed"
+note = "walks the look-ahead segments (AI +0x80) and stores the direction to aim at"
+
+[[func]]
+pc = 0x80079C44
+name = "Race_AiCarsSetup"
+emit = false
+status = "confirmed"
+note = "builds the AI field: cars by world and slot, skills, AI records; the L.A. field matched the tables live"
+
+[[func]]
+pc = 0x80079E78
+name = "Race_AiUpgrades"
+emit = false
+status = "confirmed"
+note = "AI upgrade and weapon levels from the difficulty (armour 320 / 640 / 960 on the slot 3 car live)"

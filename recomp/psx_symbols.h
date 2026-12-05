@@ -220,13 +220,57 @@
 #define PSX_FN_Race_HudDrawLapLimit 0x80074E70u
 #define func_80074E70 Race_HudDrawLapLimit  /* alias */
 
+/* confirmed: AI base speed 0x800564E4 and each AI car's five pace bands (+0x6C) and fire bonus; values matched at three difficulties live */
+#define PSX_FN_Race_AiSetupPace 0x80075F50u
+#define func_80075F50 Race_AiSetupPace  /* alias */
+
+/* guessed: fills an AI record's two tracked cars: nearest two in weapon range, side, cosine, squared distance (predicted ahead) */
+#define PSX_FN_Race_AiTrackCars 0x800767ECu
+#define func_800767EC Race_AiTrackCars  /* alias */
+
+/* guessed: the target point at the centre of lane 0..3 between a segment's edges */
+#define PSX_FN_Race_AiLanePoint 0x80076C4Cu
+#define func_80076C4C Race_AiLanePoint  /* alias */
+
 /* guessed: decomp: weapon AI fire decision for one car */
 #define PSX_FN_Race_AiWeaponFireTest 0x80076DC4u
 #define func_80076DC4 Race_AiWeaponFireTest  /* alias */
 
+/* guessed: per-frame AI driver: target point, steering, throttle, manoeuvres, nitro and weapon 2 requests through the drive block */
+#define PSX_FN_Race_AiDrive 0x80077110u
+#define func_80077110 Race_AiDrive  /* alias */
+
+/* guessed: lane from the per-track lane table (0x800565F0 / 0x800565F4), lane 2 by default */
+#define PSX_FN_Race_AiPickLane 0x8007795Cu
+#define func_8007795C Race_AiPickLane  /* alias */
+
+/* guessed: starts a manoeuvre (event table 0x80087354) 1 frame in 4 when a tracked car is near */
+#define PSX_FN_Race_AiEventStart 0x800779D8u
+#define func_800779D8 Race_AiEventStart  /* alias */
+
+/* confirmed: catch-up: segment gap to the best-placed human picks a band (limits 0x800564F0), its pace becomes the speed cap; random nitro in bands 2..4; checked live in every band */
+#define PSX_FN_Race_AiPace 0x80077C40u
+#define func_80077C40 Race_AiPace  /* alias */
+
+/* guessed: manoeuvre acceptance: weighted skills + 4 x difficulty against a random draw */
+#define PSX_FN_Race_AiEventScore 0x80077F44u
+#define func_80077F44 Race_AiEventScore  /* alias */
+
+/* guessed: walks the look-ahead segments (AI +0x80) and stores the direction to aim at */
+#define PSX_FN_Race_AiLookAhead 0x80078010u
+#define func_80078010 Race_AiLookAhead  /* alias */
+
 /* confirmed: zeroes the race statistics 0x80098E08..0x80098E21 (kills / deaths included) at race start; traced at 0x80079C20 */
 #define PSX_FN_Race_StatsReset 0x80079BFCu
 #define func_80079BFC Race_StatsReset  /* alias */
+
+/* confirmed: builds the AI field: cars by world and slot, skills, AI records; the L.A. field matched the tables live */
+#define PSX_FN_Race_AiCarsSetup 0x80079C44u
+#define func_80079C44 Race_AiCarsSetup  /* alias */
+
+/* confirmed: AI upgrade and weapon levels from the difficulty (armour 320 / 640 / 960 on the slot 3 car live) */
+#define PSX_FN_Race_AiUpgrades 0x80079E78u
+#define func_80079E78 Race_AiUpgrades  /* alias */
 
 /* guessed: decomp: links the next car element and starts it */
 #define PSX_FN_Race_SpawnNextCar 0x8007A25Cu

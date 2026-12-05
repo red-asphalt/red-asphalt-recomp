@@ -223,6 +223,36 @@ braking, catch-up (rubber band) behaviour, weapon and nitro use, and how the
 Driving / Aggression / Tactical levels or the difficulty option change it.
 Decomp evidence plus live watches; groundwork for difficulty options.
 
+### Status (2026-12-05): Review
+
+Mapped in documentation/06-game-state-map.md, "Computer-driven cars"
+(pass 8), from the decomp and live probe races (Vanilla, headless, blank
+test memory card, L.A. track 1):
+
+- The AI drives through the player's drive block (throttle always on,
+  steering -1 / 0 / +1, slide flags, nitro, fire flags); AI record layout
+  (0xA4 bytes) as far as the code shows.
+- Setup: rival (slot 2), two rabbits (3, 4) and a pack of two (5, 6);
+  cars, skills, upgrades, weapons and pace bands. Live: every value in the
+  L.A. track 1 field matched the code's tables at Sissy Boy, Veteran and
+  Death Wish (base speed 249 / 250 / 251).
+- Catch-up: the segment gap to the best-placed human picks one of five
+  speed caps. Live: 533 of 545 samples matched with all cars far ahead,
+  90 of 90 with the gap forced into the middle band, 258 of 265 across all
+  five bands (thresholds shifted); misses fall during manoeuvres.
+- Nitro only when level with or behind the player (live: none in 40 s
+  far ahead, five in 20 s held in the middle band).
+- Racing line: four lanes, a per-track lane table, a 4-segment look-ahead.
+  Live: lane 0 held the car at 0.23 of the road width, lane 3 at 0.75.
+- Weapons: fire chance by distance and angle plus a fire bonus from
+  Aggression - Tactical. Live: the bonus forced to its minimum stopped all
+  AI fire for 20 s.
+- `ra_state.h` AI constants, 11 function names (4 confirmed live), tweak
+  panel group "AI cars" (base speed, catch-up limits).
+- Not done: the per-track lane tables, segment kind bits 0x02 / 0x04 /
+  0x10, the quarter-lap gate, the Arena behaviours; the lock-on still not
+  seen live (no L.A. AI car carries a lock-on weapon).
+
 ## RA35 - Menu screens and unreached phases
 
 Drive every menu screen under the tools, explain phases 7, 12, 14..16 and 20
