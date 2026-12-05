@@ -127,6 +127,10 @@ entry per settled name.
   the unreached phases above. They are follow-ups rather than gaps in the
   map's structure.
 
+### Status (2026-12-05): Done
+
+User accepted.
+
 ## RA31 - Chase camera
 
 Locate the chase-camera computation (camera record, `camrec.h`) and its

@@ -239,6 +239,11 @@ Fixed (all platforms unless noted):
 Not changed: the `launch/*.bat` double-click launchers stay Windows-only
 (`run.py` and `build.py` are the cross-platform entry points).
 
+### Status (2026-12-05): Done
+
+User accepted. The macOS build is checked by CI only;
+no one has played it on a Mac yet.
+
 ## RA06 - Player release
 
 Bundled release zip per platform: compiled runtime, recomp-ui first-run disc

@@ -125,6 +125,10 @@ Also:
 - The checks prove the exercised calls only: the scripted race on L.A.
   Track 1 and the three attract demos.
 
+### Status (2026-12-05): Done
+
+User accepted.
+
 ## RA13 - Decomp NON_MATCHING bodies in place
 
 Compile `decomp/src_nonmatching/<unit>/*.c` directly into the runtime with
@@ -197,6 +201,11 @@ second implementation of the callee that would itself need checking.
   checked but opt-in), stack arguments beyond `$a3` (compared only when
   named), ports whose own code touches devices.
 
+### Status (2026-12-05): Done
+
+User accepted. The three prototype ports stay opt-in; enabling
+them by default is a separate decision.
+
 ## RA15 - Coverage report
 
 A generated report of every function by unit and address: decomp state,
@@ -226,3 +235,7 @@ measure for the source-port goal.
 - Observation does not change the game: with coverage on, DEMO0 ends with
   digest 3489cbcdcb7672d5, the end state recorded in RA02.
 - Snapshot: documentation/11-coverage.md.
+
+### Status (2026-12-05): Done
+
+User accepted.
