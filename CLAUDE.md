@@ -26,6 +26,7 @@ python recomp/tools/local/demo_run.py recomp/tools/local/demos/example_drive.txt
 python recomp/tools/local/census.py                   # hot-function census of a demo race (RA11)
 python recomp/tools/local/coverage.py --collect smoke demo0 demo1 demo2 menus ending  # coverage report (RA15)
 python recomp/tools/local/menu_tour.py                # scripted tour of the menu screens (RA35)
+python recomp/tools/local/disc_files.py check         # parse every file on the disc; list / info / decode (RA33)
 python recomp/tools/local/aot_profile.py --check      # is aot/overlays.json current (RA02 static RACE/MENUS)
 python recomp/tools/local/package_release.py          # player release zip in recomp/dist (RA06; needs a clean commit)
 ```

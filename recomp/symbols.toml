@@ -675,3 +675,94 @@ name = "Race_AiUpgrades"
 emit = false
 status = "confirmed"
 note = "AI upgrade and weapon levels from the difficulty (armour 320 / 640 / 960 on the slot 3 car live)"
+
+[[func]]
+pc = 0x800240DC
+name = "FileLoad"
+emit = false
+status = "guessed"
+note = "decomp: whole file of the selected directory into a new heap block, through the EXE's own file table (RA33)"
+
+[[func]]
+pc = 0x8002409C
+name = "FileLoadTo"
+emit = false
+status = "guessed"
+note = "decomp: whole file into a caller's buffer (RA33)"
+
+[[func]]
+pc = 0x80024410
+name = "FileRead"
+emit = false
+status = "guessed"
+note = "decomp: libds DsPacket ReadN of a file-table record; 5 retries, 360-vblank timeout (RA33)"
+
+[[func]]
+pc = 0x80024110
+name = "PackEntry"
+emit = false
+status = "guessed"
+note = "decomp: pack container entry i: pack + (offset & ~3); accepts i == count (RA33)"
+
+[[func]]
+pc = 0x80019950
+name = "ModelPackBuild"
+emit = false
+status = "guessed"
+note = "decomp: builds 0x18-byte model objects from a model pack (PMD, TK chunk 1, CDF body) (RA33)"
+
+[[func]]
+pc = 0x80017924
+name = "CarDefLoad"
+emit = false
+status = "guessed"
+note = "decomp: reads a .CDF: records, texture name, model pack, optional inline VAB header (RA33)"
+
+[[func]]
+pc = 0x8001FB0C
+name = "VabLoad"
+emit = false
+status = "guessed"
+note = "decomp: loads base.VH and base.VB and opens the bank with libsnd (RA33)"
+
+[[func]]
+pc = 0x80027B64
+name = "VabOpen"
+emit = false
+status = "guessed"
+note = "decomp: SpuMalloc, open the VAB header, transfer the body (RA33)"
+
+[[func]]
+pc = 0x80018650
+name = "FontLoad"
+emit = false
+status = "guessed"
+note = "decomp: FONT/<name>.TBL, then the .TIM unless flags & 0x800 (RA33)"
+
+[[func]]
+pc = 0x800163A4
+name = "SpriteAnmLoad"
+emit = false
+status = "guessed"
+note = "decomp: loads a sprite ANM (adds .ANM) (RA33)"
+
+[[func]]
+pc = 0x800214AC
+name = "SpriteAnmSetup"
+emit = false
+status = "guessed"
+note = "decomp: sets up a sprite ANM's TIM pointers (RA33)"
+
+[[func]]
+pc = 0x80022A40
+name = "BsStillShow"
+emit = false
+status = "guessed"
+note = "decomp: loads a .BS still and decodes it full screen at VRAM (0x280, 0) (RA33)"
+
+[[func]]
+pc = 0x800805C0
+name = "Race_TrackLoad"
+emit = false
+status = "guessed"
+note = "decomp: RACE: loads <dir>T<n>.TX (VRAM) then T<n>.TK and walks chunk 0 (RA33)"

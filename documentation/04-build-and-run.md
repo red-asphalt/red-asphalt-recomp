@@ -127,6 +127,10 @@ framework pin.
   record image: keep them in `recomp/build/`, out of the repository.
   Tests: `python recomp/tests/tools/test_demo_scr.py`. `--turbo` speeds up
   headless runs only; a window stays at 60 frames/s.
+- Disc files (RA33): `disc_files.py list | table | info | check | extract |
+  decode` reads the prepared image (never writes it) and documents what is
+  on it (documentation/12-file-formats.md); `decode FONT` writes PNGs and
+  WAVs under `build/extract/`.
 - Hot-function census: `census.py` plays DEMO0 and ranks guest functions
   by host time and guest cycles with their decomp state
   (documentation/08-hot-function-census.md).

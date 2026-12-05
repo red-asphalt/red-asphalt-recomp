@@ -28,9 +28,25 @@
 #define PSX_FN_RandomSeed 0x80013A20u
 #define func_80013A20 RandomSeed  /* alias */
 
+/* guessed: decomp: loads a sprite ANM (adds .ANM) (RA33) */
+#define PSX_FN_SpriteAnmLoad 0x800163A4u
+#define func_800163A4 SpriteAnmLoad  /* alias */
+
+/* guessed: decomp: reads a .CDF: records, texture name, model pack, optional inline VAB header (RA33) */
+#define PSX_FN_CarDefLoad 0x80017924u
+#define func_80017924 CarDefLoad  /* alias */
+
+/* guessed: decomp: FONT/<name>.TBL, then the .TIM unless flags & 0x800 (RA33) */
+#define PSX_FN_FontLoad 0x80018650u
+#define func_80018650 FontLoad  /* alias */
+
 /* confirmed: SetGeomScreen(camera +0x196), geometry offset, view matrix from +0x19C */
 #define PSX_FN_CameraApplyProjection 0x80019564u
 #define func_80019564 CameraApplyProjection  /* alias */
+
+/* guessed: decomp: builds 0x18-byte model objects from a model pack (PMD, TK chunk 1, CDF body) (RA33) */
+#define PSX_FN_ModelPackBuild 0x80019950u
+#define func_80019950 ModelPackBuild  /* alias */
 
 /* confirmed: fog distance -> 0x80054840; when nonzero sets the far colour (0x8003A340) and the GTE fog start (0x80038DE8); header writes changed the image */
 #define PSX_FN_FogSet 0x8001B3D0u
@@ -43,6 +59,10 @@
 /* confirmed: loads RACE.BIN / MENUS.BIN to 0x8005DE90 */
 #define PSX_FN_OverlayLoad 0x8001F8ACu
 #define func_8001F8AC OverlayLoad  /* alias */
+
+/* guessed: decomp: loads base.VH and base.VB and opens the bank with libsnd (RA33) */
+#define PSX_FN_VabLoad 0x8001FB0Cu
+#define func_8001FB0C VabLoad  /* alias */
 
 /* confirmed: sets the SPU reverb once per change from a track segment's mode (1 -> type 3, 2 -> 4, 3 -> 2, depth 0x50; else off); current mode at 0x800547BC, which followed the segment bits live (RA30) */
 #define PSX_FN_ReverbModeSet 0x8001FB9Cu
@@ -68,6 +88,14 @@
 #define PSX_FN_Music_Resume 0x80020B48u
 #define func_80020B48 Music_Resume  /* alias */
 
+/* guessed: decomp: sets up a sprite ANM's TIM pointers (RA33) */
+#define PSX_FN_SpriteAnmSetup 0x800214ACu
+#define func_800214AC SpriteAnmSetup  /* alias */
+
+/* guessed: decomp: loads a .BS still and decodes it full screen at VRAM (0x280, 0) (RA33) */
+#define PSX_FN_BsStillShow 0x80022A40u
+#define func_80022A40 BsStillShow  /* alias */
+
 /* guessed: decomp: pad ring D_80093F0C, frame counters, task wake-up */
 #define PSX_FN_VBlankCallback 0x800239ECu
 #define func_800239EC VBlankCallback  /* alias */
@@ -79,6 +107,26 @@
 /* guessed: decomp: finds a directory name in the 34-entry table 0x80049190 and selects it for FileFind */
 #define PSX_FN_DirSelect 0x80023FF4u
 #define func_80023FF4 DirSelect  /* alias */
+
+/* guessed: decomp: whole file into a caller's buffer (RA33) */
+#define PSX_FN_FileLoadTo 0x8002409Cu
+#define func_8002409C FileLoadTo  /* alias */
+
+/* guessed: decomp: whole file of the selected directory into a new heap block, through the EXE's own file table (RA33) */
+#define PSX_FN_FileLoad 0x800240DCu
+#define func_800240DC FileLoad  /* alias */
+
+/* guessed: decomp: pack container entry i: pack + (offset & ~3); accepts i == count (RA33) */
+#define PSX_FN_PackEntry 0x80024110u
+#define func_80024110 PackEntry  /* alias */
+
+/* guessed: decomp: libds DsPacket ReadN of a file-table record; 5 retries, 360-vblank timeout (RA33) */
+#define PSX_FN_FileRead 0x80024410u
+#define func_80024410 FileRead  /* alias */
+
+/* guessed: decomp: SpuMalloc, open the VAB header, transfer the body (RA33) */
+#define PSX_FN_VabOpen 0x80027B64u
+#define func_80027B64 VabOpen  /* alias */
 
 /* guessed: decomp: SPU CD input volume = (a0 << 8, a1 << 8) through the common attributes; the race passes the music volume 0x8005439A before Music_Play */
 #define PSX_FN_CdVolumeSet 0x800281E0u
@@ -367,6 +415,10 @@
 /* confirmed: (segment +0x02 >> shift) & mask; RA12 port TrackSegFlags */
 #define PSX_FN_Race_TrackSegFlags 0x8007F964u
 #define func_8007F964 Race_TrackSegFlags  /* alias */
+
+/* guessed: decomp: RACE: loads <dir>T<n>.TX (VRAM) then T<n>.TK and walks chunk 0 (RA33) */
+#define PSX_FN_Race_TrackLoad 0x800805C0u
+#define func_800805C0 Race_TrackLoad  /* alias */
 
 /* confirmed: weapon record by kind and level: damage = level damage x (0.92 + 0.02 x Aggression); 128 x 1.08 = 138 checked live */
 #define PSX_FN_Race_WeaponCreate 0x80081DA0u

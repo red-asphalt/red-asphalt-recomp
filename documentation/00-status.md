@@ -15,7 +15,7 @@ MSYS2 MinGW-w64 GCC 16.1 and the USA disc unless a row says Linux.
 | Overlays | RACE.BIN / MENUS.BIN compiled ahead of time from the disc into an audited static shard (11,546 variants) linked into the executable (RA02); a fresh cache races at 60 frames/s with no overlay code on the interpreter. Other captured code: gcc DLL cache (`build.py --overlays`) |
 | Vanilla | `--vanilla` registers nothing and writes no native report; races normally |
 | Linux | Ubuntu 24.04, GCC 13: fresh clone, `build.py` from the disc and the scripted race (30 frames/s, native ports checked) pass (RA05) |
-| Coverage | 1,110 of 1,703 decomp-indexed functions reached by the scripted race and the three attract demos (documentation/11-coverage.md, RA15) |
+| Coverage | 1,212 of 1,703 decomp-indexed functions reached by the scripted race, the three attract demos and the two menu tours (documentation/11-coverage.md, RA15, RA35) |
 
 ## Native ports
 

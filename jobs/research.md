@@ -216,6 +216,32 @@ track packs, models, textures and sound banks from the decomp's loaders,
 and add a read-only extractor tool that decodes them from the player's disc.
 Extracted media is written under the build tree and never committed.
 
+### Status (2026-12-05): Review
+
+Documented in documentation/12-file-formats.md from the decomp's loaders,
+each format checked against every file of its type on the disc:
+
+- Disc layout: one data track (518 files, 34 directories) and nine CD
+  audio tracks (the music; the `MUSIC/*.WAV` entries point at them). The
+  game ignores the ISO directory and reads its own 510-record table in the
+  executable (`0x80049190` / `0x80049218` / `0x80049260`); 509 records
+  point at the same sectors as the ISO.
+- Formats: the pack container (TK, TX, PAA, BA, BBA), track packs (TK
+  chunks and the chunk 0 walk), track textures (TX), TIM, sprite and MDEC
+  ANMs, BS stills, MDEC STR movies with XA audio (and the movie index
+  table), model packs (PMD), car definitions (CDF, with the player cars'
+  inline VAB headers), VAB sound banks, font and car equipment tables,
+  overlays and their small data.
+- New `disc_files.py`: list, the file table against the ISO, info, check,
+  extract and decode (PNG for images, WAV for samples and the CD audio;
+  raw frames for MDEC). Read-only; output under `recomp/build/extract/`.
+  `check`: 517 of 518 files parse (`C_NIT/NITMIS2.PMD` does not tile: an
+  unused older model). Tests: `recomp/tests/tools/test_disc_files.py`.
+- 13 loader function names in `symbols.toml`.
+- Open: most TK chunk 0 header fields and tables, the model pack's
+  trailing block, the CDF weapon tail, the CAR_EQ fields; no built-in
+  MDEC decoder.
+
 ## RA34 - Computer-driven cars
 
 How the AI cars drive: the racing line through the segments, speed and
