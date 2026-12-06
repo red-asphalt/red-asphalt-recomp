@@ -86,4 +86,11 @@ RA_PORT(ra_dbody_main_strlen, 0x80028AB0u, "main", "DecompStrlen",
 RA_PORT(ra_dbody_main_mat_scale, 0x80039FE0u, "main", "DecompMatScale",
         "decomp/src_nonmatching/models/main_80039FE0.c", 163u, RA_PORT_PURE | RA_PORT_OPT_IN, 0u,
         0x8C880000u, 0x8CAB0000u)
+/* RA37: a body with guest calls (thunks per call site in decomp_bodies.c),
+ * checked by callee record / replay. Frame 0x30 (dead stack). Credit: the
+ * original's own cycles (self_avg, callees excluded) in the RA37 check run.
+ * Same address as the catch-up option's wrapper (catchup.c): not both. */
+RA_PORT(ra_dbody_race_ai_pace, 0x80077C40u, "race", "DecompAiPace",
+        "decomp/src_nonmatching/race/race_80077C40.c", 134u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x30u,
+        0x27BDFFD0u, 0xAFB30024u)
 #endif

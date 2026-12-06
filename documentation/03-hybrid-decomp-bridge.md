@@ -95,6 +95,38 @@ run (up to 2,291 cycles) took at another moment. `recomp/tests/native/
 test_journal.c` checks the journal and runs the models on stub RAM,
 including a fill that runs off the end of RAM and must leave it unchanged.
 
+### Bodies that call guest functions (RA37)
+
+A body calls other functions by their C prototypes. CMake renames each
+callee (`-D func_XXXXXXXX=...`; the plain names are the generated main
+functions) to a thunk in `decomp_bodies.c` that makes the original's `jal`
+through `ra_call` (`RA_PORT_CALLS`: the checker records the original's
+calls and replays them, comparing every call boundary). What a thunk needs:
+
+- The call site: `ra_call` takes the original's return address, so a thunk
+  belongs to one call site of one body.
+- `$sp`: the wrapper lowers it to the original's frame for the calls.
+- Pointers: `PSX_PTR` hands the body a host pointer into guest RAM;
+  `guest_mem.c` remembers each conversion, so the thunk passes back the
+  exact guest address (segment included).
+- All four argument registers. The checker compares `$a0`-`$a3`, and an
+  original often leaves a value from an earlier load in an argument
+  register its C call does not name. The thunk sets those registers as the
+  original's instructions have them at that site; this is per-site tracing
+  work, not something the C prototype says.
+- No rollback after a call: the callee's effects are not journalled, so a
+  stop after the first call aborts. A stop before it still declines.
+
+Wired up (opt-in, `RA_NATIVE=DecompAiPace`): RACE `0x80077C40`
+(`Race_AiPace`, `src_nonmatching/race/race_80077C40.c`) with its three call
+sites (`0x80077CA8` the halfword difference `func_80018640`, `0x80077DAC`
+the random draw `func_80013A74` with `$a1` = `D_800564C8`, `0x80077E78` the
+pace record `func_800781D4` with `$a2` = `D_800564C8`). Checked in a 4-minute
+race, every call: 10,418 / 10,418 matched with 10,612 calls compared at their
+boundaries (the three sites 10,418, 192 and 2 times); the fault run
+diverged on all 2,014 calls. It shares its address with the catch-up option
+(`catchup.c`), so the two are not used together.
+
 ## 4. The decomp as test oracle
 
 `ra-native-test` compiles the decomp's own matched source files for the host

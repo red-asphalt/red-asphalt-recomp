@@ -89,6 +89,18 @@ if(RA_DECOMP_BODIES)
     set(_ra_dbody_wrapper "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_bodies.c")
     set_source_files_properties("${_ra_dbody_wrapper}" PROPERTIES
         COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
+    # RA37: a body with guest calls. It includes the decomp's headers; its
+    # callees are renamed to the per-call-site thunks in decomp_bodies.c
+    # (the plain names are the generated main functions).
+    set(RA_DECOMP_LEAF_SRCS ${RA_DECOMP_BODY_SRCS})
+    set(_ra_dbody_calls "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80077C40.c")
+    if(EXISTS "${_ra_dbody_calls}")
+        set_source_files_properties("${_ra_dbody_calls}" PROPERTIES
+            COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80077C40=rad_race_ai_pace;func_80018640=rad_ai_pace_main_80018640;func_80013A74=rad_ai_pace_main_80013A74;func_800781D4=rad_ai_pace_race_800781D4"
+            INCLUDE_DIRECTORIES "${RA_DECOMP_ROOT}/decomp/include_port;${RA_DECOMP_ROOT}/decomp/include;${RA_DECOMP_ROOT}/decomp/third_party/psyq-4.0/include"
+            COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv;-funsigned-char;-fcommon;-w>")
+        list(APPEND RA_DECOMP_BODY_SRCS "${_ra_dbody_calls}")
+    endif()
     list(APPEND RA_TITLE_SOURCES "${_ra_dbody_wrapper}" ${RA_DECOMP_BODY_SRCS})
     message(STATUS "red-asphalt: decomp NON_MATCHING bodies compiled in place (RA13)")
 else()
@@ -241,7 +253,7 @@ target_include_directories(ra-journal-test PRIVATE src/ra "${PSXRECOMP_ROOT}/run
 target_compile_definitions(ra-journal-test PRIVATE RA_HOST_TEST=1)
 target_compile_options(ra-journal-test PRIVATE -fwrapv)
 if(RA_DECOMP_BODIES)
-    target_sources(ra-journal-test PRIVATE ${RA_DECOMP_BODY_SRCS})
+    target_sources(ra-journal-test PRIVATE ${RA_DECOMP_LEAF_SRCS})
     target_compile_definitions(ra-journal-test PRIVATE RA_TEST_BODIES=1)
 endif()
 add_test(NAME ra_journal COMMAND ra-journal-test)

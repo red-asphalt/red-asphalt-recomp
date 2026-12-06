@@ -110,6 +110,10 @@ void ra_sb(uint32_t addr, uint32_t value);
 jmp_buf *ra_psx_journal_begin(void);
 void ra_psx_journal_end(void);
 void ra_psx_journal_rollback(void);
+/* RA37: a body made a guest call (no rollback after it); the exact guest
+ * address behind a host pointer from PSX_PTR (for guest-call thunks). */
+void ra_psx_journal_called(void);
+unsigned int ra_psx_guest_of(const void *host);
 
 /* MIPS R3000 arithmetic helpers: two's complement wraparound, never host UB. */
 static inline int32_t ra_add(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }

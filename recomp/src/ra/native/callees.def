@@ -20,3 +20,10 @@ RA_CALLEE(race_80067058, 0x80067058u, 0x27BDFFB0u, 0xAFB00028u)  /* car update, 
 RA_CALLEE(race_800679F4, 0x800679F4u, 0x84830000u, 0x8C820004u)  /* MoverPlace (a port) */
 RA_CALLEE(race_80067AC8, 0x80067AC8u, 0x27BDFFE0u, 0xAFB10014u)  /* oscillator step, called by SteerOscillate */
 RA_CALLEE(race_80069E88, 0x80069E88u, 0x00803021u, 0x8CC40044u)  /* VelocityDamp (a port) */
+
+/* RA37: called by the decomp body DecompAiPace (built with RA_DECOMP_BODIES) */
+#ifdef RA_DECOMP_BODIES
+RA_CALLEE(main_80013A74, 0x80013A74u, 0x8F820454u, 0x00000000u)  /* random draw, called by DecompAiPace */
+RA_CALLEE(main_80018640, 0x80018640u, 0x84A30008u, 0x84820008u)  /* halfword difference, called by DecompAiPace */
+RA_CALLEE(race_800781D4, 0x800781D4u, 0x10A0000Au, 0x00001821u)  /* pace record update, called by DecompAiPace */
+#endif

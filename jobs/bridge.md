@@ -163,6 +163,29 @@ documentation/05-native-ports-and-validation.md:
 - Open: guest-call thunks (32 bodies), frame records, `$v0` for void
   bodies; whether the checker should ignore TCB register-save bytes.
 
+## RA37 - Guest-call thunks for decomp bodies
+
+Follow-up to RA13: compile decomp NON_MATCHING bodies that call other
+guest functions, through thunks that make the original's calls via
+`ra_call` and are checked by callee record / replay.
+
+### Status (2026-12-05): Review
+
+- Pointer conversions (`PSX_PTR`, `PSX_ADDR`, result forms) and the modeled
+  divisions in `guest_mem.c`; a conversion is remembered so a thunk passes
+  the exact guest address back. A stop after a guest call aborts (the
+  callee's effects cannot be rolled back); before it, it declines.
+- Finding: a thunk cannot be generated from the C prototype alone. The
+  checker compares `$a0`-`$a3` at each call, and the original leaves values
+  from earlier loads in argument registers the C call does not name; each
+  call site's registers are traced from its instructions.
+- Pilot (opt-in `DecompAiPace`): RACE `0x80077C40` compiled unchanged with
+  three per-site thunks. 4-minute race, every call checked: 10,418 /
+  10,418 matched, 10,612 calls compared (all three sites reached); fault
+  run 2,014 / 2,014 diverged. Credit 134 cycles (the original's own).
+- Open: the other 31 bodies that call out (per-site tracing each); a
+  generator that reads the sites and argument registers from the assembly.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

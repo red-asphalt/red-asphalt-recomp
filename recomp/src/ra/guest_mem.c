@@ -67,10 +67,15 @@ static int s_journal_open;
 static jmp_buf s_journal_jb;
 static unsigned s_journal_stops;
 
+static int s_journal_called;
+static size_t s_ptr_len;
+
 jmp_buf *ra_psx_journal_begin(void)
 {
     s_journal_len = 0;
     s_journal_open = 1;
+    s_journal_called = 0;
+    s_ptr_len = 0;
     return &s_journal_jb;
 }
 
@@ -108,9 +113,16 @@ static void journal_note(uint32_t addr, uint32_t size)
     s_journal[s_journal_len++] = (RAJournalEntry){ addr, old, size };
 }
 
+/* A body made a guest call (RA37): the callee's effects are not journalled,
+ * so from here a stop cannot be rolled back and aborts as before. */
+void ra_psx_journal_called(void)
+{
+    s_journal_called = 1;
+}
+
 static void ra_psx_mem_stop(psx_u32 site, psx_u32 addr, const char *what)
 {
-    if (s_journal_open) {
+    if (s_journal_open && !s_journal_called) {
         if (s_journal_stops++ < 8u)
             fprintf(stderr, "red-asphalt: decomp body %s at site 0x%08X: address 0x%08X unmapped or "
                     "misaligned; rolled back, the original runs\n", what, (unsigned)site, (unsigned)addr);
@@ -191,4 +203,86 @@ void psx_swr(psx_u32 site, psx_u32 addr, psx_u32 value)
     const psx_u32 keep = sh == 0u ? 0u : (0x00FFFFFFu >> (24u - sh));
     journal_note(aligned, 4u);
     ra_sw(aligned, (w & keep) | (value << sh));
+}
+
+/* ---- RA37: psx_mem.h pointer conversions and modeled divisions -------------
+ * PSX_PTR gives a host pointer into guest RAM (or the scratchpad) for a span
+ * the body hands to a C-prototyped callee; a guest-call thunk turns it back
+ * into the exact guest address the body started from (the recent
+ * conversions are remembered, so the address keeps its segment). */
+#define RA_PTR_MAX 32u
+static struct { const void *host; psx_u32 guest; } s_ptrs[RA_PTR_MAX];
+
+void *psx_mem_host_ptr(psx_u32 addr, psx_u32 size, psx_u32 align, int nullable)
+{
+    if (addr == 0u && nullable) return NULL;
+    uint8_t *p = ra_span(addr, size ? size : 1u, align ? align : 1u);
+    if (!p) ra_psx_mem_stop(addr, addr, "PSX_PTR");
+    if (s_ptr_len < RA_PTR_MAX) {
+        s_ptrs[s_ptr_len].host = p;
+        s_ptrs[s_ptr_len].guest = addr;
+        s_ptr_len++;
+    }
+    return p;
+}
+
+void *psx_mem_host_ptr_extent(psx_u32 addr, psx_u32 extent, psx_u32 max, psx_u32 align)
+{
+    return psx_mem_host_ptr(addr, extent < max ? extent : max, align, 0);
+}
+
+psx_u32 ra_psx_guest_of(const void *host)
+{
+    if (!host) return 0u;
+    for (size_t i = s_ptr_len; i-- > 0;)
+        if (s_ptrs[i].host == host) return s_ptrs[i].guest;
+    const uint8_t *h = (const uint8_t *)host;
+    if (h >= g_psx_ram && h < g_psx_ram + RA_RAM_SIZE) return 0x80000000u + (psx_u32)(h - g_psx_ram);
+    if (h >= g_psx_scratchpad && h < g_psx_scratchpad + RA_SCRATCH_SIZE)
+        return RA_SCRATCH_BASE + (psx_u32)(h - g_psx_scratchpad);
+    ra_psx_mem_stop(0u, 0u, "PSX_ADDR");
+    return 0u;
+}
+
+psx_u32 psx_mem_guest_addr(psx_u32 window_base, const void *ptr, int nullable)
+{
+    (void)window_base;
+    if (!ptr && nullable) return 0u;
+    return ra_psx_guest_of(ptr);
+}
+
+psx_u32 psx_mem_result_addr(psx_u32 window_base, const void *ptr, psx_u32 size, psx_u32 align, int nullable)
+{
+    (void)size; (void)align;
+    return psx_mem_guest_addr(window_base, ptr, nullable);
+}
+
+psx_u32 psx_mem_result_addr_rounded(psx_u32 window_base, const void *ptr, psx_u32 n, psx_u32 unit, psx_u32 align,
+                                    int nullable)
+{
+    (void)n; (void)unit; (void)align;
+    return psx_mem_guest_addr(window_base, ptr, nullable);
+}
+
+/* R3000 div / divu: a zero divisor (break 7) or 0x80000000 / -1 (break 6)
+ * stops, so the port declines and the original traps as it would. */
+psx_u32 psx_div_s32(psx_u32 site, psx_u32 n, psx_u32 d)
+{
+    if (d == 0u || (n == 0x80000000u && d == 0xFFFFFFFFu)) ra_psx_mem_stop(site, n, "div");
+    return (psx_u32)((int32_t)n / (int32_t)d);
+}
+psx_u32 psx_rem_s32(psx_u32 site, psx_u32 n, psx_u32 d)
+{
+    if (d == 0u || (n == 0x80000000u && d == 0xFFFFFFFFu)) ra_psx_mem_stop(site, n, "rem");
+    return (psx_u32)((int32_t)n % (int32_t)d);
+}
+psx_u32 psx_divu_u32(psx_u32 site, psx_u32 n, psx_u32 d)
+{
+    if (d == 0u) ra_psx_mem_stop(site, n, "divu");
+    return n / d;
+}
+psx_u32 psx_remu_u32(psx_u32 site, psx_u32 n, psx_u32 d)
+{
+    if (d == 0u) ra_psx_mem_stop(site, n, "remu");
+    return n % d;
 }
