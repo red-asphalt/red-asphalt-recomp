@@ -185,6 +185,88 @@ guest functions, through thunks that make the original's calls via
   run 2,014 / 2,014 diverged. Credit 134 cycles (the original's own).
 - Open: the other 31 bodies that call out (per-site tracing each); a
   generator that reads the sites and argument registers from the assembly.
+  (RA38 is that generator; DecompAiPace's thunks are generated since.)
+
+## RA38 - Thunk generator for decomp bodies
+
+Follow-up to RA37: derive each thunk's call site and argument registers
+from the decomp's assembly listings instead of tracing them by hand, and
+wire every body that can be proven.
+
+### Status (2026-12-06): Review
+
+- `tools/local/decomp_asm.py` (listings, MIPS I register use, control
+  flow, callee live-in analysis, site graph, register origins) and
+  `tools/local/thunk_gen.py` (`report`, `write`, `check`;
+  documentation/03-hybrid-decomp-bridge.md "Generated thunks"). Bodies to
+  wire: `src/ra/native/decomp_calls.toml`; outputs `decomp_calls.gen.c`,
+  `decomp_calls.gen.cmake`, the marked regions of `ports.def` and
+  `callees.def`. RA37's hand-written thunks are gone; the generator
+  produces the same ones.
+- Runtime and checker: `ra_call_masked` (an argument register is left out
+  only if the thunk cannot reproduce it and the callee never reads it),
+  `RA_PORT_V0_DEAD` (a void body's `$v0` proven unread by every caller;
+  fault injection flips `$s0` for it), nested journal levels, caller-frame
+  records (`psx_frame_record`: the original's own frame slot), pointer
+  results and `float` arguments, callee recorders up to 256, and the last
+  differing address in the divergence log.
+- Analysis: 28 of 73 bodies accepted. Rejected: no modeled memory (13),
+  two sites of one callee indistinguishable by order (for example
+  race_8007DAF4, six calls of one function with a condition between),
+  registers a callee reads that the body sets in a way a thunk cannot
+  replay, a void `$v0` a caller may read, a body passing its own local
+  array to a callee (found when DecompMain80014400 declined on every
+  call), a callee with no listing, a callee that can raise an exception
+  (below).
+- Wired: 24 bodies at first, 20 after the exception rule (every accepted
+  body the coverage scenarios reach, except the four RA13 leaves wired by
+  hand), all opt-in. Checked in game, every
+  call unless noted: scripted race, menu tour, DEMO0..2, and the two text
+  ports on their own (otherwise only reached inside another port's check).
+  Every port matched on every checked call (for example DecompAiTrackCars
+  14,308, DecompWheelSpinSteer 3,294, DecompAiPace 3,870 in the tour,
+  DecompMain80018B58 1,568, DecompRace80064A30 231) except for bytes an
+  interrupt writes: kernel RAM, the BIOS thread table and the CD library's
+  callback state word 0x8004E944 (DecompMain8001AFB0 6 of about 1,100 per
+  run, DecompRace80060584 1 to 3, DecompMain800194C8 4 of 11,851,
+  DecompMain80023264 2 of 211,202 sampled checks over 20 million calls).
+  The port takes no guest cycles, so an interrupt inside the original's
+  run is missing from it (as RA13 found); reported, not masked.
+- Found by the checker: the generator replayed a register set in a call's
+  delay slot at the next call, where it is the callee's leftover
+  (DecompRace80064A30, 77 of 77 diverged in DEMO2 with "call arguments").
+  Fixed in `decomp_asm.origins`, regression test; then 231 of 231.
+- Negative controls (race, 23 ports): fault 1 diverged on every checked
+  call of every port; fault 2 (a corrupted `$a1` at the first call)
+  diverged on every call that reaches a call comparing `$a1`
+  (DecompAiTrackCars: exactly its 1,615 calls that call out) and not where
+  the callee never reads it (DecompEffectStart's first site).
+- Credits: the original's own cycles weighted over the check runs.
+- Ports on, checks off: with all 24, DEMO0 and DEMO1 ended in their recorded
+  digests but DEMO2 never ended. Bisection: DecompMain8001FE40 alone (a
+  sound-voice helper, 2 to 5 calls a race, every checked call matched).
+  Its credit made no difference (0, 25, 60); with the original's result
+  kept the game still hung: the port was entered twice and returned once.
+  Its callees enter and leave a critical section by `syscall`; a guest call
+  from the port into that code did not return. Checks replay callees and
+  cannot see it. Rule added: no callee that can raise an exception
+  (`syscall`, `rfe`, COP0 write, or unknown code via `jalr`; `break`
+  error traps excluded). It also drops DecompMain8001947C, 800194C8 (which
+  passed every check) and DecompEffectStart. The framework cause is open.
+- With the 20: DEMO0, DEMO1 and DEMO2 end in their recorded digests
+  (3489cbcdcb7672d5, 0e31774f701d0776, dc6abae2060af438) with the ports on
+  and checks off: about 8.5 million port calls a demo, none declined.
+- Tests: `tests/tools/test_thunk_gen.py` (synthetic listings: liveness,
+  site graph, origins, `$v0` proof, host locals; with the checkout: the
+  RA37 pilot's registers and the outputs being current);
+  `test_guards.py` also reads library code listed without a `glabel`.
+- Open: why a guest call from a port into critical-section code does not
+  return (framework, `psx_dispatch_call`; needs a framework patch); then
+  the exception rule can be relaxed.
+- Open: telling apart two sites of one callee that follow the same call
+  (needs each C call's identity, for example a build-time rewrite into the
+  build directory, a step past compiling in place: an owner decision);
+  enabling any of these ports by default (an owner decision).
 
 ## RA14 - Impure port validation
 

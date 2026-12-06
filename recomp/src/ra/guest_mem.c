@@ -59,46 +59,63 @@ typedef unsigned int psx_u32;
  * validate its spans before its first store, so while a journal is open every
  * store first records the bytes it replaces. A stop then rolls them back and
  * long-jumps to the port's wrapper, which declines: the original runs on
- * untouched guest state. Without an open journal a stop aborts, as before. */
+ * untouched guest state. Without an open journal a stop aborts, as before.
+ *
+ * RA38: journals nest. A body's guest call can reach another body (a port
+ * dispatched from the callee), which opens a level of its own: its stores,
+ * its pointer conversions and its long-jump buffer. A stop rolls back only
+ * the innermost level, and only while that body has made no guest call
+ * (RA37: a callee's effects are not journalled); otherwise it aborts. */
 typedef struct { uint32_t addr, old, size; } RAJournalEntry;
 static RAJournalEntry *s_journal;
 static size_t s_journal_len, s_journal_cap;
-static int s_journal_open;
-static jmp_buf s_journal_jb;
 static unsigned s_journal_stops;
 
-static int s_journal_called;
+#define RA_JOURNAL_DEPTH 16
+typedef struct { size_t base, ptr_base; int called; } RAJournalLevel;
+static RAJournalLevel s_levels[RA_JOURNAL_DEPTH];
+static jmp_buf s_level_jb[RA_JOURNAL_DEPTH];
+static int s_depth;
 static size_t s_ptr_len;
 
 jmp_buf *ra_psx_journal_begin(void)
 {
-    s_journal_len = 0;
-    s_journal_open = 1;
-    s_journal_called = 0;
-    s_ptr_len = 0;
-    return &s_journal_jb;
+    if (s_depth == RA_JOURNAL_DEPTH) {
+        fprintf(stderr, "red-asphalt: decomp bodies nested deeper than %d\n", RA_JOURNAL_DEPTH);
+        abort();
+    }
+    RAJournalLevel *lv = &s_levels[s_depth];
+    lv->base = s_journal_len;
+    lv->ptr_base = s_ptr_len;
+    lv->called = 0;
+    return &s_level_jb[s_depth++];
 }
 
 void ra_psx_journal_end(void)
 {
-    s_journal_open = 0;
-    s_journal_len = 0;
+    if (s_depth == 0) return;
+    const RAJournalLevel *lv = &s_levels[--s_depth];
+    s_journal_len = lv->base;          /* the body completed: its stores stand */
+    s_ptr_len = lv->ptr_base;
 }
 
 void ra_psx_journal_rollback(void)
 {
-    while (s_journal_len) {
+    if (s_depth == 0) return;
+    const RAJournalLevel *lv = &s_levels[s_depth - 1];
+    while (s_journal_len > lv->base) {
         const RAJournalEntry *e = &s_journal[--s_journal_len];
         if (e->size == 4u) RA_WRITE_WORD(e->addr, e->old);
         else if (e->size == 2u) RA_WRITE_HALF(e->addr, e->old);
         else RA_WRITE_BYTE(e->addr, e->old);
     }
-    s_journal_open = 0;
+    s_ptr_len = lv->ptr_base;
+    s_depth--;
 }
 
 static void journal_note(uint32_t addr, uint32_t size)
 {
-    if (!s_journal_open) return;
+    if (s_depth == 0 || s_levels[s_depth - 1].called) return;   /* nothing to roll back to */
     if (s_journal_len == s_journal_cap) {
         const size_t cap = s_journal_cap ? s_journal_cap * 2u : 256u;
         RAJournalEntry *n = (RAJournalEntry *)realloc(s_journal, cap * sizeof *n);
@@ -114,25 +131,32 @@ static void journal_note(uint32_t addr, uint32_t size)
 }
 
 /* A body made a guest call (RA37): the callee's effects are not journalled,
- * so from here a stop cannot be rolled back and aborts as before. */
+ * so from here a stop in this body cannot be rolled back and aborts. */
 void ra_psx_journal_called(void)
 {
-    s_journal_called = 1;
+    if (s_depth > 0) s_levels[s_depth - 1].called = 1;
 }
 
 static void ra_psx_mem_stop(psx_u32 site, psx_u32 addr, const char *what)
 {
-    if (s_journal_open && !s_journal_called) {
+    if (s_depth > 0 && !s_levels[s_depth - 1].called) {
         if (s_journal_stops++ < 8u)
             fprintf(stderr, "red-asphalt: decomp body %s at site 0x%08X: address 0x%08X unmapped or "
                     "misaligned; rolled back, the original runs\n", what, (unsigned)site, (unsigned)addr);
+        const int d = s_depth - 1;
         ra_psx_journal_rollback();
-        longjmp(s_journal_jb, 1);
+        longjmp(s_level_jb[d], 1);
     }
     fprintf(stderr, "red-asphalt: decomp port %s at site 0x%08X: address 0x%08X unmapped or misaligned\n",
             what, (unsigned)site, (unsigned)addr);
     fflush(stderr);
     abort();
+}
+
+/* RA38: a stop raised by a body's thunk machinery (no call site matches). */
+void ra_psx_body_stop(unsigned int site, unsigned int addr, const char *what)
+{
+    ra_psx_mem_stop(site, addr, what);
 }
 
 psx_u32 psx_r8(psx_u32 site, psx_u32 addr)
@@ -285,4 +309,14 @@ psx_u32 psx_remu_u32(psx_u32 site, psx_u32 n, psx_u32 d)
 {
     if (d == 0u) ra_psx_mem_stop(site, n, "remu");
     return n % d;
+}
+
+/* RA38: a host pointer for a guest address a callee returned (a thunk for a
+ * pointer-returning prototype). The body turns it back with
+ * PSX_RESULT_ADDR / PSX_ADDR, which finds the exact address in the ring; a
+ * null stays null. */
+void *ra_psx_host_of(psx_u32 addr)
+{
+    if (addr == 0u) return NULL;
+    return psx_mem_host_ptr(addr, 1u, 1u, 0);
 }

@@ -54,6 +54,13 @@ def listing_words(unit: str, addr: int, cache: dict):
         b = re.search(r"/\* [0-9A-F]+ %08X ([0-9A-F]{8}) \*/" % (addr + 4), t)
         if a and b:
             return swap(a.group(1)), swap(b.group(1))
+    # RA38: library code is listed in blocks without a glabel per function
+    # (thunk_gen.py callees); take the instruction lines themselves.
+    for t in cache[unit].values():
+        a = re.search(r"/\* [0-9A-F]+ %08X ([0-9A-F]{8}) \*/" % addr, t)
+        b = re.search(r"/\* [0-9A-F]+ %08X ([0-9A-F]{8}) \*/" % (addr + 4), t)
+        if a and b:
+            return swap(a.group(1)), swap(b.group(1))
     return None
 
 

@@ -52,6 +52,10 @@ typedef int (*RANativeFn)(struct CPUState *cpu);
  * against the record with every call boundary compared. Its callees that
  * are not native ports are listed in native/callees.def. */
 #define RA_PORT_CALLS 0x4u
+/* RA38: the function is void and no caller can read its $v0 (every jal to
+ * it writes $v0 before reading it, and nothing else names it; proven from the
+ * listings by thunk_gen.py). The checks do not compare $v0. */
+#define RA_PORT_V0_DEAD 0x8u
 
 typedef struct RANativePort {
     uint32_t    address;        /* guest entry (KSEG0) */
@@ -118,6 +122,7 @@ void ra_callrec_write_report(FILE *f);
  * original's `jal` at site_ra - 8 would. Returns $v0. During a check it
  * replays the recorded call instead. */
 uint32_t ra_call(struct CPUState *cpu, uint32_t target, uint32_t site_ra);
+uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra, unsigned cmp_mask);
 /* Before ra_call: [addr, addr + len) in the port's own frame is an input of
  * the next call (a stack local passed by pointer); compare it there. */
 void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);

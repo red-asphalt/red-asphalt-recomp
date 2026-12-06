@@ -1,0 +1,120 @@
+# decomp_calls.toml - decomp NON_MATCHING bodies wired as opt-in native ports
+# by tools/local/thunk_gen.py (RA38). After editing, run
+#   python recomp/tools/local/thunk_gen.py write
+# which refuses a body it cannot prove (see `thunk_gen.py report`).
+#
+#   file    under the decomp checkout's decomp/src_nonmatching/
+#   name    the port's name (RA_NATIVE=<name>)
+#   credit  the original's own cycles per call (self_avg in
+#           ra_native_report.json of a check run; callees excluded),
+#           weighted over the RA38 check runs (race, menu tour, demos)
+#
+# Listed: every body the tool accepts that the coverage scenarios reach
+# (smoke race, DEMO0..2, menu tour, ending), except the four RA13 leaf
+# bodies wired by hand in decomp_bodies.c. Taken off after the RA38 runs:
+# main 0x8001FE40 (hung DEMO2 in a real run: its callees enter a critical
+# section by syscall) and, by the rule added for it (no callee that can
+# raise an exception), main 0x8001947C, 0x800194C8 and race 0x80061210.
+
+# ---- main ---------------------------------------------------------------------
+[[body]]
+file = "main/main_80011C98.c"
+name = "DecompGameModeReset"
+credit = 90
+
+[[body]]
+file = "main/main_80015FC4.c"
+name = "DecompMain80015FC4"
+credit = 14
+
+[[body]]
+file = "main/main_8001A59C.c"
+name = "DecompMain8001A59C"
+credit = 450
+
+[[body]]
+file = "main/main_80023264.c"
+name = "DecompMain80023264"
+credit = 16
+
+[[body]]
+file = "main/main_80023EE0.c"
+name = "DecompFileFind"
+credit = 290
+
+# ---- main, callee access models -------------------------------------------------
+[[body]]
+file = "models/main_80018B58.c"
+name = "DecompMain80018B58"
+credit = 31
+
+[[body]]
+file = "models/main_80018BC8.c"
+name = "DecompMain80018BC8"
+credit = 111
+
+[[body]]
+file = "models/main_80018C40.c"
+name = "DecompMain80018C40"
+credit = 28
+
+[[body]]
+file = "models/main_8001AFB0.c"
+name = "DecompMain8001AFB0"
+credit = 325
+
+[[body]]
+file = "models/main_8001B444.c"
+name = "DecompMain8001B444"
+credit = 29
+
+# ---- race ---------------------------------------------------------------------
+[[body]]
+file = "race/race_80060584.c"
+name = "DecompRace80060584"
+credit = 870
+
+[[body]]
+file = "race/race_800607E8.c"
+name = "DecompRace800607E8"
+credit = 94
+
+[[body]]
+file = "race/race_80062078.c"
+name = "DecompFxPartsUpdate"
+credit = 198
+
+[[body]]
+file = "race/race_8006442C.c"
+name = "DecompRace8006442C"
+credit = 120
+
+[[body]]
+file = "race/race_80064A30.c"
+name = "DecompRace80064A30"
+credit = 123
+
+[[body]]
+file = "race/race_8006A348.c"
+name = "DecompWheelSpinSteer"
+credit = 200
+
+[[body]]
+file = "race/race_80072FEC.c"
+name = "DecompHudDrawKills"
+credit = 45
+
+[[body]]
+file = "race/race_800767EC.c"
+name = "DecompAiTrackCars"
+credit = 160
+
+[[body]]
+file = "race/race_80077C40.c"
+name = "DecompAiPace"
+credit = 134
+
+[[body]]
+file = "race/race_80081588.c"
+name = "DecompRace80081588"
+credit = 76

@@ -94,6 +94,15 @@ static long region_diff(const Region *r)
     long d = first_diff(r->x, r->y, 0u, r->skip_lo);
     return d >= 0 ? d : first_diff(r->x, r->y, r->skip_hi, r->size);
 }
+/* The last differing byte outside the skipped range (-1: none). */
+static long region_last(const Region *r)
+{
+    for (uint32_t i = r->size; i-- > r->skip_hi;)
+        if (r->x[i] != r->y[i]) return (long)i;
+    for (uint32_t i = r->skip_lo; i-- > 0u;)
+        if (r->x[i] != r->y[i]) return (long)i;
+    return -1;
+}
 static uint32_t region_count(const Region *r)
 {
     return count_diff(r->x, r->y, 0u, r->skip_lo) + count_diff(r->x, r->y, r->skip_hi, r->size);
@@ -148,7 +157,7 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         }
         return 0;
     }
-    if (s_fault_injection) cpu->gpr[2] ^= 1u;
+    if (s_fault_injection) cpu->gpr[(port->flags & RA_PORT_V0_DEAD) ? 16 : 2] ^= 1u;
     CPUState native = *cpu;
     memcpy(s_ram_native, g_psx_ram, RA_RAM_SIZE);
     memcpy(s_scr_native, g_psx_scratchpad, RA_SCRATCH_SIZE);
@@ -170,6 +179,7 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
     int bad_reg = -1;
     for (size_t i = 0; i < sizeof k_strict_regs / sizeof k_strict_regs[0]; i++) {
         const int r = k_strict_regs[i];
+        if (r == 2 && (port->flags & RA_PORT_V0_DEAD)) continue;
         if (native.gpr[r] != cpu->gpr[r]) { bad_reg = r; break; }
     }
     Region ram = { s_ram_native, g_psx_ram, RA_RAM_SIZE, 0u, 0u };
@@ -207,9 +217,10 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
                 ra_log("  reg $%d native=%08X original=%08X", bad_reg,
                        (unsigned)native.gpr[bad_reg], (unsigned)cpu->gpr[bad_reg]);
             if (ram_d >= 0)
-                ra_log("  RAM 0x%08lX native=%02X original=%02X (%u bytes differ)",
+                ra_log("  RAM 0x%08lX native=%02X original=%02X (%u bytes differ, last 0x%08lX)",
                        (unsigned long)(0x80000000u + (uint32_t)ram_d), s_ram_native[ram_d],
-                       g_psx_ram[ram_d], (unsigned)region_count(&ram));
+                       g_psx_ram[ram_d], (unsigned)region_count(&ram),
+                       (unsigned long)(0x80000000u + (uint32_t)region_last(&ram)));
             if (scr_d >= 0)
                 ra_log("  scratchpad 0x%08lX native=%02X original=%02X (%u bytes differ)",
                        (unsigned long)(RA_SCRATCH_BASE + (uint32_t)scr_d), s_scr_native[scr_d],

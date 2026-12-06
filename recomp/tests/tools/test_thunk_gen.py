@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""thunk_gen.py and decomp_asm.py (RA38): register liveness, call sites and
+argument origins on synthetic listings; the analysis of the RA37 pilot body
+against its hand-traced thunks and the generated outputs being current
+(both skipped without the decomp checkout).
+
+  python recomp/tests/tools/test_thunk_gen.py
+"""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+RECOMP = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RECOMP / "tools" / "local"))
+import decomp_asm as da  # noqa: E402
+import thunk_gen as tg  # noqa: E402
+
+DECOMP = Path(os.environ.get("RA_DECOMP_ROOT", "D:/Projects/RED-ASPHALT-PSX-decomp")) / "decomp"
+
+A0, A1, A2, A3, V0, ZERO, SP, RA = 4, 5, 6, 7, 2, 0, 29, 31
+
+
+def addiu(rt, rs, imm):
+    return (9 << 26) | (rs << 21) | (rt << 16) | (imm & 0xFFFF)
+
+
+def ori(rt, rs, imm):
+    return (13 << 26) | (rs << 21) | (rt << 16) | (imm & 0xFFFF)
+
+
+def addu(rd, rs, rt):
+    return (rs << 21) | (rt << 16) | (rd << 11) | 0x21
+
+
+def jal(t):
+    return (3 << 26) | ((t >> 2) & 0x3FFFFFF)
+
+
+def beq(rs, rt, words):
+    return (4 << 26) | (rs << 21) | (rt << 16) | (words & 0xFFFF)
+
+
+JR_RA = (RA << 21) | 8
+NOP = 0
+
+
+def listing(funcs):
+    """Listing text for {address: [word | (word, mnemonic, operands)]}."""
+    out = []
+    for a, words in funcs.items():
+        out.append(f"glabel func_{a:08X}")
+        for k, w in enumerate(words):
+            w, mn, ops = (w, "op", "") if isinstance(w, int) else w
+            le = "".join(f"{(w >> s) & 0xFF:02X}" for s in (0, 8, 16, 24))
+            out.append(f"    /* 0 {a + 4 * k:08X} {le} */  {mn} {ops}")
+        out.append(f"endlabel func_{a:08X}")
+    return "\n".join(out) + "\n"
+
+
+class Synthetic(unittest.TestCase):
+    F, G, H, B = 0x80010000, 0x80010100, 0x80010200, 0x80010300
+
+    def program(self, funcs):
+        d = Path(tempfile.mkdtemp())
+        (d / "u").mkdir()
+        (d / "u" / "t.s").write_text(listing(funcs), encoding="utf-8")
+        return da.Program(d, ["u"])
+
+    def test_live_in_reads_and_writes(self):
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],                       # reads a1
+            self.G: [addiu(A0, ZERO, 1), addu(V0, A0, A2), JR_RA, NOP],     # a0 written first
+        })
+        self.assertEqual(P.callee_live(self.F), {A1})
+        self.assertEqual(P.callee_live(self.G), {A2})
+
+    def test_live_in_through_a_call_and_unknown_callee(self):
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
+            self.G: [jal(self.F), NOP, JR_RA, NOP],                         # a1 reaches F
+            self.H: [jal(0x80020000), NOP, JR_RA, NOP],                     # no listing: all
+        })
+        self.assertEqual(P.callee_live(self.G), {A1})
+        self.assertEqual(P.callee_live(self.H) & da.ALL_ARGS, da.ALL_ARGS)
+
+    def test_site_graph_and_ambiguity(self):
+        # beq skips the first call: after the entry the next call to F is
+        # either site, so a thunk could not tell them apart
+        P = self.program({
+            self.F: [JR_RA, NOP],
+            self.B: [beq(A0, ZERO, 2), NOP, jal(self.F), NOP, jal(self.F), NOP, JR_RA, NOP],
+        })
+        fl = P.flow(self.B)
+        g = da.site_graph(fl, da.call_sites(P.funcs[self.B]))
+        self.assertEqual(g[None], {2, 4})
+        self.assertEqual(g[2], {4})
+        self.assertEqual(g[4], set())
+
+    def test_origins_at_a_call(self):
+        P = self.program({
+            self.F: [JR_RA, NOP],
+            self.B: [ori(A1, ZERO, 5), jal(self.F), addiu(A2, ZERO, -2), jal(self.F), NOP, JR_RA, NOP],
+        })
+        fl = P.flow(self.B)
+        o = da.at_call(fl, 1, A1)
+        self.assertEqual(o, {("def", 0)})
+        self.assertEqual(da.def_value(fl.ins[0]), ("const", 5))
+        self.assertEqual(da.at_call(fl, 1, A2), {("def", 2)})               # the delay slot
+        self.assertEqual(da.def_value(fl.ins[2]), ("const", 0xFFFFFFFE))
+        self.assertEqual(da.at_call(fl, 1, A3), {("entry", None)})
+        self.assertEqual(da.at_call(fl, 3, A1), {("call", 1)})              # carried over a call
+
+    def test_delay_slot_definition_before_an_earlier_call(self):
+        # RA38, found by the checker (race 0x80064A30): $a2 set in the first
+        # call's delay slot runs before that call; at the second call it is
+        # what the first callee left, not the constant
+        P = self.program({
+            self.F: [JR_RA, NOP],
+            self.B: [jal(self.F), ori(A2, ZERO, 0x10), jal(self.F), NOP, JR_RA, NOP],
+        })
+        fl = P.flow(self.B)
+        self.assertEqual(da.at_call(fl, 0, A2), {("def", 1)})
+        self.assertEqual(da.at_call(fl, 2, A2), {("call", 0)})
+
+    def test_symbol_load_value(self):
+        lw = (0x23 << 26) | (1 << 21) | (A1 << 16) | 0x64C8
+        P = self.program({self.F: [(lw, "lw", "$a1, %lo(D_800564C8)($at)"), JR_RA, NOP]})
+        self.assertEqual(da.def_value(P.funcs[self.F][0]), ("lw", 0x800564C8))
+
+    def test_exception_reach(self):
+        # RA38: a callee that can reach a syscall (a critical section) is not
+        # called from a port; a break (an error trap) does not count; an
+        # unknown callee does
+        SYSCALL, BREAK = 0x0000000C, 0x0000000D
+        P = self.program({
+            self.F: [addiu(A0, ZERO, 1), SYSCALL, JR_RA, NOP],
+            self.G: [jal(self.F), NOP, JR_RA, NOP],
+            self.H: [BREAK, JR_RA, NOP],
+            self.B: [jal(0x80020000), NOP, JR_RA, NOP],
+        })
+        self.assertTrue(P.raises_exception(self.G))
+        self.assertFalse(P.raises_exception(self.H))
+        self.assertTrue(P.raises_exception(self.B))
+
+    def test_v0_dead_after_calls(self):
+        P = self.program({
+            self.F: [addiu(V0, ZERO, 3), JR_RA, NOP],
+            self.G: [jal(self.F), NOP, addiu(V0, ZERO, 0), JR_RA, NOP],    # writes $v0 first
+        })
+        self.assertTrue(P.v0_dead_after_calls(self.F))
+        P = self.program({
+            self.F: [addiu(V0, ZERO, 3), JR_RA, NOP],
+            self.G: [jal(self.F), NOP, addu(A0, V0, ZERO), JR_RA, NOP],    # reads it
+        })
+        self.assertFalse(P.v0_dead_after_calls(self.F))
+        self.assertFalse(P.v0_dead_after_calls(self.F, data_text=f".word func_{self.F:08X}"))
+
+
+class CSide(unittest.TestCase):
+    def body(self, text):
+        d = Path(tempfile.mkdtemp())
+        p = d / "race_80010300.c"
+        p.write_text(text, encoding="utf-8")
+        return tg.Body(p)
+
+    def test_host_local_array_is_found(self):
+        b = self.body("#ifdef NON_MATCHING\n#include \"psx_mem.h\"\nvoid func_80020000(void *a, void *b);\n"
+                      "void func_80010300(psx_u32 x)\n{\n    psx_u32 d[3];\n    func_80020000(d, &d);\n}\n#endif\n")
+        self.assertIn("func_80020000", b.callees)
+        self.assertEqual(sorted(set(b.host_local_args())), [("func_80020000", "d")])
+
+    def test_types(self):
+        self.assertEqual(tg.CType("short").to_reg("x"), "(uint32_t)(int32_t)(x)")
+        self.assertEqual(tg.CType("psx_u32").to_reg("x"), "(uint32_t)(x)")
+        self.assertEqual(tg.CType("RaceBodyPace *").c(), "void *")
+        self.assertTrue(tg.CType("float").float)
+
+
+@unittest.skipUnless((DECOMP / "asm").is_dir(), "decomp checkout not found")
+class Decomp(unittest.TestCase):
+    def test_pilot_matches_the_hand_traced_thunks(self):
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "race" / "race_80077C40.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.frame, 0x30)
+        by = {s.addr: s for s in a.sites}
+        self.assertEqual(sorted(by), [0x80077CA8, 0x80077DAC, 0x80077E78])
+        self.assertEqual(by[0x80077DAC].regs[A1], ("lw", 0x800564C8))      # RA37: D_800564C8
+        self.assertEqual(by[0x80077E78].regs[A2], ("lw", 0x800564C8))
+        self.assertEqual(by[0x80077CA8].regs[A2], ("keep",))                # the entry value
+
+    @unittest.skipUnless(tg.CONFIG.exists(), "no decomp_calls.toml")
+    def test_outputs_are_current(self):
+        self.assertEqual(tg.generate(check=True), 0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

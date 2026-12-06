@@ -114,6 +114,11 @@ void ra_psx_journal_rollback(void);
  * address behind a host pointer from PSX_PTR (for guest-call thunks). */
 void ra_psx_journal_called(void);
 unsigned int ra_psx_guest_of(const void *host);
+/* RA38: a stop from a body's thunk machinery (declines before the body's
+ * first guest call, aborts after); a host pointer for a returned guest
+ * address (null stays null). */
+void ra_psx_body_stop(unsigned int site, unsigned int addr, const char *what);
+void *ra_psx_host_of(unsigned int addr);
 
 /* MIPS R3000 arithmetic helpers: two's complement wraparound, never host UB. */
 static inline int32_t ra_add(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }

@@ -125,7 +125,67 @@ pace record `func_800781D4` with `$a2` = `D_800564C8`). Checked in a 4-minute
 race, every call: 10,418 / 10,418 matched with 10,612 calls compared at their
 boundaries (the three sites 10,418, 192 and 2 times); the fault run
 diverged on all 2,014 calls. It shares its address with the catch-up option
-(`catchup.c`), so the two are not used together.
+(`catchup.c`), so the two are not used together. Since RA38 its thunks are
+generated (below); the generator reproduces the hand-traced ones exactly.
+
+### Generated thunks (RA38)
+
+`recomp/tools/local/thunk_gen.py` derives what RA37 traced by hand from the
+decomp's assembly listings (`decomp_asm.py` reads them: every instruction's
+address and word, symbol names in the operands). For a body it works out:
+
+- The call site of each C call. A thunk is shared by every C call of one
+  callee, so it finds its site at run time from a site graph: for the
+  previous call (or the entry), the sites that can come next. A body is
+  accepted only if the next site for each callee address is unique.
+- Where each argument register comes from at each site, searching back
+  from the `jal` (its delay slot first): a C argument; a constant or a
+  load from a fixed address (replayed by the thunk); or unchanged since the
+  entry or the previous call's return (left as is; equal by induction,
+  because every earlier call boundary was equal).
+- What each callee reads: its live-in argument registers, through its own
+  calls (an unknown callee, an indirect call or a jump table counts as all
+  four). A register the thunk cannot reproduce is left out of the
+  comparison only if the callee never reads it and it is not carried into
+  a later call that reads it; otherwise the body is rejected.
+- `$v0` of a void body: reproduced the same way, or, where it cannot be,
+  proven dead: every `jal` to the function is followed by code that writes
+  `$v0` before reading it, and no other instruction or data word names the
+  function. The port is then `RA_PORT_V0_DEAD` and the checks skip `$v0`.
+- Pointers: a callee's pointer parameter gets the exact guest address back
+  (`PSX_PTR` ring); a pointer result becomes a host pointer the body turns
+  back with `PSX_RESULT_ADDR`; a `float` travels as its bit pattern.
+  Caller-frame records (`psx_frame_record`) are the original's own: the
+  lowered `$sp` plus the offset of the resident `addiu rt, $sp, offset`.
+
+Rejected outright: bodies without modeled memory (raw host pointers), a
+callee with no listing, a body that passes its own local array to a callee
+(a host object; the original passes an address in its guest frame), a
+callee that can raise an exception (a `syscall`, `rfe` or COP0 write
+anywhere in its calls, or unknown code such as an indirect call; a `break`
+error trap does not count), and the cases above. The exception rule comes
+from a hang: main `0x8001FE40` passed every check, but with it on DEMO2
+never ended; its callees enter a critical section by `syscall`, and a
+guest call from the port into that code did not return (checks replay
+callees, so they cannot see it). The rule is conservative: it also drops
+two text-drawing bodies that passed everything, because their callees can
+reach library code through an indirect call. `thunk_gen.py report` lists
+every body with its reasons; at the time of writing it accepts 28 of 73.
+
+Bodies to wire are listed in `src/ra/native/decomp_calls.toml` (file, port
+name, credit). `thunk_gen.py write` generates `decomp_calls.gen.c` (site
+tables, thunks, wrappers), `decomp_calls.gen.cmake` (sources and their
+renames) and the marked regions of `ports.def` and `callees.def`;
+`thunk_gen.py check` (also a tool test) fails when they are not current.
+The runtime is in `decomp_bodies.c`; the journal nests, since a body's
+callee can be another body.
+
+Wired: 20 bodies (every accepted body the coverage scenarios reach, except
+the four RA13 leaves wired by hand), all opt-in. Checked results are in
+documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
+Not covered yet: a body where two sites of one callee can follow the same
+call (for example `race_8007DAF4.c`, six calls of one function with a
+condition between), which needs the C call's identity, not just the order.
 
 ## 4. The decomp as test oracle
 

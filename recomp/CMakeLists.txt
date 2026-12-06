@@ -89,17 +89,29 @@ if(RA_DECOMP_BODIES)
     set(_ra_dbody_wrapper "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_bodies.c")
     set_source_files_properties("${_ra_dbody_wrapper}" PROPERTIES
         COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
-    # RA37: a body with guest calls. It includes the decomp's headers; its
-    # callees are renamed to the per-call-site thunks in decomp_bodies.c
-    # (the plain names are the generated main functions).
+    # RA38: bodies wired by tools/local/thunk_gen.py (decomp_calls.toml). The
+    # generated list renames each body and its callees (the plain names are
+    # the generated main functions) to the thunks in decomp_calls.gen.c. They
+    # include the decomp's headers. A body missing from the checkout leaves
+    # them all out.
     set(RA_DECOMP_LEAF_SRCS ${RA_DECOMP_BODY_SRCS})
-    set(_ra_dbody_calls "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80077C40.c")
-    if(EXISTS "${_ra_dbody_calls}")
-        set_source_files_properties("${_ra_dbody_calls}" PROPERTIES
-            COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80077C40=rad_race_ai_pace;func_80018640=rad_ai_pace_main_80018640;func_80013A74=rad_ai_pace_main_80013A74;func_800781D4=rad_ai_pace_race_800781D4"
+    include("${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_calls.gen.cmake")
+    set(_ra_dcalls_ok ON)
+    foreach(_ra_b ${RA_DECOMP_CALL_SRCS})
+        if(NOT EXISTS "${_ra_b}")
+            set(_ra_dcalls_ok OFF)
+            message(STATUS "red-asphalt: ${_ra_b} not found; thunk_gen bodies left out")
+        endif()
+    endforeach()
+    if(_ra_dcalls_ok)
+        set_source_files_properties(${RA_DECOMP_CALL_SRCS} PROPERTIES
             INCLUDE_DIRECTORIES "${RA_DECOMP_ROOT}/decomp/include_port;${RA_DECOMP_ROOT}/decomp/include;${RA_DECOMP_ROOT}/decomp/third_party/psyq-4.0/include"
             COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv;-funsigned-char;-fcommon;-w>")
-        list(APPEND RA_DECOMP_BODY_SRCS "${_ra_dbody_calls}")
+        set(_ra_dcalls_gen "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_calls.gen.c")
+        set_source_files_properties("${_ra_dcalls_gen}" PROPERTIES
+            COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv>")
+        list(APPEND RA_DECOMP_BODY_SRCS "${_ra_dcalls_gen}" ${RA_DECOMP_CALL_SRCS})
+        set(RA_DECOMP_CALLS ON)
     endif()
     list(APPEND RA_TITLE_SOURCES "${_ra_dbody_wrapper}" ${RA_DECOMP_BODY_SRCS})
     message(STATUS "red-asphalt: decomp NON_MATCHING bodies compiled in place (RA13)")
@@ -127,6 +139,9 @@ psxrecomp_add_game_runtime(psx-runtime
 target_include_directories(psx-runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ra")
 if(RA_DECOMP_BODIES)
     target_compile_definitions(psx-runtime PRIVATE RA_DECOMP_BODIES=1)
+    if(RA_DECOMP_CALLS)
+        target_compile_definitions(psx-runtime PRIVATE RA_DECOMP_CALLS=1)
+    endif()
 endif()
 
 # Stage runtime configs next to the exe for direct build/ launches.

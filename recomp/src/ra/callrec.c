@@ -89,7 +89,8 @@ static int         s_fail_call = -1;
 static const char *s_fail_what;
 static uint32_t    s_fail_addr;
 
-static uint64_t s_recorded_by_callee[64]; /* per callees.def entry */
+#define RA_CALLREC_MAX_CALLEES 256u
+static uint64_t s_recorded_by_callee[RA_CALLREC_MAX_CALLEES]; /* per callees.def entry */
 static int callee_index(uint32_t target);
 
 static uint8_t *s_ram_s, *s_ram_o;
@@ -194,7 +195,7 @@ static const struct { const char *name; uint32_t addr; FuncOverrideFn fn; uint32
 
 static int callee_index(uint32_t target)
 {
-    for (size_t i = 0; i < sizeof s_callees / sizeof s_callees[0] && i < 64; i++)
+    for (size_t i = 0; i < sizeof s_callees / sizeof s_callees[0] && i < RA_CALLREC_MAX_CALLEES; i++)
         if (((s_callees[i].addr ^ target) & 0x1FFFFFFFu) == 0u) return (int)i;
     return -1;
 }
@@ -226,7 +227,7 @@ void ra_callrec_write_report(FILE *f)
         fprintf(f, "  {\"name\": \"%s\", \"address\": \"0x%08X\", \"recorder\": %s, \"recorded\": %" PRIu64
                 ", \"consults\": %" PRIu64 ", \"guard_misses\": %" PRIu64 "}%s\n",
                 s_callees[i].name, (unsigned)s_callees[i].addr, recorder ? "true" : "false",
-                i < 64 ? s_recorded_by_callee[i] : 0u, consults, misses, i + 1 < n ? "," : "");
+                i < RA_CALLREC_MAX_CALLEES ? s_recorded_by_callee[i] : 0u, consults, misses, i + 1 < n ? "," : "");
     }
     fprintf(f, " ],\n");
 }
@@ -292,6 +293,14 @@ static void check_boundary(int k, const CallRec *r)
 
 uint32_t ra_call(struct CPUState *cpu, uint32_t target, uint32_t site_ra)
 {
+    return ra_call_masked(cpu, target, site_ra, 0xFu);
+}
+
+/* RA38: as ra_call, comparing only the argument registers in cmp_mask (bit n
+ * = $a<n>). thunk_gen.py leaves out only a register its thunk cannot
+ * reproduce and the callee never reads (its live-in set). */
+uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra, unsigned cmp_mask)
+{
     if (s_mode != MODE_REPLAY) {
         func_override_guest_call(cpu, target, site_ra);
         return cpu->gpr[2];
@@ -307,7 +316,8 @@ uint32_t ra_call(struct CPUState *cpu, uint32_t target, uint32_t site_ra)
     if (s_fault == 2 && k == 0) a1 ^= 4u;          /* negative control: a wrong argument */
     if (r->target != target) fail(k, "call target", target);
     else if (r->site_ra != site_ra) fail(k, "call $ra", site_ra);
-    else if (r->a[0] != cpu->gpr[4] || r->a[1] != a1 || r->a[2] != cpu->gpr[6] || r->a[3] != cpu->gpr[7])
+    else if (((cmp_mask & 1u) && r->a[0] != cpu->gpr[4]) || ((cmp_mask & 2u) && r->a[1] != a1) ||
+             ((cmp_mask & 4u) && r->a[2] != cpu->gpr[6]) || ((cmp_mask & 8u) && r->a[3] != cpu->gpr[7]))
         fail(k, "call arguments", target);
     else if (r->sp != cpu->gpr[29]) fail(k, "call $sp", cpu->gpr[29]);
     else check_boundary(k, r);
@@ -394,7 +404,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     s_mode = MODE_REPLAY;
     const int handled = port->fn(cpu);
     s_mode = MODE_OFF;
-    if (s_fault == 1 && handled) cpu->gpr[2] ^= 1u;
+    if (s_fault == 1 && handled) cpu->gpr[(port->flags & RA_PORT_V0_DEAD) ? 16 : 2] ^= 1u;
     if (handled && s_next < s_ncalls) fail(s_next, "missing call", s_rec[s_next].target);
 
     int bad_reg = -1;
@@ -411,6 +421,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
         st->checked++;
         for (size_t i = 0; i < sizeof k_strict_regs / sizeof k_strict_regs[0]; i++) {
             const int r = k_strict_regs[i];
+            if (r == 2 && (port->flags & RA_PORT_V0_DEAD)) continue;
             if (cpu->gpr[r] != orig.gpr[r]) { bad_reg = r; break; }
         }
         ram_d = first_diff_skip(g_psx_ram, s_ram_o, RA_RAM_SIZE, 0x80000000u);

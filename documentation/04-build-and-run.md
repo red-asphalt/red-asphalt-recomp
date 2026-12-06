@@ -105,6 +105,13 @@ framework pin.
   and a RACE with results. `--route ending` writes the record for Cloud
   City's last track on Sissy Boy and plays through the ending. Screenshots
   and `tour.json` (phase changes) go to `build/menu_tour/`.
+- Decomp body ports (RA38): `thunk_gen.py report [file...]` analyses the
+  decomp's NON_MATCHING bodies (call sites, argument registers, callee
+  reads) and says which can be wired and why not; `thunk_gen.py write`
+  regenerates the ports listed in `recomp/src/ra/native/decomp_calls.toml`;
+  `thunk_gen.py check` fails when the generated files are stale. The ports
+  are opt-in (`RA_NATIVE=<name>`). Tests:
+  `python recomp/tests/tools/test_thunk_gen.py`.
 - Controls (Modernized, RA23): a gamepad steers proportionally in races
   (presented to the game as its supported NeGcon), RT / LT are gas /
   brake, Up / Down drive on a keyboard, damage rumbles. `--analog-steering
