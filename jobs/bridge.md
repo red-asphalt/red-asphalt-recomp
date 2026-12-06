@@ -262,11 +262,61 @@ wire every body that can be proven.
   `test_guards.py` also reads library code listed without a `glabel`.
 - Open: why a guest call from a port into critical-section code does not
   return (framework, `psx_dispatch_call`; needs a framework patch); then
-  the exception rule can be relaxed.
+  the exception rule can be relaxed. (RA39: it is a thread switch, not the
+  critical section; no framework change.)
 - Open: telling apart two sites of one callee that follow the same call
   (needs each C call's identity, for example a build-time rewrite into the
   build directory, a step past compiling in place: an owner decision);
   enabling any of these ports by default (an owner decision).
+
+## RA39 - Guest calls that switch threads (RA38 follow-up)
+
+Status: Review.
+
+- Cause of the RA38 hang, found with the body wired again and its guest
+  calls logged: DecompMain8001FE40's third call (0x80025248, an unlock)
+  never came back. In the hung game the CPU was in a second guest thread's
+  idle loop (0x800257D4, waiting on 0x8004C294). 0x80025248 calls
+  0x8002536C, which calls ChangeThread through the BIOS stub at 0x800282BC
+  (`li $t2, 0xB0; jr $t2; li $t1, 0x10`). The framework's HLE scheduler
+  (`psx_request_thread_switch`, traps.c) saves the thread in its TCB and
+  long-jumps to `psx_scheduler_run`, dropping every host frame; the port's
+  went with them, and the thread later resumed in the original function's
+  code with a frame the port never built. The critical-section syscalls
+  (1 and 2, 0x800282CC / 0x800282DC) returned normally.
+- No framework patch: keeping thread context out of host stacks is the
+  scheduler's design (it replaced host fibers). The fix is on our side.
+- Rule made exact: `decomp_asm.thread_hazard` (replaces
+  `raises_exception`) walks every callee reachable through direct calls
+  and rejects ChangeThread (B0:10h) and ReturnFromException (B0:17h), now
+  also in the BIOS stub form the old rule did not follow, a syscall other
+  than 1 / 2, `rfe`, and code it cannot follow (`jalr`, a `jr` through a
+  register that is not a jump table, no listing). The walk replaces a
+  recursive cache that could store a member of a call cycle as safe. The
+  error names the path, for example `BIOS ChangeThread at 0x800282C0 via
+  0x80025248 > 0x8002536C > 0x800282BC`.
+- Same 28 of 73 accepted, same 20 wired (generated files unchanged): all
+  four bodies RA38 dropped reach ChangeThread through the same unlock
+  (0x8001947C / 0x800194C8 by 0x80024D3C, race 0x80061210 by
+  0x800269DC). Of the 65 callee rejections, 45 are ChangeThread and 20 are
+  indirect calls (11 at 0x80025BB8, 6 at 0x80034410).
+- Safety net: `decomp_bodies.c` notes the framework's scheduler escape
+  count when a body's guest call starts; an escape taken while the call is
+  open means it was dropped. Checked on the next body entry and every
+  VBlank while ports are on (a VBlank hook registered only when a port is
+  enabled): logged once, counted as `dropped_guest_calls` in
+  `ra_native_report.json`, and the body context and journal levels that
+  pointed into the dropped frames are reset (`ra_psx_journal_reset`).
+  Checked with 0x8001FE40 wired again (temporary, not committed):
+  `dropped_guest_calls` 1.
+- With the 20 (ports on, checks off): DEMO0, DEMO1 and DEMO2 end in their
+  recorded digests (3489cbcdcb7672d5, 0e31774f701d0776, dc6abae2060af438);
+  8,905,291 / 8,860,359 / 8,447,093 port calls, none declined, none dropped.
+- Tests: `test_thunk_gen.py` `test_thread_hazard` (critical section and
+  break pass; ChangeThread via the stub, syscall 3, `jalr`, no listing
+  fail; the path is named), `test_thread_hazard_through_a_call_cycle`,
+  and with the checkout `test_thread_switching_body_is_rejected`
+  (0x8001FE40 by 0x80025248 and ChangeThread).
 
 ## RA14 - Impure port validation
 

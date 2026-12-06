@@ -127,7 +127,12 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
  * the next call (a stack local passed by pointer); compare it there. */
 void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);
 
+/* RA39: guest calls from decomp bodies dropped by a guest thread switch
+ * (native/decomp_bodies.c; 0 without the decomp bodies). */
+unsigned long ra_dbody_dropped_calls(void);
+
 #ifdef __cplusplus
 }
 #endif
+
 #endif

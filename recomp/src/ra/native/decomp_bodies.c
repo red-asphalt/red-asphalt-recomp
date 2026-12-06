@@ -86,14 +86,53 @@ int ra_dbody_main_mat_scale(struct CPUState *cpu)
 #include <string.h>
 
 #include "decomp_calls.h"
+#include "ra.h"
 
 typedef unsigned int psx_u32_t;
 void psx_w32(psx_u32_t site, psx_u32_t addr, psx_u32_t value);
 
 static RaDCtx *s_ctx;      /* the innermost running body */
 
+/* RA39: a guest call that never came back. Under the framework's HLE thread
+ * scheduler a guest thread switch saves the thread in its TCB and long-jumps
+ * to the scheduler loop, dropping every host frame (a port's included); the
+ * thread later resumes in the original function's code. thunk_gen.py rejects
+ * a body whose callees can switch threads (decomp_asm.py thread_hazard); this
+ * catches a miss: the framework counts its scheduler escapes, and one taken
+ * while a body's guest call was open means that call was dropped. The next
+ * body entry logs it once, counts it (ra_native_report.json) and resets the
+ * body context and journal that pointed into the dropped frames. */
+extern uint64_t g_sched_escape_seq;   /* psxrecomp runtime traps.c */
+static int s_open_calls;              /* bodies' guest calls in flight */
+static uint64_t s_open_seq;           /* the escape count when the outermost began */
+static uint32_t s_open_target, s_open_ra;
+static unsigned long s_dropped;
+
+static void dropped_check(void);
+
+/* Also checks: called on every VBlank while ports are on, and for the report. */
+unsigned long ra_dbody_dropped_calls(void)
+{
+    dropped_check();
+    return s_dropped;
+}
+
+static void dropped_check(void)
+{
+    if (!s_open_calls || g_sched_escape_seq == s_open_seq) return;
+    if (!s_dropped)
+        ra_log("decomp ports: the guest call to 0x%08X (return 0x%08X) never came back to its port "
+               "(a guest thread switch dropped the port's frame); the game state is not the original's "
+               "from here", (unsigned)s_open_target, (unsigned)s_open_ra);
+    s_dropped++;
+    s_open_calls = 0;
+    s_ctx = NULL;
+    ra_psx_journal_reset();
+}
+
 void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32_t frame)
 {
+    dropped_check();
     c->cpu = cpu;
     c->body = body;
     c->site = -1;
@@ -137,7 +176,14 @@ uint32_t ra_dbody_call(int site)
     RaDCtx *c = s_ctx;
     const RaDSite *s = &c->body->sites[site];
     ra_psx_journal_called();
-    return ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
+    if (!s_open_calls++) {
+        s_open_seq = g_sched_escape_seq;
+        s_open_target = s->target;
+        s_open_ra = s->ra;
+    }
+    const uint32_t r = ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
+    if (s_open_calls) s_open_calls--;
+    return r;
 }
 
 /* An argument beyond $a3: the original stores it at offset in its own

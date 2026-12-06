@@ -110,6 +110,7 @@ void ra_sb(uint32_t addr, uint32_t value);
 jmp_buf *ra_psx_journal_begin(void);
 void ra_psx_journal_end(void);
 void ra_psx_journal_rollback(void);
+void ra_psx_journal_reset(void);       /* RA39: drop every level */
 /* RA37: a body made a guest call (no rollback after it); the exact guest
  * address behind a host pointer from PSX_PTR (for guest-call thunks). */
 void ra_psx_journal_called(void);

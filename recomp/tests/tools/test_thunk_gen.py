@@ -129,20 +129,45 @@ class Synthetic(unittest.TestCase):
         P = self.program({self.F: [(lw, "lw", "$a1, %lo(D_800564C8)($at)"), JR_RA, NOP]})
         self.assertEqual(da.def_value(P.funcs[self.F][0]), ("lw", 0x800564C8))
 
-    def test_exception_reach(self):
-        # RA38: a callee that can reach a syscall (a critical section) is not
-        # called from a port; a break (an error trap) does not count; an
-        # unknown callee does
-        SYSCALL, BREAK = 0x0000000C, 0x0000000D
+    def test_thread_hazard(self):
+        # RA39: a guest thread switch drops a port's host frame (main
+        # 0x8001FE40 hung DEMO2: its unlock helper calls ChangeThread through
+        # the BIOS B0 stub). Critical sections (syscall 1 / 2) and break error
+        # traps return normally; other syscalls, the switching BIOS calls,
+        # indirect calls and code with no listing do not count as safe.
+        SYSCALL, BREAK, T1, T2 = 0x0000000C, 0x0000000D, 9, 10
+        JR_T2 = (T2 << 21) | 8
+        X, Y, Z = 0x80010400, 0x80010500, 0x80010600
         P = self.program({
-            self.F: [addiu(A0, ZERO, 1), SYSCALL, JR_RA, NOP],
-            self.G: [jal(self.F), NOP, JR_RA, NOP],
-            self.H: [BREAK, JR_RA, NOP],
-            self.B: [jal(0x80020000), NOP, JR_RA, NOP],
+            self.F: [addiu(A0, ZERO, 1), SYSCALL, JR_RA, NOP],                    # EnterCriticalSection
+            self.G: [jal(self.F), NOP, BREAK, JR_RA, NOP],
+            self.H: [addiu(T2, ZERO, 0xB0), JR_T2, addiu(T1, ZERO, 0x10)],        # ChangeThread
+            self.B: [jal(self.F), NOP, jal(self.H), NOP, JR_RA, NOP],             # unlock: reaches it
+            X: [addiu(T2, ZERO, 0xB0), JR_T2, addiu(T1, ZERO, 0x0B)],             # TestEvent
+            Y: [addiu(A0, ZERO, 3), SYSCALL, JR_RA, NOP],
+            Z: [(0x0040F809, "jalr", "$v0"), NOP, JR_RA, NOP],
         })
-        self.assertTrue(P.raises_exception(self.G))
-        self.assertFalse(P.raises_exception(self.H))
-        self.assertTrue(P.raises_exception(self.B))
+        self.assertIsNone(P.thread_hazard(self.G))
+        self.assertIsNone(P.thread_hazard(X))
+        self.assertIn("ChangeThread", P.thread_hazard(self.B))
+        self.assertIn(f"0x{self.H:08X}", P.thread_hazard(self.B))                 # the call path
+        self.assertIn("syscall 3", P.thread_hazard(Y))
+        self.assertIn("indirect call", P.thread_hazard(Z))
+        self.assertIn("no code", P.thread_hazard(0x80020000))
+
+    def test_thread_hazard_through_a_call_cycle(self):
+        # A recursive cache once could store a cycle member as safe while its
+        # caller was still being analysed; the walk must see the hazard from
+        # any entry of the cycle.
+        T1, T2 = 9, 10
+        JR_T2 = (T2 << 21) | 8
+        P = self.program({
+            self.F: [jal(self.G), NOP, JR_RA, NOP],
+            self.G: [jal(self.F), NOP, jal(self.H), NOP, JR_RA, NOP],
+            self.H: [addiu(T2, ZERO, 0xB0), JR_T2, addiu(T1, ZERO, 0x10)],
+        })
+        self.assertIsNotNone(P.thread_hazard(self.G))
+        self.assertIsNotNone(P.thread_hazard(self.F))
 
     def test_v0_dead_after_calls(self):
         P = self.program({
@@ -189,6 +214,13 @@ class Decomp(unittest.TestCase):
         self.assertEqual(by[0x80077DAC].regs[A1], ("lw", 0x800564C8))      # RA37: D_800564C8
         self.assertEqual(by[0x80077E78].regs[A2], ("lw", 0x800564C8))
         self.assertEqual(by[0x80077CA8].regs[A2], ("keep",))                # the entry value
+
+    def test_thread_switching_body_is_rejected(self):
+        # RA39: main 0x8001FE40 hung DEMO2 when run for real; its third callee
+        # (0x80025248, an unlock) reaches ChangeThread
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_8001FE40.c"))
+        self.assertFalse(a.ok)
+        self.assertTrue(any("0x80025248" in e and "ChangeThread" in e for e in a.errors), a.errors)
 
     @unittest.skipUnless(tg.CONFIG.exists(), "no decomp_calls.toml")
     def test_outputs_are_current(self):

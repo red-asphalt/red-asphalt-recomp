@@ -62,6 +62,7 @@ A native Windows (and later Linux/macOS) Red Asphalt that:
 | RA36 | research | Naming pass over the race code, ranked by calls (symbols.toml) | Review (the 100 most-called unnamed RACE functions named from decomp evidence, one checked live; coverage report shows overlay names) |
 | RA37 | bridge | Guest-call thunks for decomp bodies (RA13 follow-up) | Review (Race_AiPace compiled from the decomp with per-call-site thunks: 10,418 of 10,418 checked calls matched, all three call sites; thunks need per-site argument registers) |
 | RA38 | bridge | Thunk generator: wire decomp bodies from the assembly listings (RA37 follow-up) | Review (thunk_gen.py proves call sites, argument registers and callee reads from the listings; 20 bodies wired opt-in, every one checked in game: all matched except interrupt-path bytes; fault runs caught them; a body whose callees enter a critical section hung a demo when run for real and is excluded) |
+| RA39 | bridge | Guest calls that switch threads: the RA38 hang (RA38 follow-up) | Review (cause: a callee's ChangeThread makes the HLE scheduler drop the port's host frame, by design; thunk_gen.py rule made exact, BIOS stubs included, same 20 bodies; a dropped guest call is now logged and counted) |
 
 Details and acceptance criteria: [project](jobs/project.md),
 [bridge](jobs/bridge.md), [graphics](jobs/graphics.md),

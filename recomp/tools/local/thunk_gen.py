@@ -313,13 +313,13 @@ class Analysis:
             s.live = P.callee_live(s.target) & da.ALL_ARGS
             if P.word_at(s.target) is None or P.word_at(s.target + 4) is None:
                 self.errors.append(f"callee 0x{s.target:08X} is in no listing (no residency guard)")
-            elif P.raises_exception(s.target):
-                # RA38: DecompMain8001FE40 hung in a real run (DEMO2): its
-                # callees enter a critical section by syscall, and a guest
-                # call from a port into such code did not return. Checks
-                # replay callees, so they cannot see it.
-                self.errors.append(f"callee 0x{s.target:08X} can raise an exception (syscall, rfe "
-                                   f"or COP0 write, or unknown code): not called from a port")
+            elif P.thread_hazard(s.target):
+                # RA39: a thread switch in a guest call drops the port's host
+                # frame (the HLE scheduler keeps no host stack) and the thread
+                # resumes in the original function's code (decomp_asm.py
+                # SWITCHING_BIOS). Checks replay callees, so they cannot see it.
+                self.errors.append(f"callee 0x{s.target:08X} can switch guest threads or run unknown "
+                                   f"code: {P.thread_hazard(s.target)}")
         for name, arr in body.host_local_args():
             self.errors.append(f"{name}: passes the body's local array `{arr}` (a host object)")
         if self.errors:

@@ -12,9 +12,10 @@
 # Listed: every body the tool accepts that the coverage scenarios reach
 # (smoke race, DEMO0..2, menu tour, ending), except the four RA13 leaf
 # bodies wired by hand in decomp_bodies.c. Taken off after the RA38 runs:
-# main 0x8001FE40 (hung DEMO2 in a real run: its callees enter a critical
-# section by syscall) and, by the rule added for it (no callee that can
-# raise an exception), main 0x8001947C, 0x800194C8 and race 0x80061210.
+# main 0x8001FE40 (hung DEMO2 in a real run: a callee calls ChangeThread,
+# which drops the port's host frame; RA39) and, by the same rule (no callee
+# that can switch guest threads), main 0x8001947C, 0x800194C8 and race
+# 0x80061210.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]

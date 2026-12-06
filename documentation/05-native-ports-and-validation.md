@@ -185,11 +185,16 @@ What record / replay cannot see: a callee is never run from the port during
 a check (its recorded effect is applied), so a problem in the guest call
 itself only shows when the port runs for real. RA38 met one: main
 `0x8001FE40` matched every checked call, yet DEMO2 never ended with it on;
-the port was entered twice and returned once. Its callees enter and leave a
-critical section by `syscall`. thunk_gen.py now rejects any body whose
-callees can raise an exception. Run the attract demos with the ports on
-and checks off (they must end in their recorded digests) after any change
-to generated ports.
+the port was entered twice and returned once. RA39 found why: its third
+callee (the unlock helper `0x80025248`) calls ChangeThread, and the HLE
+thread scheduler switches threads by a long jump that drops the port's
+host frame; the thread then resumed inside the original function with a
+frame the port never built. thunk_gen.py rejects any body whose callees
+can switch guest threads (03-hybrid-decomp-bridge.md "Thread switches"),
+and a dropped guest call is counted as `dropped_guest_calls` in
+`ra_native_report.json` (and logged once). Run the attract demos with the
+ports on and checks off (they must end in their recorded digests, with no
+dropped calls) after any change to generated ports.
 
 RA38 runs, every call checked unless noted (scripted race, menu tour,
 DEMO0..2, each text port also on its own since it is otherwise only reached

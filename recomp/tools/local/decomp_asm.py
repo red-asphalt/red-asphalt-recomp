@@ -312,32 +312,88 @@ class Program:
                 return out
         return out
 
-    def raises_exception(self, target, _stack=()):
-        """True when the function (or anything it calls) can raise an
-        exception on purpose: syscall, rfe or a COP0 register write (a
-        critical section, a BIOS call). A `break` is not counted: compilers
-        emit it as an error trap (a division check) that a normal run never
-        executes. Unknown code (no listing, an indirect call) counts as True."""
-        if not hasattr(self, "_exc"):
-            self._exc = {}
-        if target in self._exc:
-            return self._exc[target]
-        if target in _stack:
-            return False
-        ins = self.funcs.get(target) or self._raw_body(target)
+    # RA39: what a guest call from a port must not reach. The framework's HLE
+    # thread scheduler keeps a thread's context only in its TCB: a thread
+    # switch saves it and longjmps to the scheduler loop, dropping every host
+    # frame, the port's included; when the thread resumes, the callee returns
+    # into the ORIGINAL function's code at the call site, whose stack frame
+    # the port never built. (RA38: main 0x8001FE40 hung DEMO2 this way: its
+    # unlock helper 0x80025248 calls ChangeThread.) A critical section
+    # (syscall 1 / 2) is handled in place and returns normally.
+    SWITCHING_BIOS = {(0xB0, 0x10): "ChangeThread", (0xB0, 0x17): "ReturnFromException"}
+
+    @staticmethod
+    def _const_before(ins, k, reg, back=3):
+        """The constant an `addiu reg, $zero, imm` (or ori) sets within
+        `back` instructions before index k, or in k's delay slot (k + 1)."""
+        for j in [k + 1] + list(range(k - 1, max(-1, k - 1 - back), -1)):
+            if 0 <= j < len(ins):
+                i = ins[j]
+                if i.op in (9, 13) and i.rs == 0 and i.rt == reg:
+                    return i.word & 0xFFFF
+        return None
+
+    def local_hazard(self, a):
+        """Why the function itself (not its callees) can leave a guest call
+        other than by returning, or None. Also its callees: (hazard, [addr])."""
+        if not hasattr(self, "_hz"):
+            self._hz = {}
+        if a in self._hz:
+            return self._hz[a]
+        ins = self.funcs.get(a) or self._raw_body(a)
+        own = {x.addr for x in ins}
+        hz, callees = None, []
         if not ins:
-            return True
-        r = False
-        for i in ins:
-            if (i.op == 0 and i.funct == 12) or (i.op == 16 and (i.rs == 4 or i.funct == 0x10)):
-                r = True
-            elif i.op == 0 and i.funct == 9:
-                r = True                      # jalr: any callee
-            elif is_jal(i) or (i.op == 2 and branch_target(i) not in {x.addr for x in ins}):
-                r = self.raises_exception(branch_target(i), _stack + (target,))
-            if r:
+            hz = "no code found"
+        for k, i in enumerate(ins):
+            if hz:
                 break
-        self._exc[target] = r
+            if i.op == 0 and i.funct == 12:                               # syscall
+                n = self._const_before(ins, k, 4)
+                if n not in (1, 2):
+                    hz = f"syscall {n if n is not None else '(unknown)'} at 0x{i.addr:08X}"
+            elif i.op == 16 and i.rs == 16 and i.funct == 0x10:           # rfe
+                hz = f"rfe at 0x{i.addr:08X}"
+            elif i.op == 0 and i.funct == 9:                              # jalr
+                hz = f"indirect call at 0x{i.addr:08X}"
+            elif i.op == 0 and i.funct == 8 and i.rs != 31:               # jr $reg
+                vec = self._const_before(ins, k, i.rs)
+                fn = self._const_before(ins, k, 9)
+                if vec in (0xA0, 0xB0, 0xC0):
+                    name = self.SWITCHING_BIOS.get((vec, fn))
+                    if name or fn is None:
+                        hz = f"BIOS {name or 'call (unknown function)'} at 0x{i.addr:08X}"
+                elif not any(ins[j].op == 0x23 and ins[j].rt == i.rs for j in range(max(0, k - 4), k)):
+                    hz = f"indirect jump at 0x{i.addr:08X}"                # not a jump table
+            elif is_jal(i) or (i.op == 2 and branch_target(i) not in own):
+                callees.append(branch_target(i))
+        self._hz[a] = (hz, callees)
+        return self._hz[a]
+
+    def thread_hazard(self, target):
+        """None when nothing target can reach (through direct calls) can
+        switch guest threads or leave by unknown code; else a reason with the
+        call path."""
+        if not hasattr(self, "_th"):
+            self._th = {}
+        if target in self._th:
+            return self._th[target]
+        via, todo, r = {target: None}, [target], None
+        while todo and r is None:
+            a = todo.pop()
+            hz, callees = self.local_hazard(a)
+            if hz:
+                path, p = [], a
+                while p is not None:
+                    path.append(p)
+                    p = via[p]
+                r = hz + " via " + " > ".join(f"0x{x:08X}" for x in reversed(path))
+                break
+            for c in callees:
+                if c not in via:
+                    via[c] = a
+                    todo.append(c)
+        self._th[target] = r
         return r
 
     def references(self, target):

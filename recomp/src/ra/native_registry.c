@@ -101,6 +101,15 @@ static int stats_command(const char *args, char *reply, int cap)
     return 1;
 }
 
+#ifndef RA_DECOMP_BODIES
+unsigned long ra_dbody_dropped_calls(void) { return 0; }
+#endif
+
+static void dropped_vblank(void)
+{
+    (void)ra_dbody_dropped_calls();
+}
+
 void ra_native_register_all(void)
 {
     const char *spec = getenv("RA_NATIVE");
@@ -133,6 +142,8 @@ void ra_native_register_all(void)
         ra_callrec_register_callees(port_registered);
     }
     psx_mod_register_command("ra_native", stats_command);
+    /* RA39: notice a dropped guest call even when no body runs after it. */
+    if (on) psx_mod_register_vblank_plugin("ra.native.dropped", dropped_vblank);
     ra_log("native ports: %d of %d enabled%s", on, RA_PORT_COUNT,
            s_check_every ? " (differential check on)" : "");
 }
@@ -192,6 +203,7 @@ void ra_native_write_report(void)
     }
     fprintf(f, " ],\n");
     if (s_check_every) ra_callrec_write_report(f);
+    fprintf(f, " \"dropped_guest_calls\": %lu,\n", ra_dbody_dropped_calls());
     fprintf(f, " \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
     const int n = g_ra_divergence_count < RA_DIVERGENCE_LOG ? g_ra_divergence_count : RA_DIVERGENCE_LOG;
     for (int i = 0; i < n; i++) {

@@ -161,16 +161,37 @@ address and word, symbol names in the operands). For a body it works out:
 Rejected outright: bodies without modeled memory (raw host pointers), a
 callee with no listing, a body that passes its own local array to a callee
 (a host object; the original passes an address in its guest frame), a
-callee that can raise an exception (a `syscall`, `rfe` or COP0 write
-anywhere in its calls, or unknown code such as an indirect call; a `break`
-error trap does not count), and the cases above. The exception rule comes
-from a hang: main `0x8001FE40` passed every check, but with it on DEMO2
-never ended; its callees enter a critical section by `syscall`, and a
-guest call from the port into that code did not return (checks replay
-callees, so they cannot see it). The rule is conservative: it also drops
-two text-drawing bodies that passed everything, because their callees can
-reach library code through an indirect call. `thunk_gen.py report` lists
-every body with its reasons; at the time of writing it accepts 28 of 73.
+callee that can switch guest threads or run code the tool cannot follow
+(below), and the cases above. `thunk_gen.py report` lists every body with
+its reasons; at the time of writing it accepts 28 of 73.
+
+Thread switches (RA39). The framework's HLE thread scheduler keeps a guest
+thread's context only in its TCB: ChangeThread saves the running thread
+and long-jumps to the scheduler loop, dropping every host frame on the way,
+a port's included. When the thread resumes, the callee returns into the
+original function's code at the call site, whose stack frame the port never
+built, and the game runs wild. This is the scheduler's design (no host
+stacks, so no host fibers), not a framework bug, so a port must never make
+a guest call that can switch threads. `decomp_asm.thread_hazard` walks
+everything a callee can reach through direct calls and rejects:
+
+- the BIOS calls that switch, ChangeThread (B0:10h) and ReturnFromException
+  (B0:17h), in the library's stub form `li $t2, 0xB0; jr $t2; li $t1, n`;
+- a `syscall` other than 1 and 2 (enter / leave a critical section, which
+  the framework handles in place and returns from), and `rfe`;
+- code it cannot follow: `jalr`, a `jr` through a register that is not a
+  jump table, a callee with no listing.
+
+In this game every guest thread switch goes through one lock: the unlock
+helper `0x80025248` calls `0x8002536C`, which calls ChangeThread. RA38 met
+it as a hang (main `0x8001FE40` matched every checked call, but with it on
+DEMO2 never ended: checks replay callees, so they cannot see it) and
+excluded such bodies with a broader rule (any `syscall`, COP0 write or
+indirect call). RA39 found the cause and made the rule exact; the accepted
+set is the same 28 (every rejected body reaches ChangeThread or a real
+indirect call). A miss would not be silent: `decomp_bodies.c` notes a
+scheduler escape taken while a body's guest call is open, logs it once
+and counts it as `dropped_guest_calls` in `ra_native_report.json`.
 
 Bodies to wire are listed in `src/ra/native/decomp_calls.toml` (file, port
 name, credit). `thunk_gen.py write` generates `decomp_calls.gen.c` (site

@@ -99,6 +99,15 @@ void ra_psx_journal_end(void)
     s_ptr_len = lv->ptr_base;
 }
 
+/* RA39: forget every level (their bodies' host frames were dropped by a guest
+ * thread switch; decomp_bodies.c dropped_check). */
+void ra_psx_journal_reset(void)
+{
+    s_depth = 0;
+    s_journal_len = 0;
+    s_ptr_len = 0;
+}
+
 void ra_psx_journal_rollback(void)
 {
     if (s_depth == 0) return;
