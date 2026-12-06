@@ -28,6 +28,7 @@ python recomp/tools/local/coverage.py --collect smoke demo0 demo1 demo2 menus en
 python recomp/tools/local/menu_tour.py                # scripted tour of the menu screens (RA35)
 python recomp/tools/local/thunk_gen.py report         # which decomp bodies can be wired, and why not (RA38)
 python recomp/tools/local/thunk_gen.py write          # regenerate decomp body ports from decomp_calls.toml (RA38)
+python recomp/tools/local/thunk_gen.py accept NAME    # pin a checked body: on by default (RA40)
 python recomp/tools/local/disc_files.py check         # parse every file on the disc; list / info / decode (RA33)
 python recomp/tools/local/aot_profile.py --check      # is aot/overlays.json current (RA02 static RACE/MENUS)
 python recomp/tools/local/package_release.py          # player release zip in recomp/dist (RA06; needs a clean commit)

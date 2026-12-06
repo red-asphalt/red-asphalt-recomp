@@ -65,12 +65,28 @@ static int port_registered(uint32_t addr)
     return 0;
 }
 
+/* RA40: accepted decomp bodies whose source changed since they were checked
+ * (the build compares each pin in decomp_calls.toml with the checkout and
+ * names the changed ones in RA_DBODY_CHANGED, ",Name,Name,"). They stay
+ * opt-in until checked and accepted again. */
+static int source_changed(const RANativePort *p)
+{
+#ifdef RA_DBODY_CHANGED
+    char key[96];
+    snprintf(key, sizeof key, ",%s,", p->name);
+    return strstr(RA_DBODY_CHANGED, key) != NULL;
+#else
+    (void)p;
+    return 0;
+#endif
+}
+
 static int selected(const RANativePort *p, const char *spec)
 {
     if (spec && !strcmp(spec, "everything"))
         return 1;
     if (!spec || !*spec || !strcmp(spec, "all") || !strcmp(spec, "1") || !strcmp(spec, "on"))
-        return (p->flags & RA_PORT_OPT_IN) == 0;
+        return (p->flags & RA_PORT_OPT_IN) == 0 && !source_changed(p);
     if (!strcmp(spec, "0") || !strcmp(spec, "off") || !strcmp(spec, "none"))
         return 0;
     char buf[1024];
@@ -122,11 +138,23 @@ void ra_native_register_all(void)
     int on = 0;
     for (int i = 0; i < RA_PORT_COUNT; i++) {
         const RANativePort *p = &s_ports[i];
-        if (!selected(p, spec)) continue;
+        if (!selected(p, spec)) {
+            if (source_changed(p))
+                ra_log("native port %s left off: its decomp source changed since it was accepted",
+                       p->name);
+            continue;
+        }
         /* FO_CREDIT_SELF: ra_native_enter charges the port's credit itself,
          * and a checked call runs the original, which charges its own. */
         int rc = func_override_add_guarded(p->name, p->address, s_tramps[i],
                                            p->guard, 2, FO_CREDIT_SELF);
+        if (rc == FO_ERR_DUPLICATE) {
+            /* RA40: an option registered first owns this function (the
+             * catch-up option wraps Race_AiPace = DecompAiPace); it wins. */
+            ra_log("native port %s (0x%08X) left off: an option overrides that function",
+                   p->name, (unsigned)p->address);
+            continue;
+        }
         if (rc != FO_OK) {
             ra_log("native port %s (0x%08X) not registered: func_override error %d",
                    p->name, (unsigned)p->address, rc);

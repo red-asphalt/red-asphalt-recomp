@@ -109,8 +109,10 @@ framework pin.
   decomp's NON_MATCHING bodies (call sites, argument registers, callee
   reads) and says which can be wired and why not; `thunk_gen.py write`
   regenerates the ports listed in `recomp/src/ra/native/decomp_calls.toml`;
-  `thunk_gen.py check` fails when the generated files are stale. The ports
-  are opt-in (`RA_NATIVE=<name>`). Tests:
+  `thunk_gen.py check` fails when the generated files are stale. Accepted
+  ports (`thunk_gen.py accept NAME`, RA40) are on by default in Modernized
+  while their decomp source matches its pin; others are opt-in
+  (`RA_NATIVE=<name>`). `RA_NATIVE=0` turns every port off. Tests:
   `python recomp/tests/tools/test_thunk_gen.py`.
 - Controls (Modernized, RA23): a gamepad steers proportionally in races
   (presented to the game as its supported NeGcon), RT / LT are gas /

@@ -202,8 +202,22 @@ The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
 Wired: 20 bodies (every accepted body the coverage scenarios reach, except
-the four RA13 leaves wired by hand), all opt-in. Checked results are in
+the four RA13 leaves wired by hand). Checked results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
+
+On by default (RA40). A body is on by default in Modernized once it is
+accepted: checked in game on every call (`RA_NATIVE_CHECK=1`), then run with
+checks off through the three attract demos (each must end in its recorded
+digest), the scripted race and the menu tours, with no declined or dropped
+calls. `thunk_gen.py accept NAME` pins it in the toml (`accepted`, 16 hex
+digits of the SHA-256 of its source). The pin matters because the bodies are
+compiled from the decomp checkout as it is: the build hashes each accepted
+body's source (CMake `file(SHA256)`, re-run when the file changes) and a body
+whose source no longer matches stays opt-in, with a CMake warning and a log
+line, until it is checked and accepted again (`thunk_gen.py check` names it
+too). All 20 are accepted. A build without the checkout has none of them.
+An option that wraps the same function keeps it: with catch-up off (RA29)
+the option is registered before the ports and DecompAiPace is left off.
 Not covered yet: a body where two sites of one callee can follow the same
 call (for example `race_8007DAF4.c`, six calls of one function with a
 condition between), which needs the C call's identity, not just the order.

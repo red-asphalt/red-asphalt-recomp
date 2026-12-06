@@ -19,7 +19,9 @@
  * time:
  *   RA_PROFILE=vanilla        no ports, no enhancements (faithful original)
  *   RA_NATIVE=0|off           Modernized without native ports
- *   RA_NATIVE=all (default)   every accepted port (not RA_PORT_OPT_IN ones)
+ *   RA_NATIVE=all (default)   every accepted port (not RA_PORT_OPT_IN ones,
+ *                             nor a decomp body whose source changed since
+ *                             it was accepted: RA_DBODY_CHANGED, RA40)
  *   RA_NATIVE=everything      every port, including opt-in ones
  *   RA_NATIVE=0x8001448C,...  only the listed addresses or names
  *   RA_NATIVE_CHECK=N         differential check: every call for the first

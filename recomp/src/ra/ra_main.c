@@ -50,10 +50,12 @@ static void ra_title_init(void)
         return;
     }
     ra_log("profile: Modernized");
+    /* Options before the native ports: an option that wraps a function a
+     * port replaces (catch-up and DecompAiPace) keeps it (RA40). */
+    ra_catchup_register();
     ra_native_register_all();
     ra_camera_register();
     ra_restart_register();
     ra_drawdist_register();
-    ra_catchup_register();
     atexit(ra_at_exit);
 }

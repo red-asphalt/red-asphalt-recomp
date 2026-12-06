@@ -33,8 +33,16 @@ Bodies to wire are listed in src/ra/native/decomp_calls.toml. Outputs:
   python recomp/tools/local/thunk_gen.py report [file...]  analyse bodies (no writes)
   python recomp/tools/local/thunk_gen.py write             regenerate the outputs
   python recomp/tools/local/thunk_gen.py check             outputs are current (exit 1 if not)
+  python recomp/tools/local/thunk_gen.py accept NAME...    pin bodies as accepted (RA40)
+
+Accepted bodies (RA40). A body whose `accepted` key in the toml is the hash
+of its source (source_hash) is on by default (no RA_PORT_OPT_IN); others
+are opt-in. The build compares the pins with the checkout (the list
+RA_DECOMP_ACCEPTED in the generated CMake): a body whose source changed is
+left opt-in until it is checked again and re-accepted with `accept`.
 """
 import argparse
+import hashlib
 import os
 import re
 import sys
@@ -437,7 +445,7 @@ def report(paths):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["report", "write", "check"])
+    ap.add_argument("cmd", choices=["report", "write", "check", "accept"])
     ap.add_argument("files", nargs="*")
     args = ap.parse_args(argv)
     if args.cmd == "report":
@@ -445,6 +453,8 @@ def main(argv=None):
         paths = [p if p.is_absolute() else DECOMP / "src_nonmatching" / p for p in paths]
         report(paths)
         return 0
+    if args.cmd == "accept":
+        return accept(args.files)
     return generate(args.cmd == "check")
 
 
@@ -468,6 +478,46 @@ def load_config():
         raise SystemExit("thunk_gen.py needs Python 3.11+ (tomllib)")
     cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
     return cfg.get("body", [])
+
+
+def source_hash(path: Path) -> str:
+    """The pin of an accepted body: SHA-256 of its source bytes, 16 hex digits
+    (CMake computes the same with file(SHA256))."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16].upper()
+
+
+def changed_pins(entries):
+    """Accepted bodies whose source no longer matches its pin."""
+    out = []
+    for e in entries:
+        if e.get("accepted"):
+            path = DECOMP / "src_nonmatching" / e["file"]
+            if not path.exists() or source_hash(path) != str(e["accepted"]).upper():
+                out.append(e["name"])
+    return out
+
+
+def accept(names):
+    """Pin the named bodies (their current source) as accepted in the toml."""
+    if not names:
+        print("accept: name the bodies (see decomp_calls.toml)")
+        return 2
+    text = CONFIG.read_text(encoding="utf-8")
+    by_name = {e["name"]: e for e in load_config()}
+    for n in names:
+        e = by_name.get(n)
+        if e is None:
+            print(f"accept: no body named {n}")
+            return 2
+        h = source_hash(DECOMP / "src_nonmatching" / e["file"])
+        i = text.find(f'name = "{n}"\n')
+        j = text.find("\n\n", i)
+        j = len(text.rstrip("\n")) if j < 0 else j
+        block = re.sub(r'\naccepted = "[^"]*"', "", text[i:j])
+        text = text[:i] + block + f'\naccepted = "{h}"' + text[j:]
+        print(f"{n}: accepted {h}")
+    CONFIG.write_text(text, encoding="utf-8", newline="\n")
+    return 0
 
 
 def tag(b: Body):
@@ -626,6 +676,9 @@ def generate(check):
         results.append((e, a))
     if bad:
         return 1
+    for n in changed_pins(entries):
+        print(f"{n}: source changed since it was accepted; the build leaves it opt-in "
+              f"(check it again, then thunk_gen.py accept {n})")
     # C
     c = [HEADER.format(name=GEN_C.name),
          '#include "decomp_calls.h"', ""]
@@ -638,6 +691,16 @@ def generate(check):
     for e, a in results:
         m.append(f'    "${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e["file"]}"')
     m[-1] += ")"
+    # RA40: accepted bodies and their source pins, "file|name|hash"; the
+    # build leaves a body whose source changed opt-in (RA_DBODY_CHANGED)
+    acc = [e for e, a in results if e.get("accepted")]
+    if acc:
+        m.append("set(RA_DECOMP_ACCEPTED")
+        for e in acc:
+            m.append(f'    "{e["file"]}|{e["name"]}|{str(e["accepted"]).upper()}"')
+        m[-1] += ")"
+    else:
+        m.append("set(RA_DECOMP_ACCEPTED)")
     for e, a in results:
         defs = ";".join(renames(a))
         m.append(f'set_source_files_properties("${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e["file"]}"')
@@ -647,7 +710,9 @@ def generate(check):
     pr = []
     for e, a in results:
         b = a.body
-        flags = ["RA_PORT_CALLS" if a.sites else "RA_PORT_PURE", "RA_PORT_OPT_IN"]
+        flags = ["RA_PORT_CALLS" if a.sites else "RA_PORT_PURE"]
+        if not e.get("accepted"):
+            flags.append("RA_PORT_OPT_IN")
         if a.v0 and a.v0[0] == "dead":
             flags.append("RA_PORT_V0_DEAD")
         g0, g1 = a.guards

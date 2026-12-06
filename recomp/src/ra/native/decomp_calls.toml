@@ -1,13 +1,23 @@
-# decomp_calls.toml - decomp NON_MATCHING bodies wired as opt-in native ports
-# by tools/local/thunk_gen.py (RA38). After editing, run
+# decomp_calls.toml - decomp NON_MATCHING bodies wired as native ports by
+# tools/local/thunk_gen.py (RA38). After editing, run
 #   python recomp/tools/local/thunk_gen.py write
 # which refuses a body it cannot prove (see `thunk_gen.py report`).
 #
-#   file    under the decomp checkout's decomp/src_nonmatching/
-#   name    the port's name (RA_NATIVE=<name>)
-#   credit  the original's own cycles per call (self_avg in
-#           ra_native_report.json of a check run; callees excluded),
-#           weighted over the RA38 check runs (race, menu tour, demos)
+#   file      under the decomp checkout's decomp/src_nonmatching/
+#   name      the port's name (RA_NATIVE=<name>)
+#   credit    the original's own cycles per call (self_avg in
+#             ra_native_report.json of a check run; callees excluded),
+#             weighted over the RA38 check runs (race, menu tour, demos)
+#   accepted  RA40: the pin of the source the port was accepted with
+#             (`thunk_gen.py accept NAME` writes it). With it the port is on
+#             by default while the checkout's source matches; without it, or
+#             when the source changed, it is opt-in (RA_NATIVE=<name> or
+#             everything). Accept only by the AGENTS.md rule for decomp body
+#             ports: every call checked in game (divergences only in memory
+#             an interrupt writes), the negative control, and a run with
+#             checks off (the three attract demos in their recorded digests,
+#             the scripted race and both menu tours, no declined or dropped
+#             calls).
 #
 # Listed: every body the tool accepts that the coverage scenarios reach
 # (smoke race, DEMO0..2, menu tour, ending), except the four RA13 leaf
@@ -22,100 +32,120 @@
 file = "main/main_80011C98.c"
 name = "DecompGameModeReset"
 credit = 90
+accepted = "2A56C9EDF0207F5B"
 
 [[body]]
 file = "main/main_80015FC4.c"
 name = "DecompMain80015FC4"
 credit = 14
+accepted = "83A3815ACB6FF607"
 
 [[body]]
 file = "main/main_8001A59C.c"
 name = "DecompMain8001A59C"
 credit = 450
+accepted = "8B734495E712A2B2"
 
 [[body]]
 file = "main/main_80023264.c"
 name = "DecompMain80023264"
 credit = 16
+accepted = "53BF8BBA4E0CAA2C"
 
 [[body]]
 file = "main/main_80023EE0.c"
 name = "DecompFileFind"
 credit = 290
+accepted = "FD46679360420139"
 
 # ---- main, callee access models -------------------------------------------------
 [[body]]
 file = "models/main_80018B58.c"
 name = "DecompMain80018B58"
 credit = 31
+accepted = "2F88FD28335D9055"
 
 [[body]]
 file = "models/main_80018BC8.c"
 name = "DecompMain80018BC8"
 credit = 111
+accepted = "C842346BD68D52AF"
 
 [[body]]
 file = "models/main_80018C40.c"
 name = "DecompMain80018C40"
 credit = 28
+accepted = "A4E318E0B433F00C"
 
 [[body]]
 file = "models/main_8001AFB0.c"
 name = "DecompMain8001AFB0"
 credit = 325
+accepted = "901EC81E484DC359"
 
 [[body]]
 file = "models/main_8001B444.c"
 name = "DecompMain8001B444"
 credit = 29
+accepted = "F349C51745FB0A11"
 
 # ---- race ---------------------------------------------------------------------
 [[body]]
 file = "race/race_80060584.c"
 name = "DecompRace80060584"
 credit = 870
+accepted = "C6BDD370784A8136"
 
 [[body]]
 file = "race/race_800607E8.c"
 name = "DecompRace800607E8"
 credit = 94
+accepted = "AED0EB4157F4353C"
 
 [[body]]
 file = "race/race_80062078.c"
 name = "DecompFxPartsUpdate"
 credit = 198
+accepted = "FC7264A019AA7059"
 
 [[body]]
 file = "race/race_8006442C.c"
 name = "DecompRace8006442C"
 credit = 120
+accepted = "CBDB9F737FE487E1"
 
 [[body]]
 file = "race/race_80064A30.c"
 name = "DecompRace80064A30"
 credit = 123
+accepted = "75C4513BE9CDF93D"
 
 [[body]]
 file = "race/race_8006A348.c"
 name = "DecompWheelSpinSteer"
 credit = 200
+accepted = "906A94D8C549CE0F"
 
 [[body]]
 file = "race/race_80072FEC.c"
 name = "DecompHudDrawKills"
 credit = 45
+accepted = "64BEFC69BA9C6593"
 
 [[body]]
 file = "race/race_800767EC.c"
 name = "DecompAiTrackCars"
 credit = 160
+accepted = "ABCE4D3FFA4B6117"
 
 [[body]]
 file = "race/race_80077C40.c"
 name = "DecompAiPace"
 credit = 134
+accepted = "11B4F9D65B63F70E"
 
 [[body]]
 file = "race/race_80081588.c"
 name = "DecompRace80081588"
 credit = 76
+accepted = "FFCA700940BBFA87"

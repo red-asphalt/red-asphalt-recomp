@@ -63,6 +63,23 @@ Every guest function runs in exactly one tier at a time:
   touches devices still has no check and must not be enabled by default.
 - Calibrate `credit_cycles` from the `original_cycles.avg` that a check run
   writes to `ra_native_report.json`.
+- Decomp body ports (RA40): a body compiled in place from the decomp's
+  NON_MATCHING C (`thunk_gen.py`, `decomp_calls.toml`) is the decomp's own
+  code, so it has no separate host oracle. Instead of step 1 above it is
+  accepted for default use only after:
+  1. an in-game check of every call (`RA_NATIVE_CHECK=1`) over the
+     coverage scenarios with a nonzero `checked` count, where every
+     divergence is in memory an interrupt writes: kernel RAM
+     (`0x80000000..0x8000FFFF`, which holds the BIOS thread table) or the
+     CD library's callback state word `0x8004E944`. Check each one against
+     the log's first and last differing address; count it in the job log;
+     never mask it. Anything else is a bug;
+  2. the negative control (`--fault`) being detected; and
+  3. a run with default settings and checks off: the three attract demos
+     end in their recorded digests, the scripted race and both menu tours
+     (`menus`, `ending`) finish, with no declined or dropped guest calls.
+  Then pin it with `thunk_gen.py accept NAME`. A body whose source changed
+  in the checkout after it was pinned stays opt-in until it passes again.
 
 ## Game work
 

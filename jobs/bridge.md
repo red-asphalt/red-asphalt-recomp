@@ -267,7 +267,7 @@ wire every body that can be proven.
 - Open: telling apart two sites of one callee that follow the same call
   (needs each C call's identity, for example a build-time rewrite into the
   build directory, a step past compiling in place: an owner decision);
-  enabling any of these ports by default (an owner decision).
+  enabling any of these ports by default (an owner decision; RA40).
 
 ## RA39 - Guest calls that switch threads (RA38 follow-up)
 
@@ -317,6 +317,71 @@ Status: Review.
   fail; the path is named), `test_thread_hazard_through_a_call_cycle`,
   and with the checkout `test_thread_switching_body_is_rejected`
   (0x8001FE40 by 0x80025248 and ChangeThread).
+
+## RA40 - Decomp body ports on by default
+
+Status: Review.
+
+Owner choice after RA39: turn the 20 generated decomp body ports on by
+default.
+
+- Accepted bodies: `decomp_calls.toml` gains `accepted`, a pin of the
+  body's source (16 hex digits of its SHA-256), written by
+  `thunk_gen.py accept NAME`. An accepted body is generated without
+  `RA_PORT_OPT_IN`, so `RA_NATIVE` unset / `all` turns it on in Modernized
+  (Vanilla still registers nothing). All 20 are pinned.
+- Pins guard the checkout: the bodies are compiled from the decomp
+  checkout as it is (someone else's live work). The generated CMake lists
+  the pins (`RA_DECOMP_ACCEPTED`); CMake hashes each source (re-run when the
+  file changes) and names any changed body in `RA_DBODY_CHANGED`. The
+  registry leaves such a body off by default (it can still be named) and
+  logs it, CMake warns, and `thunk_gen.py check` / `write` name it.
+  Checked with a wrong pin on DecompRace80081588: the CMake warning, the
+  port off (28 of 29 on), and back on after the pin was restored.
+- Catch-up (RA29) wraps Race_AiPace, the function DecompAiPace replaces.
+  The options are now registered before the ports and a port whose
+  address an option holds is left off with a log line, so `--catch-up off`
+  keeps working (checked: `ra_catchup` registered, DecompAiPace off, 28
+  ports on). Before, with DecompAiPace on, catch-up off would have failed
+  to register.
+- Runs with the defaults (no `RA_NATIVE`, checks off; 29 ports on: the 9
+  hand-written and the 20), none declined, no dropped guest calls; every
+  body called in at least one run:
+
+  | Run | Decomp body calls | Result |
+  | --- | --- | --- |
+  | DEMO0 | 8,677,769 | digest 3489cbcdcb7672d5 (recorded) |
+  | DEMO1 | 8,862,629 | digest 0e31774f701d0776 (recorded) |
+  | DEMO2 | 8,777,752 | digest dc6abae2060af438 (recorded) |
+  | Scripted race | 16,005,067 | finished, 29.2 frames/s |
+  | Menu tour | 78,123,562 | finished |
+  | Ending tour | 19,270,495 | finished |
+
+- Tests: `test_thunk_gen.py` `Accept` (pins written and replaced, a
+  changed source reported); 16 tool tests and 5 host tests pass.
+- Acceptance rule (owner decision, 2026-12-06): AGENTS.md accepts a port
+  after a host oracle test with 0 failures and an in-game check with
+  `check_diverged == 0`. These bodies are the decomp's own code, so there
+  is no separate oracle, and in the RA38 checks three of them diverged on a
+  few calls (DecompMain8001AFB0 6 of about 1,100 a run, DecompRace80060584
+  1 to 3, DecompMain80023264 2 of 211,202), all in memory an interrupt
+  writes (kernel RAM with the BIOS thread table, the CD callback word
+  0x8004E944) because the port takes no guest cycles. AGENTS.md now has a
+  rule for decomp body ports: an every-call check whose divergences are
+  only in that memory (counted, never masked), the negative control, and a
+  defaults run (demos in their digests, race and both tours finish, no
+  declined or dropped calls), then the pin. All 20 meet it.
+- Negative controls completed: the RA38 fault run (a race) never called
+  five of the bodies, so each was run alone with `RA_NATIVE_CHECK=1` and
+  `RA_NATIVE_CHECK_FAULT=1` where it is called: DecompMain80018B58 1,918 of
+  1,918 checked diverged, DecompMain80018BC8 222 of 222 (76 of its 298 calls
+  skipped: record too large), DecompMain80018C40 298 of 298 (menu tour),
+  DecompRace8006442C 2 of 2 (DEMO0), DecompRace80064A30 231 of 231 (DEMO2).
+  RA38's every-call checks (race, tour, demos): every body checked a
+  nonzero number of times (DecompRace8006442C only twice: it runs twice in
+  DEMO0), divergences only the three above. The pinned sources are the ones
+  RA38 checked: none of the 20 files changed in the checkout after
+  2026-12-05, before the RA38 runs.
 
 ## RA14 - Impure port validation
 

@@ -196,6 +196,13 @@ and a dropped guest call is counted as `dropped_guest_calls` in
 ports on and checks off (they must end in their recorded digests, with no
 dropped calls) after any change to generated ports.
 
+RA40: the 20 generated ports are on by default in Modernized, each pinned
+to the source it was accepted with (03-hybrid-decomp-bridge.md "On by
+default"). Accept a new or changed body (`thunk_gen.py accept NAME`) only
+after the checks above and a defaults run: the three demos ending in their
+recorded digests, the scripted race and both menu tours finishing, no
+declined or dropped calls.
+
 RA38 runs, every call checked unless noted (scripted race, menu tour,
 DEMO0..2, each text port also on its own since it is otherwise only reached
 inside another port's check): every port matched on every checked call

@@ -40,6 +40,15 @@ name), checked by callee record / replay (documentation/05-native-ports-and-vali
 | race | `0x800688F0` | SteerOscillate (`race_800688F0.c`) | 100,000, 0 failures | 23,994 checked, 0 diverged | opt-in |
 | race | `0x80068AA4` | BodyLerp (`race_80068AA4.c`) | 100,000, 0 failures | 17,514 checked, 0 diverged (DEMO0..2, checked on its own) | opt-in |
 
+Decomp body ports (RA38, on by default since RA40 in builds made with the
+decomp checkout; documentation/03-hybrid-decomp-bridge.md): 20 of the
+decomp's NON_MATCHING bodies compiled in place, checked in game on every
+call by record / replay (RA38) and run with the defaults through the three
+attract demos (recorded digests), the scripted race and the menu tours. A
+body whose source changed in the checkout since it was accepted stays
+opt-in. The four RA13 leaf bodies (memset, strcmp, strlen, matrix scale)
+are opt-in.
+
 Negative controls: the host oracle tests fail on mutated ports (RA10: 161 and
 957 failures out of 20,000; RA12: 5 of 7 mutants, the other 2 differ only in
 `$v0`). The in-game fault injection (`--fault`) flags every checked call

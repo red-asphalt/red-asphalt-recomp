@@ -203,6 +203,43 @@ class CSide(unittest.TestCase):
         self.assertTrue(tg.CType("float").float)
 
 
+class Accept(unittest.TestCase):
+    """RA40: accepted bodies are pinned to their source; a changed source is
+    reported (and left opt-in by the build)."""
+
+    def setUp(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "src_nonmatching" / "race").mkdir(parents=True)
+        self.src = d / "src_nonmatching" / "race" / "race_80010000.c"
+        self.src.write_bytes(b"int x;\n")
+        self.toml = d / "calls.toml"
+        self.toml.write_text('# list\n[[body]]\nfile = "race/race_80010000.c"\nname = "A"\ncredit = 3\n\n'
+                             '[[body]]\nfile = "race/race_80010000.c"\nname = "B"\ncredit = 4\n',
+                             encoding="utf-8")
+        self.saved = tg.CONFIG, tg.DECOMP
+        tg.CONFIG, tg.DECOMP = self.toml, d
+
+    def tearDown(self):
+        tg.CONFIG, tg.DECOMP = self.saved
+
+    def test_accept_pins_and_replaces(self):
+        h = tg.source_hash(self.src)
+        self.assertEqual(len(h), 16)
+        self.assertEqual(tg.accept(["B", "A"]), 0)
+        self.assertEqual(tg.accept(["A"]), 0)                               # again: one pin
+        text = self.toml.read_text(encoding="utf-8")
+        self.assertEqual(text.count(f'accepted = "{h}"'), 2)
+        self.assertIn(f'credit = 3\naccepted = "{h}"\n\n', text)
+        self.assertTrue(text.endswith(f'credit = 4\naccepted = "{h}"\n'))
+        self.assertEqual(tg.changed_pins(tg.load_config()), [])
+        self.assertEqual(tg.accept(["C"]), 2)
+
+    def test_changed_source_is_reported(self):
+        tg.accept(["A"])
+        self.src.write_bytes(b"int y;\n")
+        self.assertEqual(tg.changed_pins(tg.load_config()), ["A"])
+
+
 @unittest.skipUnless((DECOMP / "asm").is_dir(), "decomp checkout not found")
 class Decomp(unittest.TestCase):
     def test_pilot_matches_the_hand_traced_thunks(self):

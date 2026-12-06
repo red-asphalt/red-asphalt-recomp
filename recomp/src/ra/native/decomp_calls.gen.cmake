@@ -24,6 +24,27 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_800767EC.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80077C40.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80081588.c")
+set(RA_DECOMP_ACCEPTED
+    "main/main_80011C98.c|DecompGameModeReset|2A56C9EDF0207F5B"
+    "main/main_80015FC4.c|DecompMain80015FC4|83A3815ACB6FF607"
+    "main/main_8001A59C.c|DecompMain8001A59C|8B734495E712A2B2"
+    "main/main_80023264.c|DecompMain80023264|53BF8BBA4E0CAA2C"
+    "main/main_80023EE0.c|DecompFileFind|FD46679360420139"
+    "models/main_80018B58.c|DecompMain80018B58|2F88FD28335D9055"
+    "models/main_80018BC8.c|DecompMain80018BC8|C842346BD68D52AF"
+    "models/main_80018C40.c|DecompMain80018C40|A4E318E0B433F00C"
+    "models/main_8001AFB0.c|DecompMain8001AFB0|901EC81E484DC359"
+    "models/main_8001B444.c|DecompMain8001B444|F349C51745FB0A11"
+    "race/race_80060584.c|DecompRace80060584|C6BDD370784A8136"
+    "race/race_800607E8.c|DecompRace800607E8|AED0EB4157F4353C"
+    "race/race_80062078.c|DecompFxPartsUpdate|FC7264A019AA7059"
+    "race/race_8006442C.c|DecompRace8006442C|CBDB9F737FE487E1"
+    "race/race_80064A30.c|DecompRace80064A30|75C4513BE9CDF93D"
+    "race/race_8006A348.c|DecompWheelSpinSteer|906A94D8C549CE0F"
+    "race/race_80072FEC.c|DecompHudDrawKills|64BEFC69BA9C6593"
+    "race/race_800767EC.c|DecompAiTrackCars|ABCE4D3FFA4B6117"
+    "race/race_80077C40.c|DecompAiPace|11B4F9D65B63F70E"
+    "race/race_80081588.c|DecompRace80081588|FFCA700940BBFA87")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80011C98.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011C98=rad_main_80011C98;func_80011F80=rad_main_80011C98_func_80011F80;func_80013A20=rad_main_80011C98_func_80013A20")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80015FC4.c"
