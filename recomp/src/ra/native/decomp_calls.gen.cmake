@@ -25,6 +25,10 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80077C40.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80081588.c")
 set(RA_DECOMP_ACCEPTED
+    "models/main_800288F0.c|DecompMemset|35A68F6B1103FC98"
+    "models/main_80028A08.c|DecompStrcmp|C37C64AE1BB535CD"
+    "models/main_80028AB0.c|DecompStrlen|91CAEE60563FA3CB"
+    "models/main_80039FE0.c|DecompMatScale|BED10BAA7E9D9273"
     "main/main_80011C98.c|DecompGameModeReset|2A56C9EDF0207F5B"
     "main/main_80015FC4.c|DecompMain80015FC4|83A3815ACB6FF607"
     "main/main_8001A59C.c|DecompMain8001A59C|8B734495E712A2B2"

@@ -480,6 +480,13 @@ def load_config():
     return cfg.get("body", [])
 
 
+def load_leaves():
+    """RA41: the hand-wired leaf bodies (decomp_bodies.c, their ports.def
+    lines kept by hand); listed only for their pins."""
+    cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    return cfg.get("leaf", [])
+
+
 def source_hash(path: Path) -> str:
     """The pin of an accepted body: SHA-256 of its source bytes, 16 hex digits
     (CMake computes the same with file(SHA256))."""
@@ -503,7 +510,7 @@ def accept(names):
         print("accept: name the bodies (see decomp_calls.toml)")
         return 2
     text = CONFIG.read_text(encoding="utf-8")
-    by_name = {e["name"]: e for e in load_config()}
+    by_name = {e["name"]: e for e in load_config() + load_leaves()}
     for n in names:
         e = by_name.get(n)
         if e is None:
@@ -676,7 +683,8 @@ def generate(check):
         results.append((e, a))
     if bad:
         return 1
-    for n in changed_pins(entries):
+    leaves = load_leaves()
+    for n in changed_pins(entries + leaves):
         print(f"{n}: source changed since it was accepted; the build leaves it opt-in "
               f"(check it again, then thunk_gen.py accept {n})")
     # C
@@ -693,7 +701,7 @@ def generate(check):
     m[-1] += ")"
     # RA40: accepted bodies and their source pins, "file|name|hash"; the
     # build leaves a body whose source changed opt-in (RA_DBODY_CHANGED)
-    acc = [e for e, a in results if e.get("accepted")]
+    acc = [e for e in leaves if e.get("accepted")] + [e for e, a in results if e.get("accepted")]
     if acc:
         m.append("set(RA_DECOMP_ACCEPTED")
         for e in acc:

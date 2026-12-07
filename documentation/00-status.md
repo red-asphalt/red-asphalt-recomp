@@ -31,14 +31,14 @@ MSYS2 MinGW-w64 GCC 16.1 and the USA disc unless a row says Linux.
 | race | `0x8007E610` | TrackSegNext (`race_8007E610.c`) | 200,000, 0 failures | 14,142 checked, 0 diverged | on |
 | race | `0x8007F964` | TrackSegFlags (`race_8007F964.c`) | 200,000, 0 failures | 32,309 checked, 0 diverged | on |
 
-Ports that call guest functions (RA14, opt-in: `RA_NATIVE=everything` or by
-name), checked by callee record / replay (documentation/05-native-ports-and-validation.md):
+Ports that call guest functions (RA14, on by default since RA41), checked
+by callee record / replay (documentation/05-native-ports-and-validation.md):
 
 | Unit | Address | Port | Host oracle | In-game check (every call) | Default |
 | --- | --- | --- | --- | --- | --- |
-| race | `0x80066B10` | CarMoveStep (`race_80066B10.c`) | 100,000, 0 failures | 25,482 checked, 0 diverged (scripted race and DEMO0..2) | opt-in |
-| race | `0x800688F0` | SteerOscillate (`race_800688F0.c`) | 100,000, 0 failures | 23,994 checked, 0 diverged | opt-in |
-| race | `0x80068AA4` | BodyLerp (`race_80068AA4.c`) | 100,000, 0 failures | 17,514 checked, 0 diverged (DEMO0..2, checked on its own) | opt-in |
+| race | `0x80066B10` | CarMoveStep (`race_80066B10.c`) | 100,000, 0 failures | 37,337 checked, 0 diverged (DEMO0..2, scripted race, both tours) | on |
+| race | `0x800688F0` | SteerOscillate (`race_800688F0.c`) | 100,000, 0 failures | 35,560 checked, 0 diverged | on |
+| race | `0x80068AA4` | BodyLerp (`race_80068AA4.c`) | 100,000, 0 failures | 34,485 checked, 0 diverged (checked on its own) | on |
 
 Decomp body ports (RA38, on by default since RA40 in builds made with the
 decomp checkout; documentation/03-hybrid-decomp-bridge.md): 20 of the
@@ -47,7 +47,9 @@ call by record / replay (RA38) and run with the defaults through the three
 attract demos (recorded digests), the scripted race and the menu tours. A
 body whose source changed in the checkout since it was accepted stays
 opt-in. The four RA13 leaf bodies (memset, strcmp, strlen, matrix scale)
-are opt-in.
+are on by default since RA41 (pinned the same way): 189,965 checked calls,
+0 diverged, with the pure-port checker holding interrupts off during the
+original's run.
 
 Negative controls: the host oracle tests fail on mutated ports (RA10: 161 and
 957 failures out of 20,000; RA12: 5 of 7 mutants, the other 2 differ only in

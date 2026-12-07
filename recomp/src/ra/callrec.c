@@ -353,6 +353,27 @@ static long first_diff_skip(const uint8_t *x, const uint8_t *y, uint32_t size, u
     return -1;
 }
 
+/* RA41: the last differing byte (-1: none) and the count, for the report. */
+static long last_diff_skip(const uint8_t *x, const uint8_t *y, uint32_t size, uint32_t base,
+                           uint32_t *count)
+{
+    long last = -1;
+    *count = 0;
+    for (uint32_t i = 0; i < size; i++)
+        if (x[i] != y[i] && !in_dead(base + i)) { last = (long)i; (*count)++; }
+    return last;
+}
+
+/* RA41: differing bytes outside the dead frame and outside interrupt memory. */
+static uint32_t other_diff_skip(const uint8_t *x, const uint8_t *y, uint32_t size, uint32_t base)
+{
+    uint32_t c = 0;
+    if (!memcmp(x, y, size)) return 0;
+    for (uint32_t i = 0; i < size; i++)
+        if (x[i] != y[i] && !in_dead(base + i) && !ra_interrupt_memory(base + i)) c++;
+    return c;
+}
+
 int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu)
 {
     if (!s_ready || !g_psx_ram || !g_psx_scratchpad || s_mode != MODE_OFF) {
@@ -371,7 +392,9 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     s_overflow = 0;
     s_pool_used = 0;
     const uint64_t c0 = psx_cycle_count;
+    const uint64_t irq0 = ra_irqs_taken();
     func_override_call_original(cpu);
+    const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0);
     const uint32_t spent = (uint32_t)(psx_cycle_count - c0);
     s_mode = MODE_OFF;
     uint32_t callee_cycles = 0;
@@ -436,14 +459,27 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
         st->check_diverged++;
         RADivergence *d = ra_divergence_new(port, st, &before);
         if (d) {
+            d->irqs = irqs;
             d->decline_changed_state = !handled;
             if (bad_reg >= 0 && handled) {
                 d->reg = bad_reg;
                 d->reg_native = cpu->gpr[bad_reg];
                 d->reg_original = orig.gpr[bad_reg];
             }
-            if (ram_d >= 0) d->ram_addr = 0x80000000u + (uint32_t)ram_d;
-            else if (scr_d >= 0) d->ram_addr = RA_SCRATCH_BASE + (uint32_t)scr_d;
+            uint32_t n = 0;
+            d->ram_other = other_diff_skip(g_psx_ram, s_ram_o, RA_RAM_SIZE, 0x80000000u) +
+                           other_diff_skip(g_psx_scratchpad, s_scr_o, RA_SCRATCH_SIZE, RA_SCRATCH_BASE);
+            if (ram_d >= 0) {
+                d->ram_addr = 0x80000000u + (uint32_t)ram_d;
+                d->ram_last = 0x80000000u + (uint32_t)last_diff_skip(g_psx_ram, s_ram_o, RA_RAM_SIZE,
+                                                                     0x80000000u, &n);
+                d->ram_bytes = n;
+            } else if (scr_d >= 0) {
+                d->ram_addr = RA_SCRATCH_BASE + (uint32_t)scr_d;
+                d->ram_last = RA_SCRATCH_BASE + (uint32_t)last_diff_skip(g_psx_scratchpad, s_scr_o,
+                                                                         RA_SCRATCH_SIZE, RA_SCRATCH_BASE, &n);
+                d->ram_bytes = n;
+            }
             d->call_index = s_fail_call;
             d->call_what = s_fail_what ? s_fail_what : (gte_bad ? "GTE registers" : NULL);
             d->call_addr = s_fail_addr;

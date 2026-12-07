@@ -383,6 +383,72 @@ default.
   RA38 checked: none of the 20 files changed in the checkout after
   2026-12-05, before the RA38 runs.
 
+## RA41 - The remaining checked ports on by default
+
+Status: Review.
+
+Owner choice after RA40: turn on the ports that were checked but opt-in,
+the four RA13 leaf bodies and the three RA14 ports.
+
+- On in Modernized (36 ports): DecompMemset, DecompStrcmp, DecompStrlen,
+  DecompMatScale (pinned as `[[leaf]]` entries in `decomp_calls.toml`;
+  `thunk_gen.py accept` and the CMake pin check now cover them, and the
+  pin check runs whenever decomp bodies are built), and CarMoveStep,
+  SteerOscillate, BodyLerp (`RA_PORT_OPT_IN` removed). Test:
+  `test_leaf_bodies_are_pinned_too`.
+- With interrupts on, the leaves diverged on a few calls (memset 75 of
+  91,823, strcmp 1 of 9,588, matrix scale 3 of 24,783), some ending outside
+  the memory the RA40 rule allows (`0x8004E844`, `0x80099BB0`,
+  `0x8009BE5C`). Findings:
+  - every one took a hardware interrupt inside the original's run (new
+    report field `irqs`, from the runtime's delivered-interrupt counter);
+    the leaves call nothing, so only interrupt code ran besides them;
+  - memset's destination in each was a 28-byte stack buffer, far from the
+    differing words;
+  - a write trace (`PSX_WTRACE_BOOT_RANGES`) named the writers: the GPU
+    library's queue (0x80035F84, sets `0x8004E844`) and its DMA callback
+    (0x80036264, entered through callback slot `0x8004E848`, clears it);
+    0x80041618, called from the registered callback 0x8003E508, which
+    steps a counter at `0x80099BB0` and a 16-word mask array at
+    `0x8009BE48..0x8009BE87`;
+  - the first / last differing address undercounts: the new field
+    `ram_other` (differing bytes outside kernel RAM and `0x8004E944`) was 3
+    to 54 in 58 of the 59 divergences whose first and last bytes were both
+    in that memory.
+- Fix in `diffcheck.c` (pure ports only): the original runs with
+  interrupts held off (status register IEc cleared, restored after; a
+  pending interrupt is taken right after the call). Every call checked
+  (`RA_NATIVE_CHECK=1`, the four leaves) over DEMO0..2, the scripted race,
+  the menu tour and the ending tour:
+
+  | Port | Checked | Diverged | Fault run (race, menu tour) |
+  | --- | --- | --- | --- |
+  | DecompMemset | 100,728 | 0 | 41,386 of 41,386 |
+  | DecompStrcmp | 9,596 | 0 | 5,174 of 5,174 |
+  | DecompStrlen | 54,956 | 0 | 22,029 of 22,029 |
+  | DecompMatScale | 24,685 | 0 | 17,349 of 17,349 |
+
+  The demos ended in their recorded digests with these checks on.
+- RA14 ports (record / replay, unchanged), every call checked with the
+  seven on: CarMoveStep 37,337 and SteerOscillate 35,560, 0 diverged;
+  BodyLerp on its own (it is otherwise checked only outside CarMoveStep's
+  checks) 34,485, 0 diverged. Fault runs diverged on every checked call
+  (CarMoveStep 20,848, SteerOscillate 20,572, BodyLerp 22).
+- Defaults run (no `RA_NATIVE`, checks off; 36 ports on), none declined, no
+  dropped guest calls: DEMO0 3489cbcdcb7672d5, DEMO1 0e31774f701d0776,
+  DEMO2 dc6abae2060af438 (recorded digests); scripted race, menu tour and
+  ending tour finish. Calls of the seven in DEMO0: memset 16,489, strcmp
+  897, strlen 9,979, matrix scale 648, CarMoveStep 7,568, SteerOscillate
+  7,427, BodyLerp 6,694. That run used the build before the checker change,
+  which only runs when checks are on.
+- Report: each divergence now has `ram_last`, `irqs` and `ram_other`, and
+  the log keeps 256 (was 16).
+- Open for the owner: the RA40 bodies use record / replay, which still runs
+  the original with interrupts on, and they were accepted on the first /
+  last address check, which can miss bytes in between. Options: hold
+  interrupts off there too (callees may enter and leave critical sections,
+  so it needs care), or re-check them and require `ram_other` 0.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

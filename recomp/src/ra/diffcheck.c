@@ -5,7 +5,8 @@
  *   1. snapshot the CPU state, main RAM and scratchpad   (state S)
  *   2. run the native port                               -> state N
  *      (a decline must leave S untouched; that is verified too)
- *   3. restore S, run the ORIGINAL (func_override_call_original) -> state O
+ *   3. restore S, run the ORIGINAL (func_override_call_original) with
+ *      interrupts held off (RA41; see the comment there)      -> state O
  *   4. compare N with O:
  *        strict   $v0, $s0-$s8, $gp, $sp, $ra; all of RAM and scratchpad
  *                 except the original's dead stack frame below entry $sp
@@ -31,7 +32,10 @@
 
 #include "cpu_state.h"
 #include "func_override.h"
+#include "interrupts.h"
 #include "psx_cycles.h"
+
+#define RA_COP0_SR 12   /* status register: bit 0 IEc enables interrupts */
 
 static uint8_t *s_ram_before, *s_ram_native;
 static uint8_t s_scr_before[RA_SCRATCH_SIZE], s_scr_native[RA_SCRATCH_SIZE];
@@ -55,6 +59,19 @@ RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *s
     d->reg = -1;
     d->call_index = -1;
     return d;
+}
+
+uint64_t ra_irqs_taken(void)
+{
+    uint64_t n = 0;
+    psx_interrupt_check_path_diag(NULL, NULL, NULL, NULL, NULL, &n);
+    return n;
+}
+
+int ra_interrupt_memory(uint32_t addr)
+{
+    return (addr >= 0x80000000u && addr <= 0x8000FFFFu) ||   /* kernel RAM */
+           (addr >= 0x8004E944u && addr < 0x8004E948u);      /* CD library callback state */
 }
 
 static const int k_strict_regs[] = { 2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31 };
@@ -106,6 +123,14 @@ static long region_last(const Region *r)
 static uint32_t region_count(const Region *r)
 {
     return count_diff(r->x, r->y, 0u, r->skip_lo) + count_diff(r->x, r->y, r->skip_hi, r->size);
+}
+/* RA41: differing bytes outside the skipped range and outside interrupt memory. */
+static uint32_t region_other(const Region *r, uint32_t base)
+{
+    uint32_t c = 0;
+    for (uint32_t i = 0; i < r->size; i++)
+        if ((i < r->skip_lo || i >= r->skip_hi) && r->x[i] != r->y[i] && !ra_interrupt_memory(base + i)) c++;
+    return c;
 }
 
 /* The original's dead frame [sp - dead, sp): in the scratchpad when $sp
@@ -167,7 +192,18 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
     memcpy(g_psx_scratchpad, s_scr_before, RA_SCRATCH_SIZE);
     *cpu = before;
     const uint64_t c0 = psx_cycle_count;
+    /* RA41: hold interrupts off while the original runs (SR IEc clear), as a
+     * critical section would, so an interrupt cannot land inside the call:
+     * its handler would write memory the native run never sees (the native
+     * port takes no guest cycles). A pure port makes no calls or syscalls,
+     * so nothing inside changes SR; a pending interrupt is taken right
+     * after the call. */
+    const uint32_t sr = cpu->cop0[RA_COP0_SR];
+    cpu->cop0[RA_COP0_SR] = sr & ~1u;
+    const uint64_t irq0 = ra_irqs_taken();
     func_override_call_original(cpu);
+    const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0);
+    cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | (sr & 1u);
     const uint32_t spent = (uint32_t)(psx_cycle_count - c0);
     st->orig_cycles_total += spent;
     if (!st->orig_cycles_samples || spent < st->orig_cycles_min) st->orig_cycles_min = spent;
@@ -194,6 +230,8 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         st->check_diverged++;
         RADivergence *rec = ra_divergence_new(port, st, &before);
         if (rec) {
+            rec->irqs = irqs;
+            rec->ram_other = region_other(&ram, 0x80000000u) + region_other(&scr, RA_SCRATCH_BASE);
             if (bad_reg >= 0) {
                 rec->reg = bad_reg;
                 rec->reg_native = native.gpr[bad_reg];
@@ -202,9 +240,11 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
             if (ram_d >= 0) {
                 rec->ram_addr = 0x80000000u + (uint32_t)ram_d;
                 rec->ram_bytes = region_count(&ram);
+                rec->ram_last = 0x80000000u + (uint32_t)region_last(&ram);
             } else if (scr_d >= 0) {
                 rec->ram_addr = RA_SCRATCH_BASE + (uint32_t)scr_d;
                 rec->ram_bytes = region_count(&scr);
+                rec->ram_last = RA_SCRATCH_BASE + (uint32_t)region_last(&scr);
             }
         }
         if (s_log_budget > 0) {

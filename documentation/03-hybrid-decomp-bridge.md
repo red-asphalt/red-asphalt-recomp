@@ -215,7 +215,9 @@ compiled from the decomp checkout as it is: the build hashes each accepted
 body's source (CMake `file(SHA256)`, re-run when the file changes) and a body
 whose source no longer matches stays opt-in, with a CMake warning and a log
 line, until it is checked and accepted again (`thunk_gen.py check` names it
-too). All 20 are accepted. A build without the checkout has none of them.
+too). All 20 are accepted, and since RA41 the four RA13 leaf bodies too
+(`[[leaf]]` entries in the same toml). A build without the checkout has
+none of them.
 An option that wraps the same function keeps it: with catch-up off (RA29)
 the option is registered before the ports and DecompAiPace is left off.
 Not covered yet: a body where two sites of one callee can follow the same

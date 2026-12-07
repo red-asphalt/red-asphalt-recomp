@@ -239,6 +239,17 @@ class Accept(unittest.TestCase):
         self.src.write_bytes(b"int y;\n")
         self.assertEqual(tg.changed_pins(tg.load_config()), ["A"])
 
+    def test_leaf_bodies_are_pinned_too(self):
+        # RA41: hand-wired leaves are listed as [[leaf]] for their pins only
+        with open(self.toml, "a", encoding="utf-8", newline="\n") as f:
+            f.write('\n[[leaf]]\nfile = "race/race_80010000.c"\nname = "L"\n')
+        self.assertEqual(tg.accept(["L"]), 0)
+        self.assertEqual([e["name"] for e in tg.load_leaves()], ["L"])
+        self.assertTrue(tg.load_leaves()[0]["accepted"])
+        self.assertEqual(len(tg.load_config()), 2)                          # not a body
+        self.src.write_bytes(b"int z;\n")
+        self.assertEqual(tg.changed_pins(tg.load_leaves()), ["L"])
+
 
 @unittest.skipUnless((DECOMP / "asm").is_dir(), "decomp checkout not found")
 class Decomp(unittest.TestCase):

@@ -21,7 +21,8 @@
 #
 # Listed: every body the tool accepts that the coverage scenarios reach
 # (smoke race, DEMO0..2, menu tour, ending), except the four RA13 leaf
-# bodies wired by hand in decomp_bodies.c. Taken off after the RA38 runs:
+# bodies wired by hand in decomp_bodies.c (listed at the end as [[leaf]],
+# file and name only, for their pins; RA41). Taken off after the RA38 runs:
 # main 0x8001FE40 (hung DEMO2 in a real run: a callee calls ChangeThread,
 # which drops the port's host frame; RA39) and, by the same rule (no callee
 # that can switch guest threads), main 0x8001947C, 0x800194C8 and race
@@ -149,3 +150,26 @@ file = "race/race_80081588.c"
 name = "DecompRace80081588"
 credit = 76
 accepted = "FFCA700940BBFA87"
+
+# ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
+# Not generated: their ports.def lines are kept by hand. Listed for their
+# pins only (RA41), which the build checks like the bodies above.
+[[leaf]]
+file = "models/main_800288F0.c"
+name = "DecompMemset"
+accepted = "35A68F6B1103FC98"
+
+[[leaf]]
+file = "models/main_80028A08.c"
+name = "DecompStrcmp"
+accepted = "C37C64AE1BB535CD"
+
+[[leaf]]
+file = "models/main_80028AB0.c"
+name = "DecompStrlen"
+accepted = "91CAEE60563FA3CB"
+
+[[leaf]]
+file = "models/main_80039FE0.c"
+name = "DecompMatScale"
+accepted = "BED10BAA7E9D9273"

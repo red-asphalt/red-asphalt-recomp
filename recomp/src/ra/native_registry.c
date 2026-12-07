@@ -240,11 +240,13 @@ void ra_native_write_report(void)
             "  {\"port\": \"%s\", \"call\": %" PRIu64 ", \"a0\": \"0x%08X\", \"a1\": \"0x%08X\","
             " \"a2\": \"0x%08X\", \"a3\": \"0x%08X\", \"sp\": \"0x%08X\", \"ra\": \"0x%08X\","
             " \"reg\": %d, \"reg_native\": \"0x%08X\", \"reg_original\": \"0x%08X\","
-            " \"ram_addr\": \"0x%08X\", \"ram_bytes\": %u, \"decline_changed_state\": %s,"
+            " \"ram_addr\": \"0x%08X\", \"ram_bytes\": %u, \"ram_last\": \"0x%08X\","
+            " \"irqs\": %u, \"ram_other\": %u, \"decline_changed_state\": %s,"
             " \"call_index\": %d, \"call_what\": \"%s\", \"call_addr\": \"0x%08X\"}%s\n",
             d->port, d->call, (unsigned)d->args[0], (unsigned)d->args[1], (unsigned)d->args[2],
             (unsigned)d->args[3], (unsigned)d->sp, (unsigned)d->ra, d->reg, (unsigned)d->reg_native,
             (unsigned)d->reg_original, (unsigned)d->ram_addr, (unsigned)d->ram_bytes,
+            (unsigned)d->ram_last, (unsigned)d->irqs, (unsigned)d->ram_other,
             d->decline_changed_state ? "true" : "false", d->call_index,
             d->call_what ? d->call_what : "", (unsigned)d->call_addr, i + 1 < n ? "," : "");
     }

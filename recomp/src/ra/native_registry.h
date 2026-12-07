@@ -88,8 +88,9 @@ void ra_native_register_all(void);
 int  ra_native_enter(const RANativePort *port, struct CPUState *cpu);
 void ra_native_write_report(void);
 
-/* First divergences, kept for ra_native_report.json ("divergences"). */
-#define RA_DIVERGENCE_LOG 16
+/* First divergences, kept for ra_native_report.json ("divergences"); RA41:
+ * 256, enough to account for every divergence of a check run. */
+#define RA_DIVERGENCE_LOG 256
 typedef struct RADivergence {
     const char *port;
     uint64_t call;
@@ -98,6 +99,9 @@ typedef struct RADivergence {
     uint32_t reg_native, reg_original;
     uint32_t ram_addr;           /* first differing byte (RAM, else scratchpad), or 0 */
     uint32_t ram_bytes;          /* differing byte count there (outside the dead frame) */
+    uint32_t ram_last;           /* last differing byte in the same memory, or 0 (RA41) */
+    uint32_t irqs;               /* hardware interrupts taken during the original's run (RA41) */
+    uint32_t ram_other;          /* differing bytes outside ra_interrupt_memory() (RA41) */
     int decline_changed_state;
     int call_index;              /* RA_PORT_CALLS: call where lockstep failed, or -1 */
     const char *call_what;       /* what differed there (target, arguments, RAM, ...) */
@@ -111,6 +115,12 @@ int  ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUSta
 void ra_diffcheck_init(void);
 RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *st,
                                 const struct CPUState *before);
+/* RA41: hardware interrupts the runtime has delivered so far (monotonic). */
+uint64_t ra_irqs_taken(void);
+/* RA41: the memory the RA40 acceptance rule allows a decomp body's
+ * divergence in (kernel RAM, the CD library's callback word). ram_other in
+ * the report counts differing bytes outside it. */
+int ra_interrupt_memory(uint32_t addr);
 
 /* callrec.c (RA14) */
 void ra_callrec_init(void);

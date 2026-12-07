@@ -165,6 +165,22 @@ Two things the checker sees that a hand-written port would avoid:
   cycles, so an interrupt that lands inside the original's run is missing
   from the port's. Check that every differing byte is such memory (the log
   gives the first and last differing address) before treating it as a bug.
+- RA41: the pure-port checker now holds interrupts off while the original
+  runs (status register bit IEc cleared, then restored), as a critical
+  section would; a pending interrupt is taken right after the call. A
+  pure port makes no calls or syscalls, so nothing inside changes the
+  status register. With that, the four leaf bodies matched on every
+  checked call (189,965 over the demos, race and tours) where they had
+  diverged on 79 with interrupts on. Each logged divergence also gives
+  `irqs` (hardware interrupts taken during the original's run) and
+  `ram_other` (differing bytes outside kernel RAM and `0x8004E944`).
+  The first / last address check above misses bytes in between: in the
+  RA41 runs with interrupts on, 58 of the 59 divergences whose first and
+  last bytes were both in that memory had 3 to 54 bytes elsewhere
+  (interrupt handlers also write game data, for example the GPU library flag
+  `0x8004E844` and the callback state at `0x80099BB0` and
+  `0x8009BE48..`). Record / replay (`callrec.c`) still runs the original
+  with interrupts on.
 
 ## Generated decomp ports (RA38)
 
@@ -202,6 +218,11 @@ default"). Accept a new or changed body (`thunk_gen.py accept NAME`) only
 after the checks above and a defaults run: the three demos ending in their
 recorded digests, the scripted race and both menu tours finishing, no
 declined or dropped calls.
+
+RA41: the four RA13 leaf bodies are pinned too (`[[leaf]]` entries in
+`decomp_calls.toml`, the same `accepted` field and CMake check) and on by
+default, as are the three RA14 ports (CarMoveStep, SteerOscillate,
+BodyLerp).
 
 RA38 runs, every call checked unless noted (scripted race, menu tour,
 DEMO0..2, each text port also on its own since it is otherwise only reached
