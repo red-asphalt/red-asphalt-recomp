@@ -220,12 +220,13 @@ void ra_native_write_report(void)
             ", \"declined\": %" PRIu64 ", \"checked\": %" PRIu64 ", \"check_match\": %" PRIu64
             ", \"check_diverged\": %" PRIu64 ", \"check_declined\": %" PRIu64
             ", \"check_skipped\": %" PRIu64 ", \"calls_recorded\": %" PRIu64
+            ", \"check_dma_bytes\": %" PRIu64
             ", \"original_cycles\": {\"samples\": %" PRIu64 ", \"min\": %u, \"avg\": %.1f, \"max\": %u"
             ", \"self_avg\": %.1f}}%s\n",
             p->unit, (unsigned)p->address, p->name, p->decomp_source,
             s_enabled[i] ? "true" : "false", (unsigned)p->credit, s->calls, s->handled,
             s->declined, s->checked, s->check_match, s->check_diverged, s->check_declined,
-            s->check_skipped, s->calls_recorded,
+            s->check_skipped, s->calls_recorded, s->check_dma_bytes,
             s->orig_cycles_samples, (unsigned)(s->orig_cycles_samples ? s->orig_cycles_min : 0u),
             avg, (unsigned)s->orig_cycles_max, self, i + 1 < RA_PORT_COUNT ? "," : "");
     }
@@ -241,12 +242,12 @@ void ra_native_write_report(void)
             " \"a2\": \"0x%08X\", \"a3\": \"0x%08X\", \"sp\": \"0x%08X\", \"ra\": \"0x%08X\","
             " \"reg\": %d, \"reg_native\": \"0x%08X\", \"reg_original\": \"0x%08X\","
             " \"ram_addr\": \"0x%08X\", \"ram_bytes\": %u, \"ram_last\": \"0x%08X\","
-            " \"irqs\": %u, \"ram_other\": %u, \"decline_changed_state\": %s,"
+            " \"irqs\": %u, \"ram_other\": %u, \"dma\": \"0x%02X\", \"decline_changed_state\": %s,"
             " \"call_index\": %d, \"call_what\": \"%s\", \"call_addr\": \"0x%08X\"}%s\n",
             d->port, d->call, (unsigned)d->args[0], (unsigned)d->args[1], (unsigned)d->args[2],
             (unsigned)d->args[3], (unsigned)d->sp, (unsigned)d->ra, d->reg, (unsigned)d->reg_native,
             (unsigned)d->reg_original, (unsigned)d->ram_addr, (unsigned)d->ram_bytes,
-            (unsigned)d->ram_last, (unsigned)d->irqs, (unsigned)d->ram_other,
+            (unsigned)d->ram_last, (unsigned)d->irqs, (unsigned)d->ram_other, (unsigned)d->dma,
             d->decline_changed_state ? "true" : "false", d->call_index,
             d->call_what ? d->call_what : "", (unsigned)d->call_addr, i + 1 < n ? "," : "");
     }

@@ -33,10 +33,17 @@
  * effects overflow the delta pool, is abandoned (counted, not compared); the
  * original's result still stands.
  *
+ * Interrupts (RA42): during the record the original's own code runs with
+ * interrupts held off (SR IEc clear), as in a critical section; each callee
+ * runs with the game's own IEc, which it may change (critical sections), and
+ * the interrupts it takes are part of its recorded effect. The native port
+ * takes no guest cycles, so an interrupt inside the original's own code
+ * would otherwise show up as a divergence.
+ * A DMA transfer that writes RAM during the original's own code is not
+ * applied here (unlike diffcheck.c); a divergence reports it as `dma`.
+ *
  * Limits (documented in documentation/05-native-ports-and-validation.md):
- * stack arguments beyond $a3 are compared only through ra_call_arg_span; an
- * interrupt taken inside the port's own code (not a callee) during the record
- * would show up as a divergence.
+ * stack arguments beyond $a3 are compared only through ra_call_arg_span.
  */
 #include "native_registry.h"
 #include "guest_mem.h"
@@ -83,6 +90,17 @@ static uint32_t s_dead_lo, s_dead_hi;     /* REPLAY: the port's dead frame, gues
 static Span     s_pending[RA_CALLREC_MAX_SPANS];
 static int      s_npending;
 static int      s_fault;
+/* RA42: interrupts are held off (SR IEc clear) while the original's own
+ * code runs during RECORD; s_ie is the game's own IEc meanwhile. A callee
+ * runs with it, so its critical sections and the interrupts it takes are
+ * real and land in its recorded effect. */
+static int      s_hold;
+static uint32_t s_ie;
+static uint64_t s_callee_irqs;
+/* RA42: DMA channels that moved during the original's own code (not a
+   callee); reported with a divergence, not applied (see ra_dma_apply). */
+static RADmaMark s_dma_seg;
+static uint32_t s_dma_own;
 
 /* REPLAY result: first lockstep failure. */
 static int         s_fail_call = -1;
@@ -152,6 +170,12 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     if (s_mode != MODE_RECORD || s_depth > 0) return 0;
     if (s_ncalls >= RA_CALLREC_MAX_CALLS) {
         s_overflow = 1;
+        /* Not compared: give the game its interrupts back for the rest of
+         * the call, so an unrecorded callee's critical section stands. */
+        if (s_hold) {
+            cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | s_ie;
+            s_hold = 0;
+        }
         return 0;
     }
     CallRec *r = &s_rec[s_ncalls++];
@@ -164,9 +188,18 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     memcpy(r->ram, g_psx_ram, RA_RAM_SIZE);
     memcpy(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE);
     const uint64_t c0 = psx_cycle_count;
+    if (s_hold) cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | s_ie;
+    const uint64_t irq0 = ra_irqs_taken();
+    s_dma_own |= ra_dma_moved(&s_dma_seg);
     s_depth++;
     func_override_call_original(cpu);
     s_depth--;
+    s_callee_irqs += ra_irqs_taken() - irq0;
+    ra_dma_mark(&s_dma_seg);
+    if (s_hold) {
+        s_ie = cpu->cop0[RA_COP0_SR] & 1u;
+        cpu->cop0[RA_COP0_SR] &= ~1u;
+    }
     r->cycles = (uint32_t)(psx_cycle_count - c0);
     r->delta_off = s_pool_used;
     put_delta(r->ram, g_psx_ram, RA_RAM_SIZE, 0u);
@@ -392,9 +425,19 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     s_overflow = 0;
     s_pool_used = 0;
     const uint64_t c0 = psx_cycle_count;
+    s_ie = cpu->cop0[RA_COP0_SR] & 1u;
+    cpu->cop0[RA_COP0_SR] &= ~1u;
+    s_hold = 1;
+    s_callee_irqs = 0;
+    s_dma_own = 0;
+    ra_dma_mark(&s_dma_seg);
     const uint64_t irq0 = ra_irqs_taken();
     func_override_call_original(cpu);
-    const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0);
+    s_dma_own |= ra_dma_moved(&s_dma_seg);
+    /* Interrupts taken in the original's own code (none while held). */
+    const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0 - s_callee_irqs);
+    if (s_hold) cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | s_ie;
+    s_hold = 0;
     const uint32_t spent = (uint32_t)(psx_cycle_count - c0);
     s_mode = MODE_OFF;
     uint32_t callee_cycles = 0;
@@ -460,6 +503,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
         RADivergence *d = ra_divergence_new(port, st, &before);
         if (d) {
             d->irqs = irqs;
+            d->dma = s_dma_own;
             d->decline_changed_state = !handled;
             if (bad_reg >= 0 && handled) {
                 d->reg = bad_reg;

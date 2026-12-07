@@ -123,9 +123,16 @@ sequenceDiagram
   recorder how often the dispatcher consulted it and how often its residency
   guard declined. A recorder that only misses its guard records nothing,
   and the port's calls to it then diverge as "extra call".
+- Interrupts (RA42): during the record the original's own code runs with
+  interrupts held off (status register IEc cleared), as the pure check does;
+  each callee runs with the game's own IEc, which it may change (a callee
+  can enter or leave a critical section), and the value it leaves is kept
+  for the rest of the call and restored at the end. Interrupts a callee
+  takes are part of its recorded effect. If the record overflows, the
+  game's IEc is given back at once (that check is not compared anyway).
 - Limits: arguments beyond `$a3` on the stack are compared only through
-  `ra_call_arg_span`; an interrupt taken in the port's own code during the
-  record (not inside a callee) would show as a divergence. A port reached
+  `ra_call_arg_span`; a DMA transfer that writes RAM during the original's
+  own code is reported (`dma`) but not applied as in the pure check. A port reached
   inside a callee that another check is recording runs as the original and
   is not counted for that call: BodyLerp is called from inside the car
   update that CarMoveStep calls, so with both on it is checked only
@@ -179,8 +186,23 @@ Two things the checker sees that a hand-written port would avoid:
   last bytes were both in that memory had 3 to 54 bytes elsewhere
   (interrupt handlers also write game data, for example the GPU library flag
   `0x8004E844` and the callback state at `0x80099BB0` and
-  `0x8009BE48..`). Record / replay (`callrec.c`) still runs the original
-  with interrupts on.
+  `0x8009BE48..`). Since RA42 record / replay holds interrupts off too
+  (above).
+- RA42: device writes. The runtime moves a CD-ROM transfer into RAM one
+  word per guest cycle (MDEC output in jobs), so a transfer in progress
+  writes RAM during the original's cycles, and the port, which takes none,
+  cannot. DecompMain80023264 (the pad converter, 15 to 94 cycles) diverged
+  on 5 of 1,082,445 sampled checks in the scripted race with no interrupt:
+  blocks of up to 232 bytes (58 words) in the CD buffer, one block further
+  on per call. The pure check now notes each DMA channel's address before
+  and after the original's run and gives the port's side the words written
+  in between, only where the port left the byte unchanged
+  (`ra_dma_apply`), counted per port as `check_dma_bytes`; each logged
+  divergence gives `dma`, the channels that moved (bit n = channel n).
+  The rerun: 0 diverged, 788 bytes applied (the five blocks exactly).
+  With both, AGENTS.md accepts a decomp body on `check_diverged == 0`
+  (owner decision, 2026-12-08); the interrupt-memory allowance above is
+  history.
 
 ## Generated decomp ports (RA38)
 

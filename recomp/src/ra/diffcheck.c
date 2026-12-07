@@ -7,13 +7,15 @@
  *      (a decline must leave S untouched; that is verified too)
  *   3. restore S, run the ORIGINAL (func_override_call_original) with
  *      interrupts held off (RA41; see the comment there)      -> state O
- *   4. compare N with O:
+ *   4. give N the words a DMA channel wrote during step 3 (RA42,
+ *      ra_dma_apply: device writes, counted in check_dma_bytes)
+ *   5. compare N with O:
  *        strict   $v0, $s0-$s8, $gp, $sp, $ra; all of RAM and scratchpad
  *                 except the original's dead stack frame below entry $sp
  *                 (in RAM, or in the scratchpad when the game runs on a
  *                 scratchpad stack, as RACE does)
  *        report   caller-saved registers and HI/LO (informational only)
- *   5. the ORIGINAL's state O stands, so checking never changes the game.
+ *   6. the ORIGINAL's state O stands, so checking never changes the game.
  *
  * The cost is three 2 MiB copies and one compare per checked call, so
  * ra_native_enter samples (RA_NATIVE_CHECK / RA_NATIVE_CHECK_WARMUP).
@@ -32,10 +34,9 @@
 
 #include "cpu_state.h"
 #include "func_override.h"
+#include "dma.h"
 #include "interrupts.h"
 #include "psx_cycles.h"
-
-#define RA_COP0_SR 12   /* status register: bit 0 IEc enables interrupts */
 
 static uint8_t *s_ram_before, *s_ram_native;
 static uint8_t s_scr_before[RA_SCRATCH_SIZE], s_scr_native[RA_SCRATCH_SIZE];
@@ -59,6 +60,45 @@ RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *s
     d->reg = -1;
     d->call_index = -1;
     return d;
+}
+
+void ra_dma_mark(RADmaMark *m)
+{
+    DMADebugState s;
+    dma_debug_get_state(&s);
+    for (int i = 0; i < 7; i++) {
+        m->madr[i] = s.channels[i].madr;
+        m->remaining[i] = s.channels[i].remaining_words;
+    }
+}
+
+uint32_t ra_dma_moved(const RADmaMark *m)
+{
+    RADmaMark now;
+    ra_dma_mark(&now);
+    uint32_t bits = 0;
+    for (int i = 0; i < 7; i++)
+        if (now.madr[i] != m->madr[i] || now.remaining[i] != m->remaining[i]) bits |= 1u << i;
+    return bits;
+}
+
+uint32_t ra_dma_apply(const RADmaMark *m, uint8_t *native, const uint8_t *before,
+                      const uint8_t *now)
+{
+    RADmaMark cur;
+    ra_dma_mark(&cur);
+    uint32_t n = 0;
+    for (int ch = 0; ch < 7; ch++) {
+        const uint32_t a = m->madr[ch] & (RA_RAM_SIZE - 4u);
+        const uint32_t b = cur.madr[ch] & (RA_RAM_SIZE - 4u);
+        if (a == b) continue;
+        /* Forward: words [a, b). Backward (step -4): words (b, a]. */
+        const uint32_t lo = a < b ? a : b + 4u, hi = a < b ? b : a + 4u;
+        if (hi - lo > 0x10000u || hi > RA_RAM_SIZE) continue; /* not one run's worth: compared */
+        for (uint32_t i = lo; i < hi; i++)
+            if (native[i] == before[i] && native[i] != now[i]) { native[i] = now[i]; n++; }
+    }
+    return n;
 }
 
 uint64_t ra_irqs_taken(void)
@@ -201,8 +241,16 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
     const uint32_t sr = cpu->cop0[RA_COP0_SR];
     cpu->cop0[RA_COP0_SR] = sr & ~1u;
     const uint64_t irq0 = ra_irqs_taken();
+    RADmaMark dma0;
+    ra_dma_mark(&dma0);
     func_override_call_original(cpu);
     const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0);
+    const uint32_t dma = ra_dma_moved(&dma0);
+    /* RA42: a DMA transfer in progress (CD-ROM sectors arrive one word per
+     * guest cycle) writes RAM during the original's cycles; the native run
+     * takes none. Give those device words to the native side (see
+     * ra_dma_apply), counted in check_dma_bytes. */
+    if (dma) st->check_dma_bytes += ra_dma_apply(&dma0, s_ram_native, s_ram_before, g_psx_ram);
     cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | (sr & 1u);
     const uint32_t spent = (uint32_t)(psx_cycle_count - c0);
     st->orig_cycles_total += spent;
@@ -231,6 +279,7 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
         RADivergence *rec = ra_divergence_new(port, st, &before);
         if (rec) {
             rec->irqs = irqs;
+            rec->dma = dma;
             rec->ram_other = region_other(&ram, 0x80000000u) + region_other(&scr, RA_SCRATCH_BASE);
             if (bad_reg >= 0) {
                 rec->reg = bad_reg;

@@ -79,6 +79,8 @@ typedef struct RANativeStats {
     uint64_t checked, check_match, check_diverged, check_declined;
     uint64_t check_skipped;      /* RA_PORT_CALLS: record too large, not compared */
     uint64_t calls_recorded;     /* RA_PORT_CALLS: guest calls compared */
+    uint64_t check_dma_bytes;    /* RA42: bytes a DMA channel wrote during the
+                                    original's run, given to the native side too */
     uint64_t orig_cycles_total, orig_cycles_samples;
     uint64_t callee_cycles_total; /* RA_PORT_CALLS: the part spent in callees */
     uint32_t orig_cycles_min, orig_cycles_max;
@@ -100,8 +102,10 @@ typedef struct RADivergence {
     uint32_t ram_addr;           /* first differing byte (RAM, else scratchpad), or 0 */
     uint32_t ram_bytes;          /* differing byte count there (outside the dead frame) */
     uint32_t ram_last;           /* last differing byte in the same memory, or 0 (RA41) */
-    uint32_t irqs;               /* hardware interrupts taken during the original's run (RA41) */
+    uint32_t irqs;               /* interrupts taken in the original's own code, not a callee (RA41) */
     uint32_t ram_other;          /* differing bytes outside ra_interrupt_memory() (RA41) */
+    uint32_t dma;                /* RA42: bit n = DMA channel n moved words during the
+                                    original's own run (device writes the port cannot make) */
     int decline_changed_state;
     int call_index;              /* RA_PORT_CALLS: call where lockstep failed, or -1 */
     const char *call_what;       /* what differed there (target, arguments, RAM, ...) */
@@ -117,6 +121,21 @@ RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *s
                                 const struct CPUState *before);
 /* RA41: hardware interrupts the runtime has delivered so far (monotonic). */
 uint64_t ra_irqs_taken(void);
+/* RA42: snapshot of the DMA channels' progress, and the channels that moved
+   since a snapshot (bit n = channel n). */
+typedef struct RADmaMark { uint32_t madr[7], remaining[7]; } RADmaMark;
+void     ra_dma_mark(RADmaMark *m);
+uint32_t ra_dma_moved(const RADmaMark *m);
+/* RA42: the words DMA channels wrote into RAM since mark m (each channel's
+   address before and after) are device writes the native port, which takes
+   no guest cycles, cannot see. Copy them from now[] into native[] wherever
+   native[] still equals before[] (the port did not write that byte), so the
+   compare sees the port's own effects. Returns the bytes copied. */
+uint32_t ra_dma_apply(const RADmaMark *m, uint8_t *native, const uint8_t *before,
+                      const uint8_t *now);
+/* The guest status register in CPUState.cop0; its bit 0 (IEc) enables
+ * interrupts. The checkers clear it while the original's own code runs. */
+#define RA_COP0_SR 12
 /* RA41: the memory the RA40 acceptance rule allows a decomp body's
  * divergence in (kernel RAM, the CD library's callback word). ram_other in
  * the report counts differing bytes outside it. */

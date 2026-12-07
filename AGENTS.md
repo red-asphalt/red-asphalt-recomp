@@ -68,12 +68,12 @@ Every guest function runs in exactly one tier at a time:
   code, so it has no separate host oracle. Instead of step 1 above it is
   accepted for default use only after:
   1. an in-game check of every call (`RA_NATIVE_CHECK=1`) over the
-     coverage scenarios with a nonzero `checked` count, where every
-     divergence is in memory an interrupt writes: kernel RAM
-     (`0x80000000..0x8000FFFF`, which holds the BIOS thread table) or the
-     CD library's callback state word `0x8004E944`. Check each one against
-     the log's first and last differing address; count it in the job log;
-     never mask it. Anything else is a bug;
+     coverage scenarios with a nonzero `checked` count and
+     `check_diverged == 0` (RA42: both checkers hold interrupts off during
+     the original's own code, and the pure check gives the port's side the
+     words a DMA transfer wrote meanwhile, counted in `check_dma_bytes`).
+     A port reached only inside another port's check is checked on its
+     own. Any divergence is a bug; never mask it;
   2. the negative control (`--fault`) being detected; and
   3. a run with default settings and checks off: the three attract demos
      end in their recorded digests, the scripted race and both menu tours

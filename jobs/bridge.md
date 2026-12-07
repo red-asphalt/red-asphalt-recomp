@@ -385,7 +385,7 @@ default.
 
 ## RA41 - The remaining checked ports on by default
 
-Status: Review.
+Status: Done (2026-12-07). User accepted.
 
 Owner choice after RA40: turn on the ports that were checked but opt-in,
 the four RA13 leaf bodies and the three RA14 ports.
@@ -448,6 +448,60 @@ the four RA13 leaf bodies and the three RA14 ports.
   last address check, which can miss bytes in between. Options: hold
   interrupts off there too (callees may enter and leave critical sections,
   so it needs care), or re-check them and require `ram_other` 0.
+
+## RA42 - Interrupts and device writes in the checks
+
+Status: Done (2026-12-08). User accepted.
+
+Owner choice after RA41: hold interrupts off in record / replay too.
+
+- `callrec.c`: the original's own code runs with interrupts held off
+  (status register IEc cleared). Each recorded callee runs with the game's
+  own IEc (it may enter or leave a critical section); the IEc it leaves is
+  kept and restored when the call ends, and the hold resumes after it. A
+  record that overflows (not compared) gives the IEc back at once. The
+  divergence field `irqs` now counts only interrupts in the original's own
+  code.
+- Every call checked (`RA_NATIVE_CHECK=1`) of the 35 ports other than the
+  hot pad converter, over DEMO0..2, the scripted race, the menu tour and
+  the ending tour: 545,059 checked calls (189,696 of them record / replay,
+  219,364 guest calls compared), 0 diverged. That run used the build
+  before the DMA change below; the later runs used the final one.
+- Ports reached mostly inside another port's check, on their own (same
+  scenarios): TrackSegFlags 133,148, MoverPlace 43,928, VelocityDamp
+  39,444, BodyLerp 30,400, SegIntersectXZ 22,796, DecompMain8001B444 2,025,
+  DecompMain80018B58 1,877, SegPlaneIntersect 448, DecompMain80018BC8 204
+  checked; 0 diverged.
+- DecompMain80023264 (pad converter, 135 million calls), every 128th call
+  checked after the first 4,096: 1,082,445 checks, 5 diverged, all in the
+  scripted race with 0 interrupts. Cause: a CD-ROM DMA transfer in
+  progress. The runtime writes CD data into RAM one word per guest cycle,
+  so during the original's 58 to 94 cycles it wrote up to 58 words (232
+  bytes) of the CD buffer (`0x801E90CC..`, `0x801F2014..`), which the port,
+  taking no cycles, could not. New divergence field `dma` (channels that
+  moved during the original's run) was 0x08 (channel 3, CD-ROM) for all
+  five, and the same calls diverged on a rerun.
+- Fix in `diffcheck.c`: after the original runs, the words each DMA
+  channel wrote (its address before and after) are given to the port's
+  side where the port left the byte unchanged (`ra_dma_apply`), counted
+  per port as `check_dma_bytes` in the report. Rerun of the scripted race:
+  128,082 checked, 0 diverged, 788 bytes applied (the five blocks exactly).
+  Record / replay reports `dma` with a divergence but does not apply it
+  (none seen).
+- Fault runs (`RA_NATIVE_CHECK_FAULT=1`, the 16 record / replay ports;
+  DEMO0, the race and the menu tour, DecompMain80018BC8 on its own in the
+  tour): 99,964 of 99,964 checked calls diverged.
+- Defaults run (checks off, 36 ports on), none declined, no dropped guest
+  calls: DEMO0 3489cbcdcb7672d5, DEMO1 0e31774f701d0776, DEMO2
+  dc6abae2060af438 (recorded digests); scripted race, menu tour and ending
+  tour finish.
+- Tests: 34 tool tests pass; host tests do not build the checkers.
+- Acceptance rule (owner decision, 2026-12-08): with interrupts held off
+  in both checkers and DMA writes given to both sides, AGENTS.md accepts a
+  decomp body on `check_diverged == 0` (was: divergences only in interrupt
+  memory, checked by first and last address; under that wording the five
+  DMA divergences would have been a bug). A port reached only inside
+  another port's check is checked on its own.
 
 ## RA14 - Impure port validation
 
