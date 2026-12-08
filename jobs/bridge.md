@@ -163,6 +163,10 @@ documentation/05-native-ports-and-validation.md:
 - Open: guest-call thunks (32 bodies), frame records, `$v0` for void
   bodies; whether the checker should ignore TCB register-save bytes.
 
+### Status (2026-12-08): Done
+
+User accepted.
+
 ## RA37 - Guest-call thunks for decomp bodies
 
 Follow-up to RA13: compile decomp NON_MATCHING bodies that call other
@@ -186,6 +190,10 @@ guest functions, through thunks that make the original's calls via
 - Open: the other 31 bodies that call out (per-site tracing each); a
   generator that reads the sites and argument registers from the assembly.
   (RA38 is that generator; DecompAiPace's thunks are generated since.)
+
+### Status (2026-12-08): Done
+
+User accepted.
 
 ## RA38 - Thunk generator for decomp bodies
 
@@ -269,9 +277,13 @@ wire every body that can be proven.
   build directory, a step past compiling in place: an owner decision);
   enabling any of these ports by default (an owner decision; RA40).
 
+### Status (2026-12-08): Done
+
+User accepted.
+
 ## RA39 - Guest calls that switch threads (RA38 follow-up)
 
-Status: Review.
+Status: Done (2026-12-08). User accepted.
 
 - Cause of the RA38 hang, found with the body wired again and its guest
   calls logged: DecompMain8001FE40's third call (0x80025248, an unlock)
@@ -320,7 +332,7 @@ Status: Review.
 
 ## RA40 - Decomp body ports on by default
 
-Status: Review.
+Status: Done (2026-12-08). User accepted.
 
 Owner choice after RA39: turn the 20 generated decomp body ports on by
 default.

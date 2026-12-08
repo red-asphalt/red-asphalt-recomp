@@ -73,7 +73,12 @@ Every guest function runs in exactly one tier at a time:
      the original's own code, and the pure check gives the port's side the
      words a DMA transfer wrote meanwhile, counted in `check_dma_bytes`).
      A port reached only inside another port's check is checked on its
-     own. Any divergence is a bug; never mask it;
+     own. A port too hot for every call to finish the scenarios in time
+     (for example the pad converter `0x80023264`, about 135 million calls)
+     may be sampled with `RA_NATIVE_CHECK=N` (the first
+     `RA_NATIVE_CHECK_WARMUP` calls are still all checked); record N and
+     the checked count in the job log. Any divergence is a bug; never mask
+     it;
   2. the negative control (`--fault`) being detected; and
   3. a run with default settings and checks off: the three attract demos
      end in their recorded digests, the scripted race and both menu tours

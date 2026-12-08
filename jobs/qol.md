@@ -119,3 +119,7 @@ Modernized option to turn it off; the default stays the original.
   the recorded end state.
 - The rabbits (slots 3 and 4) already have one pace in all bands; their
   quarter-lap slowdowns and the manoeuvres are unchanged.
+
+### Status (2026-12-08): Done
+
+User accepted.

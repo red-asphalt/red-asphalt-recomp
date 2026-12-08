@@ -209,6 +209,10 @@ memory card; BOMBACK, Jack, L.A. track 1):
   ahead in the probe); the engine and tires upgrade effects; the cash
   bonus pickups. Phases moved to RA35.
 
+### Status (2026-12-08): Done
+
+User accepted.
+
 ## RA33 - File formats
 
 Document the disc layout (the game's own file table) and the formats of the
@@ -241,6 +245,10 @@ each format checked against every file of its type on the disc:
 - Open: most TK chunk 0 header fields and tables, the model pack's
   trailing block, the CDF weapon tail, the CAR_EQ fields; no built-in
   MDEC decoder.
+
+### Status (2026-12-08): Done
+
+User accepted.
 
 ## RA34 - Computer-driven cars
 
@@ -278,6 +286,10 @@ test memory card, L.A. track 1):
 - Not done: the per-track lane tables, segment kind bits 0x02 / 0x04 /
   0x10, the quarter-lap gate, the Arena behaviours; the lock-on still not
   seen live (no L.A. AI car carries a lock-on weapon).
+
+### Status (2026-12-08): Done
+
+User accepted.
 
 ## RA35 - Menu screens and unreached phases
 
@@ -318,6 +330,10 @@ code that stores or returns each phase (main loop, MENUS screens,
 - Still open: the link phases (6, 18, 19) need two consoles; the other
   title and world-menu button codes were read from the code only.
 
+### Status (2026-12-08): Done
+
+User accepted.
+
 ## RA36 - Naming pass
 
 Name the race code's functions in `symbols.toml`, ranked by how often each
@@ -342,3 +358,7 @@ runs (coverage counts), each name backed by decomp evidence or a live test.
   before, only main's names were used); the report's tables carry them.
 - `symbols.toml`: 208 functions (51 checked live); 244 reached RACE
   functions remain unnamed (1,901 calls or fewer each).
+
+### Status (2026-12-08): Done
+
+User accepted.
