@@ -517,7 +517,7 @@ Owner choice after RA41: hold interrupts off in record / replay too.
 
 ## RA43 - Decomp bodies whose guest calls can switch threads (RA39 follow-up)
 
-Status: Research (2026-12-08).
+Status: Research (2026-12-08); step 1 done.
 
 Goal: wire decomp bodies that `thunk_gen.py` rejects because a callee can
 reach ChangeThread, without the hang RA38 met and without changing what the
@@ -532,19 +532,19 @@ by the coverage scenarios). Of the rejected bodies the scenarios reach
 
 | Blocker | Bodies reached (calls) |
 | --- | --- |
-| thread switch only | main `8001947C` (45,598), `800194C8` (44,413), `800195B4` (4,875), `80019698` (2,672), menus `80066944` (795), main `80019950` (141), `8001FE40` (10) |
+| thread switch only | main `8001947C` (45,598), `800194C8` (44,413), `800195B4` (4,875), `80019698` (2,672), `80019950` (141), `8001FE40` (10) |
 | thread switch and call order | main `800239EC` (71,302), menus `8006C994` (7) |
 | thread switch and indirect call | race `80061210` (2,831), menus `80063B04` (10), `8006A728` (3) |
-| thread switch and other | race `80081DA0` (88) |
+| thread switch and other | menus `80066944` (795; also passes a local array by pointer), race `80081DA0` (88) |
 | indirect call only | menus `800765B0` (180,000), main `80021CBC` (64,880, also call order) |
 | call order only | race `80076DC4` (53,634) |
 | no `psx_mem.h` (decomp side) | main `80014184` (97,428), `80014E80`, race `8006A2A8`, and 5 more |
 
-Every thread switch goes through the game's unlock helper `0x80025248`:
-when the lock count reaches 0 and work is pending (`0x8004C29E` and
-`0x8004C29C` or `0x8004C2A0`), it runs the task scheduler `0x8002536C`,
-which calls ChangeThread. Whether a given call switches depends on that
-state at the time.
+Every thread switch goes through the game's task scheduler `0x8002536C`,
+which calls ChangeThread. It is reached from the unlock helper `0x80025248`
+(when the lock count reaches 0 and work is pending: `0x8004C29E` and
+`0x8004C29C` or `0x8004C2A0`), from `0x80024D3C` and from `0x80024FD0`.
+Whether a given call switches depends on that state at the time.
 
 ### How a switch looks to a port
 
@@ -623,8 +623,47 @@ a separate `thunk_gen.py` analysis job.
 2. Prototype B by hand on `800194C8` (or `8001947C`): context record,
    resume override, savestate behaviour; check with record / replay and a
    forced-switch test; the defaults run must keep the demo digests.
-3. Generate it in `thunk_gen.py`, then wire the seven thread-switch-only
+3. Generate it in `thunk_gen.py`, then wire the six thread-switch-only
    bodies under the AGENTS.md acceptance rule.
+
+### Step 1: probe (2026-12-08)
+
+A temporary module (not committed; `RA_PROBE_RESUME=1`) wrapped the
+hazardous callees of the bodies above and registered a declining override
+at each of the 11 call sites' return addresses. A call was open from its
+entry until it returned; a scheduler escape while it was open meant it
+switched (its host frames dropped). Each consult of a call-site override
+was matched against the switched calls by guest thread and `$sp`. Results
+over DEMO0..2, the scripted race, the menu tour and the ending tour (calls
+/ switched; every count summed over the six runs):
+
+| Site (return address) | Callee | Body | Calls | Switched |
+| --- | --- | --- | --- | --- |
+| `800194A4` | `80019030` | `8001947C` | 240,992 | 0 |
+| `800194E4` | `8001947C` | `800194C8` | 52,095 | 0 |
+| `800199A8`, `800199E4`, `80019A68` | `80012704`, `80019ADC` | `80019950` | 1,769 | 0 |
+| `8001FEA4` | `80025248` | `8001FE40` | 4 | 2 |
+| `80066A10`, `80066A60`, `80066A68` | `80021248`, `80063DBC`, `80067D50` | `80066944` | 954 | 954 |
+| `800195E8`, `800196C8` | `80019ADC` | `800195B4`, `80019698` | 0 | 0 |
+
+- The resume path works as assumed: every one of the 956 switched calls
+  came back to its call site through `func_override`, with the same guest
+  thread and `$sp` as at the call, and nothing was left pending.
+- The call-site override is also consulted on normal returns (all
+  294,858 of them here, at least when the callee itself ran through an
+  override), so a resume override must find a pending record before it
+  acts and must be cheap; keying by thread and `$sp` separated the two
+  cases exactly.
+- How often calls switch differs by body: `80066944`'s calls switch every
+  time (menus loading), `8001FE40`'s half the time, and the two most-called
+  bodies never did in these runs although they can (their path goes
+  through the CD loader). Their resume path would be rare, so step 2 needs
+  a forced-switch test rather than relying on the scenarios.
+- With the probe on, DEMO0..2 ended in their recorded digests; the race
+  and both tours finished.
+- Correction to the research above: switches come from the task scheduler
+  `0x8002536C`, not only the unlock helper, and `80066944` also passes a
+  local array, so six bodies are blocked by the switch alone.
 
 ## RA14 - Impure port validation
 

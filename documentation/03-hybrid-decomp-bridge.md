@@ -182,8 +182,9 @@ everything a callee can reach through direct calls and rejects:
 - code it cannot follow: `jalr`, a `jr` through a register that is not a
   jump table, a callee with no listing.
 
-In this game every guest thread switch goes through one lock: the unlock
-helper `0x80025248` calls `0x8002536C`, which calls ChangeThread. RA38 met
+In this game every guest thread switch goes through the task scheduler
+`0x8002536C`, which calls ChangeThread; the unlock helper `0x80025248`,
+`0x80024D3C` and `0x80024FD0` call it (RA43). RA38 met
 it as a hang (main `0x8001FE40` matched every checked call, but with it on
 DEMO2 never ended: checks replay callees, so they cannot see it) and
 excluded such bodies with a broader rule (any `syscall`, COP0 write or
