@@ -515,6 +515,117 @@ Owner choice after RA41: hold interrupts off in record / replay too.
   DMA divergences would have been a bug). A port reached only inside
   another port's check is checked on its own.
 
+## RA43 - Decomp bodies whose guest calls can switch threads (RA39 follow-up)
+
+Status: Research (2026-12-08).
+
+Goal: wire decomp bodies that `thunk_gen.py` rejects because a callee can
+reach ChangeThread, without the hang RA38 met and without changing what the
+game does.
+
+### What blocks them
+
+`thunk_gen.py report`: 28 of 73 bodies can be wired (24 are: the 20
+generated bodies and the four RA13 leaves; the other four are never reached
+by the coverage scenarios). Of the rejected bodies the scenarios reach
+(calls from the RA15 coverage report):
+
+| Blocker | Bodies reached (calls) |
+| --- | --- |
+| thread switch only | main `8001947C` (45,598), `800194C8` (44,413), `800195B4` (4,875), `80019698` (2,672), menus `80066944` (795), main `80019950` (141), `8001FE40` (10) |
+| thread switch and call order | main `800239EC` (71,302), menus `8006C994` (7) |
+| thread switch and indirect call | race `80061210` (2,831), menus `80063B04` (10), `8006A728` (3) |
+| thread switch and other | race `80081DA0` (88) |
+| indirect call only | menus `800765B0` (180,000), main `80021CBC` (64,880, also call order) |
+| call order only | race `80076DC4` (53,634) |
+| no `psx_mem.h` (decomp side) | main `80014184` (97,428), `80014E80`, race `8006A2A8`, and 5 more |
+
+Every thread switch goes through the game's unlock helper `0x80025248`:
+when the lock count reaches 0 and work is pending (`0x8004C29E` and
+`0x8004C29C` or `0x8004C2A0`), it runs the task scheduler `0x8002536C`,
+which calls ChangeThread. Whether a given call switches depends on that
+state at the time.
+
+### How a switch looks to a port
+
+```mermaid
+sequenceDiagram
+    participant G as caller (generated)
+    participant P as port (C)
+    participant U as unlock 0x80025248
+    participant S as scheduler loop
+    participant T as other thread
+    G->>P: call (host frame)
+    P->>U: ra_call (host frame)
+    U->>S: ChangeThread: TCB saved, longjmp (G, P, U frames dropped)
+    S->>T: dispatch the other thread
+    T->>S: ChangeThread back
+    S->>U: dispatch the saved resume PC
+    U-->>G: jr $ra to the ORIGINAL code at the call site: no port frame
+```
+
+The framework keeps no thread context in host stacks (traps.c
+`psx_request_thread_switch`; it replaced host fibers on purpose). A resumed
+thread returns up its call chain by guest return addresses, each dispatched
+again by the scheduler loop (`psx_dispatch` of the resume PC; every block
+leader is dispatchable). So after a switch the guest arrives at the call
+site in the original function. Two consequences: the port's C state is
+gone, and the call site is a place where code of ours can take over again,
+since the dispatcher consults `func_override` before every game code
+backend.
+
+### Options
+
+- A. Keep the port's C frame on a host fiber. Each body invocation runs on
+  its own fiber; a framework hook before the scheduler's longjmp switches
+  back to the main fiber first, and a resume hook at the call site
+  switches into the suspended fiber. Small in code, but needs a framework
+  patch, brings back the host fibers the framework removed, and puts state
+  outside guest RAM: a save state, rewind or netplay rollback taken while a
+  thread is switched out cannot restore it (func_override.h: keep all
+  mutable state in guest RAM). Not recommended.
+- B. Resumable bodies (recommended). `thunk_gen.py` generates, for a body
+  with switching callees, a version whose locals live in a context record
+  and whose hazardous call sites are resume points (protothread style: a
+  `switch` on the resume point, legal inside loops in C). The body makes
+  the call as now; if the callee returns, it simply continues. If the
+  thread switches, the frames are dropped as today, and when the guest
+  later returns to that call site, a resume override registered there finds
+  the pending context (keyed by guest thread and `$sp`, so the original
+  function's own resumes are left alone), re-enters the body at the resume
+  point and finishes; it then returns to the original's caller (`$ra`,
+  `$sp` as at entry, `$v0`). Nothing of ours is on a host stack across the
+  switch. Open: where the context lives so save states keep it (the
+  original's dead frame below entry `$sp` if it fits, else a guest RAM
+  area the game never uses); renaming block-scoped locals (pycparser in
+  `thunk_gen.py`); and the journal (no rollback across a guest call, as
+  now).
+- C. Hand back to the original at the call site: rebuild the original's
+  registers and frame as of that `jal` and continue in its code. The
+  decomp's NON_MATCHING bodies do not match the original's register and
+  stack allocation, so this cannot be proven from the listings. Rejected.
+- D. Defer the switch until the port returns. The other thread would run
+  later than in the original, so the game would differ (demo digests).
+  Rejected.
+
+Not covered by this job: call order (two C calls to one callee that the
+listing cannot tell apart; affects `80076DC4`, `800239EC`) and indirect
+calls in callees (`0x80025BB8`, `0x800333B0`; affects `800765B0`). Each is
+a separate `thunk_gen.py` analysis job.
+
+### Plan
+
+1. Probe, no generator work: confirm that a resume after a switch
+   dispatches the call site through `func_override` (a counting override
+   at one call site of `0x80025248`, checked with the debug server's thread
+   events), and count how often the seven bodies' unlock calls actually
+   switch in the coverage scenarios.
+2. Prototype B by hand on `800194C8` (or `8001947C`): context record,
+   resume override, savestate behaviour; check with record / replay and a
+   forced-switch test; the defaults run must keep the demo digests.
+3. Generate it in `thunk_gen.py`, then wire the seven thread-switch-only
+   bodies under the AGENTS.md acceptance rule.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
