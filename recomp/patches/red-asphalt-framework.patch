@@ -116,6 +116,24 @@ index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab4589470699
  extern uint64_t g_psx_owner_dispatch_count;
  /* Register the game's text range for one-shot game-start detection.
   * First dispatch into [lo, hi) calls cdrom_notify_game_started(). */
+diff --git a/runtime/include/func_override.h b/runtime/include/func_override.h
+index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..6d03827e24d58fcef2d2608793446dee6e9012e1 100644
+--- a/runtime/include/func_override.h
++++ b/runtime/include/func_override.h
+@@ -202,6 +202,13 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
+  * calls. Save/load and rewind must defer until this returns to zero. */
+ int func_override_active(void);
+ 
++/* A structured scheduler escape (a guest thread switch, a save-state
++ * restore) long-jumped past every live override frame, so their
++ * save/restore of the active and bypass markers never ran. The scheduler
++ * loop calls this on landing; without it func_override_active() stayed
++ * nonzero for the rest of the session and save/load waited forever. */
++void func_override_scheduler_escape_reset(void);
++
+ /* Install the dispatcher hook. Call once at startup AFTER registering (the
+  * mod runtime calls it again after arming package-gated overrides — safe).
+  * Cheap with nothing registered — it leaves the hook NULL, so dispatch is
 diff --git a/runtime/include/gpu_render.h b/runtime/include/gpu_render.h
 index 3cc0ff493127ff6a73e3694ae7758e2685064045..e24153faeaed27895ffbf63c6cff9e91365d36dd 100644
 --- a/runtime/include/gpu_render.h
@@ -326,6 +344,23 @@ index 6aca77e14e0a37fc5a63e96ce7f5cb8d5f1c0503..b5e89aba07a8306a4d0595a8b9cae49c
      /* The BIOS has completed the PS-X EXE load by the time it dispatches the
       * entry point. Apply the validated plan before the first guest instruction. */
      mod_runtime_on_dispatch(target);
+diff --git a/runtime/src/func_override.c b/runtime/src/func_override.c
+index 97985f6b83d53d9785aca49040c9682423d2a98f..1ada2c1205293faf8effe83a02bdc1b1566d7fd6 100644
+--- a/runtime/src/func_override.c
++++ b/runtime/src/func_override.c
+@@ -145,6 +145,12 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
+ 
+ int func_override_active(void) { return s_active_phys != 0; }
+ 
++void func_override_scheduler_escape_reset(void)
++{
++    s_active_phys = 0;
++    s_bypass_phys = 0;
++}
++
+ /* The hook. Runs on EVERY dispatch, so the common path — nothing registered
+  * for this address — must stay cheap. A linear scan over a handful of
+  * entries beats a hash for realistic counts and keeps the code honest;
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
 index bb2dc73d66cd3ac708eb18432289f21a64e5ed69..125e5581ebbdc3fb2d90963e26b6de2638248213 100644
 --- a/runtime/src/gpu.c
@@ -634,6 +669,27 @@ index 376451aed45c48a5e6c3de91bde648816c60cb06..f32a4896291a51eb411841892b784e92
      .render_wide_display           = vkb_render_wide_display,
      .display_mode_changed          = depth24_upload_policy,
  };
+diff --git a/runtime/src/traps.c b/runtime/src/traps.c
+index 6a0afd8482f59ae5aa850a327173a27c366ce281..eef86ed27493dd9fd6155b0e8281af7614511591 100644
+--- a/runtime/src/traps.c
++++ b/runtime/src/traps.c
+@@ -8,6 +8,7 @@
+ #include "psx_memory.h"
+ #include "interrupts.h"
+ #include "mod_runtime.h"
++#include "func_override.h" /* func_override_scheduler_escape_reset */
+ #include "psx_bss.h"
+ #include "psx_runtime.h"   /* fix B: psx_exc_escape_reason_t + g_exc_escape_reason */
+ #include "debug_server.h"
+@@ -900,6 +901,8 @@ void psx_scheduler_run(CPUState* cpu)
+     for (;;) {
+         if (setjmp(g_scheduler_jmpbuf) != 0) {
+             psx_snapshot_host_call_reset();
++            /* ...and every live function override frame (func_override.h). */
++            func_override_scheduler_escape_reset();
+             /* The jump also abandoned mod callbacks. Their native epilogues
+              * cannot clear the snapshot gate or restore callback ownership. */
+             const ModFunctionEntryContext no_callback = {0};
 diff --git a/runtime/tests/test_cdrom_movie_pacing.c b/runtime/tests/test_cdrom_movie_pacing.c
 new file mode 100644
 index 0000000000000000000000000000000000000000..937ea32be0624794c1826b8dcc008f0ce05cbf05
