@@ -517,7 +517,7 @@ Owner choice after RA41: hold interrupts off in record / replay too.
 
 ## RA43 - Decomp bodies whose guest calls can switch threads (RA39 follow-up)
 
-Status: Research (2026-12-08); step 1 done.
+Status: Research (2026-12-08); steps 1 and 2 done.
 
 Goal: wire decomp bodies that `thunk_gen.py` rejects because a callee can
 reach ChangeThread, without the hang RA38 met and without changing what the
@@ -664,6 +664,88 @@ over DEMO0..2, the scripted race, the menu tour and the ending tour (calls
 - Correction to the research above: switches come from the task scheduler
   `0x8002536C`, not only the unlock helper, and `80066944` also passes a
   local array, so six bodies are blocked by the switch alone.
+
+### Step 2: hand prototype (2026-12-08)
+
+`src/ra/native/resume.c` (opt-in, not accepted): three hand transforms of
+the decomp's NON_MATCHING bodies, `ResumeText` (main `0x8001947C`, the
+switching call inside a loop), `ResumeTextAt` (`0x800194C8`, which calls
+it last) and `ResumeVoice` (`0x8001FE40`, the one body that really
+switched in step 1), with the runtime they share.
+
+```mermaid
+sequenceDiagram
+    participant G as caller
+    participant P as port
+    participant F as frame (guest RAM)
+    participant C as callee
+    participant S as scheduler
+    participant R as resume override (call site)
+    G->>P: call
+    P->>F: record: tag, entry $ra, live locals
+    P->>C: ra_call
+    C->>S: ChangeThread: host frames dropped
+    S->>C: thread resumes, callee returns
+    C->>R: dispatch of the return address
+    R->>F: tag matches $sp and site: read the record
+    R->>R: continue the body after the call
+    R-->>G: return to the entry $ra with the entry $sp
+```
+
+- Record: in the original's own frame at the lowered `$sp` (`tag =
+  0x52413433 ^ $sp ^ site`, the entry `$ra`, then the live locals; for
+  `ResumeText` the string pointer). The three callees keep their stores
+  in their own frames (listings), so the record survives the call. It is
+  written before each call that can switch and its tag cleared when the
+  call comes back. A save state holds it like any guest RAM.
+- Resume override at each such call's return address: no matching tag
+  means the original's own code is returning there, and it declines
+  (step 1: the site is consulted on normal returns). With one it clears
+  the tag, continues the body from the call (`ResumeText` re-enters its
+  loop) and returns to the entry `$ra` with the entry `$sp`.
+- `RA_RESUME_FORCE=N` (test): every Nth such call that came back is
+  treated as if the switch had dropped the port's frame: the port returns
+  to the dispatcher at the call site and the resume override finishes the
+  body. Off while a check replays the port.
+- `RA_NATIVE=all,Name,...` turns on the default set plus the named ports.
+- Record / replay: a switch while the original is recorded long-jumps
+  past the checker; the next entry notices the scheduler escape, resets
+  the checker and counts `check_abandoned` for that port (it had stayed in
+  record mode and silently ended checking).
+- Framework fix (`red-asphalt-framework.patch`): the scheduler loop now
+  clears the override layer's active and bypass markers when a structured
+  escape lands (`func_override_scheduler_escape_reset`). Before, a thread
+  switch inside any override left `func_override_active()` set for the
+  rest of the session, and every save or load waited forever (`wait:
+  mod_callback`). It was already so with the default ports: in DEMO2 the
+  save at the race start completed and every later one waited; with the
+  fix nine saves during the race and a load all completed, with and
+  without the prototype ports.
+
+Results (DEMO0..2, the scripted race, the menu tour, the ending tour):
+
+| Run | Result |
+| --- | --- |
+| prototypes + defaults, `RA_RESUME_FORCE=1` | the three demos in their recorded digests, race and tours finished, 0 dropped calls; 289,512 forced resumes (`ResumeText` 238,102, `ResumeTextAt` 51,410), plus `ResumeVoice` 2 forced and 2 real (DEMO0, DEMO2) |
+| prototypes, `RA_NATIVE_CHECK=1` | `ResumeTextAt` 49,379 / 49,379 matched, `ResumeVoice` 24 / 24 (2 checks abandoned by a real switch); demo digests unchanged |
+| `ResumeText` alone, `RA_NATIVE_CHECK=1` | 45,684 / 45,684 matched, 396 not compared (more guest calls than a record holds: long strings) |
+| `--fault` | caught on every checked call: `ResumeTextAt` 17,403, `ResumeVoice` 19 (race, DEMO2), `ResumeText` 12,217 (menu tour) |
+| defaults only, with the fix | the three digests, race and tours finished, 0 declined, 0 dropped |
+
+The forced runs used first-estimate credits; with the credits set from
+the checks' `self_avg` (`ResumeText` 60, `ResumeTextAt` 16, `ResumeVoice`
+25) DEMO0 and DEMO2 were run forced again and kept their digests.
+
+The first checked `ResumeText` run diverged on every direct call: the
+recorder guard for `0x80019030` had a wrong word (a byte-order slip), so
+no call was recorded ("extra call"). Fixed; every other guard word was
+compared with the executable.
+
+Open for step 3: the C transform in `thunk_gen.py` (locals into the record,
+a resume point per call that can switch, a size check against the frame
+and the callee's stores), then the six bodies blocked by the switch alone.
+A real switch in the record phase can never be checked; the forced test
+covers the resume path instead.
 
 ## RA14 - Impure port validation
 

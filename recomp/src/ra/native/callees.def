@@ -14,6 +14,13 @@
 /* main */
 RA_CALLEE(main_80013B60, 0x80013B60u, 0x27BDFFD8u, 0x00A05021u)  /* called by BodyLerp */
 RA_CALLEE(main_80013E90, 0x80013E90u, 0x27BDFFE0u, 0xAFB00018u)  /* called by BodyLerp */
+/* RA43 step 2: called by the resumable ports (native/resume.c) */
+RA_CALLEE(main_80019020, 0x80019020u, 0xA7840490u, 0xA7850494u)  /* text position, called by ResumeTextAt */
+RA_CALLEE(main_80019030, 0x80019030u, 0x8F820484u, 0x27BDFFD0u)  /* glyph emitter, called by ResumeText */
+RA_CALLEE(main_8001947C, 0x8001947Cu, 0x27BDFFE8u, 0xAFB00010u)  /* ResumeText (a port), called by ResumeTextAt */
+RA_CALLEE(main_80025200, 0x80025200u, 0x27BDFFE0u, 0xAFBF0018u)  /* lock, called by ResumeVoice */
+RA_CALLEE(main_80025248, 0x80025248u, 0x3C028005u, 0x9442C29Au)  /* unlock (can switch), called by ResumeVoice */
+RA_CALLEE(main_800407AC, 0x800407ACu, 0x27BDFFE8u, 0x00802821u)  /* voice key, called by ResumeVoice */
 
 /* race */
 RA_CALLEE(race_80067058, 0x80067058u, 0x27BDFFB0u, 0xAFB00028u)  /* car update, called by CarMoveStep */

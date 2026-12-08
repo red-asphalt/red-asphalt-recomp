@@ -58,6 +58,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_physics.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_calls.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/resume.c"
 )
 # Native ports reproduce MIPS two's-complement arithmetic; never let the host
 # compiler treat signed overflow as undefined in title code.

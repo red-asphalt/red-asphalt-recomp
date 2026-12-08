@@ -93,6 +93,8 @@ static int selected(const RANativePort *p, const char *spec)
     snprintf(buf, sizeof buf, "%s", spec);
     for (char *tok = strtok(buf, ", "); tok; tok = strtok(NULL, ", ")) {
         if (!strcmp(tok, p->name)) return 1;
+        /* RA43: "all" in a list adds the default set (all,ResumeText) */
+        if (!strcmp(tok, "all") && (p->flags & RA_PORT_OPT_IN) == 0 && !source_changed(p)) return 1;
         char *end = NULL;
         unsigned long a = strtoul(tok, &end, 16);
         if (end && *end == '\0' && (uint32_t)a == p->address) return 1;
@@ -169,6 +171,7 @@ void ra_native_register_all(void)
         ra_callrec_init();
         ra_callrec_register_callees(port_registered);
     }
+    ra_resume_register(port_registered);
     psx_mod_register_command("ra_native", stats_command);
     /* RA39: notice a dropped guest call even when no body runs after it. */
     if (on) psx_mod_register_vblank_plugin("ra.native.dropped", dropped_vblank);
@@ -220,18 +223,19 @@ void ra_native_write_report(void)
             ", \"declined\": %" PRIu64 ", \"checked\": %" PRIu64 ", \"check_match\": %" PRIu64
             ", \"check_diverged\": %" PRIu64 ", \"check_declined\": %" PRIu64
             ", \"check_skipped\": %" PRIu64 ", \"calls_recorded\": %" PRIu64
-            ", \"check_dma_bytes\": %" PRIu64
+            ", \"check_abandoned\": %" PRIu64 ", \"check_dma_bytes\": %" PRIu64
             ", \"original_cycles\": {\"samples\": %" PRIu64 ", \"min\": %u, \"avg\": %.1f, \"max\": %u"
             ", \"self_avg\": %.1f}}%s\n",
             p->unit, (unsigned)p->address, p->name, p->decomp_source,
             s_enabled[i] ? "true" : "false", (unsigned)p->credit, s->calls, s->handled,
             s->declined, s->checked, s->check_match, s->check_diverged, s->check_declined,
-            s->check_skipped, s->calls_recorded, s->check_dma_bytes,
+            s->check_skipped, s->calls_recorded, s->check_abandoned, s->check_dma_bytes,
             s->orig_cycles_samples, (unsigned)(s->orig_cycles_samples ? s->orig_cycles_min : 0u),
             avg, (unsigned)s->orig_cycles_max, self, i + 1 < RA_PORT_COUNT ? "," : "");
     }
     fprintf(f, " ],\n");
     if (s_check_every) ra_callrec_write_report(f);
+    ra_resume_write_report(f);
     fprintf(f, " \"dropped_guest_calls\": %lu,\n", ra_dbody_dropped_calls());
     fprintf(f, " \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
     const int n = g_ra_divergence_count < RA_DIVERGENCE_LOG ? g_ra_divergence_count : RA_DIVERGENCE_LOG;

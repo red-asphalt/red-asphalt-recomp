@@ -128,7 +128,26 @@ void ra_callrec_init(void)
     s_fault = fi ? atoi(fi) : 0;
 }
 
-int ra_callrec_recording(void) { return s_mode == MODE_RECORD; }
+/* RA43: a guest thread switch while the original was recorded long-jumped
+ * to the scheduler past ra_callrec_run, so its mode, depth and interrupt
+ * hold were never reset; the original's code continues in its own frames.
+ * Seen at the next entry: drop the check and count it for that port. */
+extern uint64_t g_sched_escape_seq;   /* psxrecomp runtime traps.c */
+static uint64_t s_run_escape;
+static RANativeStats *s_run_stats;
+
+static void escape_check(void)
+{
+    if (s_mode == MODE_OFF || g_sched_escape_seq == s_run_escape) return;
+    s_mode = MODE_OFF;
+    s_depth = 0;
+    s_hold = 0;
+    if (s_run_stats) s_run_stats->check_abandoned++;
+    s_run_stats = NULL;
+}
+
+int ra_callrec_recording(void) { escape_check(); return s_mode == MODE_RECORD; }
+int ra_callrec_replaying(void) { return s_mode == MODE_REPLAY; }
 
 /* ---- record ------------------------------------------------------------ */
 
@@ -409,6 +428,7 @@ static uint32_t other_diff_skip(const uint8_t *x, const uint8_t *y, uint32_t siz
 
 int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu)
 {
+    escape_check();
     if (!s_ready || !g_psx_ram || !g_psx_scratchpad || s_mode != MODE_OFF) {
         if (port->fn(cpu)) { st->handled++; return 1; }
         st->declined++;
@@ -420,6 +440,8 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
 
     /* 2. Record the original. */
     s_mode = MODE_RECORD;
+    s_run_escape = g_sched_escape_seq;
+    s_run_stats = st;
     s_depth = 0;
     s_ncalls = 0;
     s_overflow = 0;

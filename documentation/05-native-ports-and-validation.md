@@ -234,6 +234,15 @@ and a dropped guest call is counted as `dropped_guest_calls` in
 ports on and checks off (they must end in their recorded digests, with no
 dropped calls) after any change to generated ports.
 
+RA43: a thread switch can also happen while a check records the original
+(its callees run for real). The long jump skips the checker's own
+cleanup; the next entry notices the scheduler escape, resets the checker
+and counts `check_abandoned` for that port. The original's code goes on
+as usual. A resumable port's resume path is therefore never seen by a
+check; its test is `RA_RESUME_FORCE=1`, which sends every call that can
+switch through that path in a normal run (03-hybrid-decomp-bridge.md
+"Resumable ports").
+
 RA40: the 20 generated ports are on by default in Modernized, each pinned
 to the source it was accepted with (03-hybrid-decomp-bridge.md "On by
 default"). Accept a new or changed body (`thunk_gen.py accept NAME`) only

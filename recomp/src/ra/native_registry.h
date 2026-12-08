@@ -24,6 +24,7 @@
  *                             it was accepted: RA_DBODY_CHANGED, RA40)
  *   RA_NATIVE=everything      every port, including opt-in ones
  *   RA_NATIVE=0x8001448C,...  only the listed addresses or names
+ *   RA_NATIVE=all,Name,...    the default set plus the listed ones (RA43)
  *   RA_NATIVE_CHECK=N         differential check: every call for the first
  *                             RA_NATIVE_CHECK_WARMUP (default 4096) calls of
  *                             each port, then every Nth call (N>=1; 0 = off)
@@ -79,6 +80,8 @@ typedef struct RANativeStats {
     uint64_t checked, check_match, check_diverged, check_declined;
     uint64_t check_skipped;      /* RA_PORT_CALLS: record too large, not compared */
     uint64_t calls_recorded;     /* RA_PORT_CALLS: guest calls compared */
+    uint64_t check_abandoned;    /* RA43: a guest thread switch in the original's
+                                    run dropped the check (the original continues) */
     uint64_t check_dma_bytes;    /* RA42: bytes a DMA channel wrote during the
                                     original's run, given to the native side too */
     uint64_t orig_cycles_total, orig_cycles_samples;
@@ -146,6 +149,7 @@ void ra_callrec_init(void);
 void ra_callrec_register_callees(int (*is_port)(uint32_t addr));
 int  ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu);
 int  ra_callrec_recording(void);
+int  ra_callrec_replaying(void);
 int  ra_callrec_callee(struct CPUState *cpu, uint32_t target);
 void ra_callrec_write_report(FILE *f);
 /* For RA_PORT_CALLS ports: call guest function `target` with the arguments
@@ -161,6 +165,11 @@ void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);
 /* RA39: guest calls from decomp bodies dropped by a guest thread switch
  * (native/decomp_bodies.c; 0 without the decomp bodies). */
 unsigned long ra_dbody_dropped_calls(void);
+
+/* RA43: resumable ports (native/resume.c): resume overrides at the call
+ * sites of the enabled ones, and their counts for the report. */
+void ra_resume_register(int (*is_port)(uint32_t addr));
+void ra_resume_write_report(FILE *f);
 
 #ifdef __cplusplus
 }

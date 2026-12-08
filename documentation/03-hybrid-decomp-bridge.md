@@ -194,6 +194,25 @@ indirect call). A miss would not be silent: `decomp_bodies.c` notes a
 scheduler escape taken while a body's guest call is open, logs it once
 and counts it as `dropped_guest_calls` in `ra_native_report.json`.
 
+Resumable ports (RA43, prototype). A port can survive such a call if
+nothing it needs afterwards is on the host stack. `src/ra/native/resume.c`
+writes, before each call that can switch, a tagged record into the
+original's own frame at the lowered `$sp` (tag, entry `$ra`, the live
+locals) and clears it when the call comes back. After a switch the guest
+returns to the call site through the dispatcher, where a resume override
+finds the record, continues the body after the call and returns to the
+entry `$ra`; without a matching tag it declines, so the original's own
+code returning there is untouched. The record is guest RAM, so a save
+state keeps it. `RA_RESUME_FORCE=N` sends every Nth such call through the
+resume path as a test. Three hand-written ports are opt-in
+(`ResumeText`, `ResumeTextAt`, `ResumeVoice`); generating the transform in
+`thunk_gen.py` is the next step (jobs/bridge.md RA43).
+
+The same escape used to leave the function-override layer's active marker
+set (its restore runs after the override returns, which a long jump
+skips), and save states waited for it forever. The framework patch clears
+the markers when the scheduler loop lands (RA43).
+
 Bodies to wire are listed in `src/ra/native/decomp_calls.toml` (file, port
 name, credit). `thunk_gen.py write` generates `decomp_calls.gen.c` (site
 tables, thunks, wrappers), `decomp_calls.gen.cmake` (sources and their

@@ -66,6 +66,19 @@ RA_PORT(ra_race_seg_flags, 0x8007F964u, "race", "TrackSegFlags",
         "decomp/src/race/race_8007F964.c", 14u, RA_PORT_PURE, 0u,
         0x8F822360u, 0x00041900u)
 
+/* RA43 step 2: resumable ports whose guest calls can switch threads
+ * (native/resume.c; prototype, opt-in). Hand transforms of the decomp's
+ * NON_MATCHING bodies. Credits: self_avg of the step 2 check runs. */
+RA_PORT(ra_resume_main_text, 0x8001947Cu, "main", "ResumeText",
+        "decomp/src_nonmatching/models/main_8001947C.c", 60u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x18u,
+        0x27BDFFE8u, 0xAFB00010u)
+RA_PORT(ra_resume_main_text_at, 0x800194C8u, "main", "ResumeTextAt",
+        "decomp/src_nonmatching/models/main_800194C8.c", 16u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x18u,
+        0x27BDFFE8u, 0xAFB00010u)
+RA_PORT(ra_resume_main_voice, 0x8001FE40u, "main", "ResumeVoice",
+        "decomp/src_nonmatching/main/main_8001FE40.c", 25u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x18u,
+        0x878404E4u, 0x27BDFFE8u)
+
 /* RA13: the decomp's own NON_MATCHING bodies compiled in place
  * (native/decomp_bodies.c, sources read from RA_DECOMP_ROOT at build time).
  * Built only when that checkout is present (RA_DECOMP_BODIES). On by
