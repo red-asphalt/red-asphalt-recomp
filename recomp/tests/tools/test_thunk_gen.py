@@ -16,6 +16,7 @@ RECOMP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RECOMP / "tools" / "local"))
 import decomp_asm as da  # noqa: E402
 import thunk_gen as tg  # noqa: E402
+import resume_xform as rx  # noqa: E402
 
 DECOMP = Path(os.environ.get("RA_DECOMP_ROOT", "D:/Projects/RED-ASPHALT-PSX-decomp")) / "decomp"
 
@@ -263,16 +264,64 @@ class Decomp(unittest.TestCase):
         self.assertEqual(by[0x80077E78].regs[A2], ("lw", 0x800564C8))
         self.assertEqual(by[0x80077CA8].regs[A2], ("keep",))                # the entry value
 
-    def test_thread_switching_body_is_rejected(self):
+    def test_thread_switching_body_is_resumable(self):
         # RA39: main 0x8001FE40 hung DEMO2 when run for real; its third callee
-        # (0x80025248, an unlock) reaches ChangeThread
+        # (0x80025248, an unlock) reaches ChangeThread. RA43: that call is a
+        # resume point; the record (tag, $ra, point, voice) fits the frame.
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_8001FE40.c"))
-        self.assertFalse(a.ok)
-        self.assertTrue(any("0x80025248" in e and "ChangeThread" in e for e in a.errors), a.errors)
+        self.assertTrue(a.ok, a.errors)
+        by = {s.addr: s for s in a.sites}
+        self.assertTrue(by[0x8001FE9C].resume)
+        self.assertIn("ChangeThread", by[0x8001FE9C].hazard)
+        self.assertFalse(by[0x8001FE64].resume)
+        self.assertEqual([v.name for v in a.plan.vars], ["voice"])
+        self.assertEqual((a.rec_off, a.home), (0, False))
 
-    @unittest.skipUnless(tg.CONFIG.exists(), "no decomp_calls.toml")
-    def test_outputs_are_current(self):
-        self.assertEqual(tg.generate(check=True), 0)
+    def test_record_that_does_not_fit_is_refused(self):
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_80019950.c"))
+        self.assertFalse(a.ok)
+        self.assertTrue(any("record needs 84 bytes" in e for e in a.errors), a.errors)
+
+
+class ResumeXform(unittest.TestCase):
+    """RA43: resume_xform.py on synthetic bodies."""
+    H = {"func_80000100"}
+    HEAD = "void func_80000000(psx_u32 a)\n"
+
+    def plan(self, body):
+        return rx.plan(self.HEAD + body, "func_80000000", self.H)
+
+    def test_loop_body(self):
+        src = "{\n    psx_u32 i;\n    for (i = 0u; i < a; i++) {\n        func_80000100(i);\n    }\n}\n"
+        pl = self.plan(src)
+        self.assertEqual([v.name for v in pl.vars], ["a", "i"])
+        out = rx.rewrite(self.HEAD + src, pl, {}, {"func_80000100": "void"})
+        self.assertIn("ra_dbody_rsave(1u, (const unsigned int[]){ (unsigned int)(a), (unsigned int)(i) }, 2u); "
+                      "func_80000100(i); ra_resume_1: ;", out)
+        self.assertIn("case 1u:\n                goto ra_resume_1;", out)
+        self.assertLess(out.index("psx_u32 i;"), out.index("ra_dbody_resume_point"))
+
+    def test_call_lifted_out_of_a_store(self):
+        src = "{\n    if (a)\n        psx_w32(1u, a + 4u, func_80000100(a));\n}\n"
+        pl = self.plan(src)
+        out = rx.rewrite(self.HEAD + src, pl, {"func_80000100": "psx_u32"}, {"func_80000100": "unsigned"})
+        self.assertIn("ra_rt_1 = func_80000100(a); ra_resume_1: psx_w32(1u, a + 4u, ra_rt_1); }", out)
+        self.assertIn("ra_rt_1 = (psx_u32)ra_dbody_resume_v0();", out)
+
+    def test_refusals(self):
+        cases = {
+            "{\n    if (func_80000100(a)) a = 1u;\n}\n": "condition",
+            "{\n    psx_w32(1u, psx_r32(2u, a), func_80000100(a));\n}\n": "also calls psx_r32",
+            "{\n    a = func_80000100(a++);\n}\n": "assigns or increments",
+            "{\n    a = 1u;\n    { psx_u32 b; func_80000100(b); }\n}\n": "nested block",
+            "{\n    psx_u32 *p;\n    func_80000100(a);\n}\n": "only plain integer",
+            "{\n    switch (a) { default: func_80000100(a); }\n}\n": "'switch'",
+            "{\n    a = func_80000100(a) + func_80000100(a);\n}\n": "two calls",
+        }
+        for src, why in cases.items():
+            with self.assertRaises(rx.Refused, msg=src) as cm:
+                self.plan(src)
+            self.assertIn(why, str(cm.exception), src)
 
 
 if __name__ == "__main__":

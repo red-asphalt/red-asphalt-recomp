@@ -483,7 +483,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     memcpy(g_psx_ram, s_ram_s, RA_RAM_SIZE);
     memcpy(g_psx_scratchpad, s_scr_s, RA_SCRATCH_SIZE);
     *cpu = before;
-    s_dead_hi = before.gpr[29];
+    s_dead_hi = before.gpr[29] + ((port->flags & RA_PORT_HOME) ? 16u : 0u);
     s_dead_lo = before.gpr[29] - port->dead_stack;
     s_next = 0;
     s_npending = 0;

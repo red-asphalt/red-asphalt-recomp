@@ -31,12 +31,16 @@ typedef struct RaDSite {
     uint32_t target;      /* the callee */
     uint32_t cmp;         /* argument registers the checker compares (bit n = $a<n>) */
     uint64_t next;        /* sites that can follow this one (bit per site index) */
+    uint32_t resume;      /* RA43: 1 + its g_ra_dresume index for a call that can
+                             switch threads (a resume point); 0 otherwise */
 } RaDSite;
 
 typedef struct RaDBody {
     const RaDSite *sites;
     unsigned n;
     uint64_t first;       /* sites that can be the first call */
+    uint32_t resumable;   /* RA43: has resume points (a record in its frame) */
+    uint32_t rec_off;     /* RA43: the record's offset from the lowered $sp */
 } RaDBody;
 
 typedef struct RaDCtx {
@@ -45,13 +49,38 @@ typedef struct RaDCtx {
     int site;             /* the last call made, -1 at the entry */
     uint32_t sp;          /* $sp at the entry */
     struct RaDCtx *prev;
+    uint32_t ra;          /* RA43: $ra at the entry */
+    uint32_t rec;         /* RA43: the record (0: the body has no resume points) */
+    jmp_buf *force;       /* RA43: forced-resume exit (RA_RESUME_FORCE) */
 } RaDCtx;
+
+/* RA43: a call site that can switch threads. A resume override at its
+ * return address continues the body there after a switch (decomp_bodies.c;
+ * table and trampolines generated in decomp_calls.gen.c). */
+typedef struct RaDResume {
+    const char *id;       /* override id: "<port>@<return address>" */
+    uint32_t ra;          /* the jal's return address */
+    uint32_t port;        /* the body's entry */
+    uint32_t guard[2];    /* the instruction words at ra */
+    uint32_t rec_off;     /* the record's offset from the lowered $sp */
+    int site;             /* the site index in the body's table */
+    int (*resume)(struct CPUState *cpu, int site, uint32_t entry_ra);
+    int (*override)(struct CPUState *cpu);
+} RaDResume;
+
+extern const RaDResume g_ra_dresume[];
+extern const unsigned g_ra_dresume_count;
 
 void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32_t frame);
 void ra_dbody_leave(RaDCtx *c);
 struct CPUState *ra_dbody_cpu(void);
 int ra_dbody_site(uint32_t target);
 uint32_t ra_dbody_call(int site);
+/* RA43 */
+uint32_t ra_dbody_rcall(int site);
+void ra_dbody_resumed(RaDCtx *c, int site, uint32_t entry_ra);
+void ra_dbody_forced(RaDCtx *c);
+int ra_dbody_resume(struct CPUState *cpu, unsigned index);
 void ra_dbody_stack_arg(struct CPUState *cpu, uint32_t offset, uint32_t value);
 void *ra_dbody_host_ptr(uint32_t guest);
 uint32_t ra_dbody_f32_bits(float f);

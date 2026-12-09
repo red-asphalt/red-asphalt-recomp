@@ -59,6 +59,10 @@ typedef int (*RANativeFn)(struct CPUState *cpu);
  * it writes $v0 before reading it, and nothing else names it; proven from the
  * listings by thunk_gen.py). The checks do not compare $v0. */
 #define RA_PORT_V0_DEAD 0x8u
+/* RA43: a resumable decomp body whose record also uses the argument home
+ * area the caller allocated above the entry $sp (the original writes there
+ * too); the checks treat those 16 bytes as part of the dead frame. */
+#define RA_PORT_HOME 0x10u
 
 typedef struct RANativePort {
     uint32_t    address;        /* guest entry (KSEG0) */
@@ -166,8 +170,8 @@ void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);
  * (native/decomp_bodies.c; 0 without the decomp bodies). */
 unsigned long ra_dbody_dropped_calls(void);
 
-/* RA43: resumable ports (native/resume.c): resume overrides at the call
- * sites of the enabled ones, and their counts for the report. */
+/* RA43: resumable decomp bodies (native/decomp_bodies.c): resume overrides
+ * at the call sites of the enabled ones, and their counts for the report. */
 void ra_resume_register(int (*is_port)(uint32_t addr));
 void ra_resume_write_report(FILE *f);
 

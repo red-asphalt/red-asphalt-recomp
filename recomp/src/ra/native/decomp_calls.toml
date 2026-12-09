@@ -26,7 +26,9 @@
 # main 0x8001FE40 (hung DEMO2 in a real run: a callee calls ChangeThread,
 # which drops the port's host frame; RA39) and, by the same rule (no callee
 # that can switch guest threads), main 0x8001947C, 0x800194C8 and race
-# 0x80061210.
+# 0x80061210. RA43: such a call is a resume point of a resumable body
+# (thunk_gen.py, resume_xform.py); 0x8001FE40, 0x8001947C and 0x800194C8 are
+# back that way (accepted; credits from the RA43 step 2 checks).
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -46,6 +48,12 @@ file = "main/main_8001A59C.c"
 name = "DecompMain8001A59C"
 credit = 450
 accepted = "8B734495E712A2B2"
+
+[[body]]
+file = "main/main_8001FE40.c"
+name = "DecompMain8001FE40"
+credit = 25
+accepted = "F8CA82E375B83C73"
 
 [[body]]
 file = "main/main_80023264.c"
@@ -77,6 +85,18 @@ file = "models/main_80018C40.c"
 name = "DecompMain80018C40"
 credit = 28
 accepted = "A4E318E0B433F00C"
+
+[[body]]
+file = "models/main_8001947C.c"
+name = "DecompMain8001947C"
+credit = 60
+accepted = "0742B190527703C2"
+
+[[body]]
+file = "models/main_800194C8.c"
+name = "DecompMain800194C8"
+credit = 16
+accepted = "9982F84593082B94"
 
 [[body]]
 file = "models/main_8001AFB0.c"

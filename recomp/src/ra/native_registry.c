@@ -121,6 +121,8 @@ static int stats_command(const char *args, char *reply, int cap)
 
 #ifndef RA_DECOMP_BODIES
 unsigned long ra_dbody_dropped_calls(void) { return 0; }
+void ra_resume_register(int (*is_port)(uint32_t addr)) { (void)is_port; }
+void ra_resume_write_report(FILE *f) { (void)f; }
 #endif
 
 static void dropped_vblank(void)

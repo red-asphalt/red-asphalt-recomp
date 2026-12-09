@@ -50,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decomp_asm as da  # noqa: E402
+import resume_xform as rx  # noqa: E402
 
 try:
     import tomllib
@@ -219,6 +220,23 @@ class Body:
 
 
 # ---- analysis -----------------------------------------------------------------
+def da_caller_area_stores(P, addr):
+    """RA43: offsets above the function's own frame (from its entry $sp) that
+    it stores to: its argument home area (0..15) and the caller's frame."""
+    ins = P.funcs.get(addr)
+    if ins is None:
+        return [0x7FFF]
+    fr = da.frame_size(ins)
+    out = []
+    for i in ins:
+        if (i.word >> 26) in (0x28, 0x29, 0x2B) and ((i.word >> 21) & 31) == 29:
+            off = i.word & 0xFFFF
+            off = off - 0x10000 if off & 0x8000 else off
+            if off >= fr:
+                out.append(off - fr)
+    return out
+
+
 _programs = {}
 _data = []
 
@@ -252,6 +270,8 @@ class Site:
         self.live = frozenset()
         self.cmp = set()           # argument registers the checker compares
         self.name = None           # the C callee name
+        self.hazard = None         # RA43: why the callee can switch threads (None: it cannot)
+        self.resume = False        # RA43: a resume point of a resumable body
 
 
 class Analysis:
@@ -262,6 +282,9 @@ class Analysis:
         self.frame = 0
         self.v0 = None             # void body: ('keep',) | ('const', v) | ('lw', a)
         self.guards = None
+        self.plan = None           # RA43: resume_xform.Plan of a resumable body
+        self.home = False          # RA43: the record also uses the argument home area
+        self.rec_off = 0           # RA43: the record's offset from the lowered $sp
         P = program(body.unit)
         ins = P.funcs.get(body.addr)
         if not body.modeled:
@@ -325,14 +348,67 @@ class Analysis:
                 # RA39: a thread switch in a guest call drops the port's host
                 # frame (the HLE scheduler keeps no host stack) and the thread
                 # resumes in the original function's code (decomp_asm.py
-                # SWITCHING_BIOS). Checks replay callees, so they cannot see it.
-                self.errors.append(f"callee 0x{s.target:08X} can switch guest threads or run unknown "
-                                   f"code: {P.thread_hazard(s.target)}")
+                # SWITCHING_BIOS). RA43: such a site is a resume point of a
+                # resumable body (_resumable below), or the body is refused.
+                s.hazard = P.thread_hazard(s.target)
         for name, arr in body.host_local_args():
             self.errors.append(f"{name}: passes the body's local array `{arr}` (a host object)")
         if self.errors:
             return
+        if any(s.hazard for s in self.sites):
+            self._resumable(P)
+            if self.errors:
+                return
         self._registers(P)
+
+    def _resumable(self, P):
+        """RA43: plan the resume points (resume_xform.py) and place the
+        record: in the original's frame from the lowered $sp, plus the
+        caller-allocated argument home area above the entry $sp when the
+        original itself writes there (so the caller reserved it). A switching
+        callee whose original writes into its caller's area (our frame bottom)
+        moves the record up past that home area."""
+        b = self.body
+        hz = [s for s in self.sites if s.hazard]
+        names = {s.name for s in hz}
+        for s in self.sites:
+            if s.hazard is None and s.name in names:
+                self.errors.append(f"{s.name}: both a switching and a non-switching site")
+                return
+        if any(len(b.callees[s.name].params) > 4 for s in self.sites):
+            self.errors.append("a callee with stack arguments (they would share the record's frame)")
+            return
+        if "psx_frame_record" in b.nm:
+            self.errors.append("a frame record (it would share the record's frame)")
+            return
+        try:
+            pl = rx.plan(strip_comments(b.path.read_text(encoding="utf-8", errors="replace")),
+                         b.self_name, names)
+        except rx.Refused as e:
+            self.errors.append(f"not resumable: {e}")
+            return
+        own = da_caller_area_stores(P, b.addr)
+        self.home = bool(own) and all(o < 16 for o in own)
+        if own and not self.home:
+            self.errors.append("the original writes above its argument home area")
+            return
+        self.rec_off = 0
+        for s in hz:
+            st = da_caller_area_stores(P, s.target)
+            if any(o >= 16 for o in st):
+                self.errors.append(f"callee 0x{s.target:08X} writes above its home area (into this frame)")
+                return
+            if st:
+                self.rec_off = 16
+        room = self.frame + (16 if self.home else 0) - self.rec_off
+        need = 12 + 4 * len(pl.vars)
+        if need > room:
+            self.errors.append(f"not resumable: the record needs {need} bytes ({len(pl.vars)} variables), "
+                               f"the frame has {room}")
+            return
+        self.plan = pl
+        for s in hz:
+            s.resume = True
 
     def _resolve(self, origins):
         vals = set()
@@ -440,12 +516,16 @@ def report(paths):
                 print(f"    0x{s.addr:08X} {s.name}: {regs}{skip}")
             if a.v0:
                 print(f"    $v0 at return: {fmt_reg(a.v0)}")
+            if a.plan:
+                pts = ", ".join(f"0x{s.addr:08X}" for s in a.sites if s.resume)
+                print(f"    resumable (RA43): resume points at {pts}; record of {12 + 4 * len(a.plan.vars)} "
+                      f"bytes at $sp+0x{a.rec_off:X}{' (also the argument home area)' if a.home else ''}")
     print(f"{n_ok} of {len(paths)} bodies can be wired")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["report", "write", "check", "accept"])
+    ap.add_argument("cmd", choices=["report", "write", "check", "accept", "transform"])
     ap.add_argument("files", nargs="*")
     args = ap.parse_args(argv)
     if args.cmd == "report":
@@ -455,6 +535,11 @@ def main(argv=None):
         return 0
     if args.cmd == "accept":
         return accept(args.files)
+    if args.cmd == "transform":
+        if len(args.files) != 2:
+            print("transform: SRC OUT (SRC under decomp/src_nonmatching/)")
+            return 2
+        return transform(args.files[0], args.files[1])
     return generate(args.cmd == "check")
 
 
@@ -537,7 +622,9 @@ def c_value(v):
     return f"ra_lw(0x{v[1]:08X}u)"
 
 
-def emit_body(a: Analysis, entry):
+def emit_body(a: Analysis, entry, resumes):
+    """resumes: the global resume-site list (RA43); this body's are appended
+    as (entry name, analysis, site, site index)."""
     b = a.body
     t = tag(b)
     body_fn = f"rad_{t}"
@@ -561,10 +648,15 @@ def emit_body(a: Analysis, entry):
         w(f"static const RaDSite s_{t}_sites[] = {{")
         for s in a.sites:
             cmp = sum(1 << (r - 4) for r in s.cmp)
-            w(f"    {{ 0x{s.ra:08X}u, 0x{s.target:08X}u, 0x{cmp:X}u, 0x{mask(a.graph[s]):X}ull }},"
-              f"  /* {n_(idx[s])} jal 0x{s.addr:08X} */")
+            rs = 0
+            if s.resume:
+                resumes.append((entry["name"], a, s, idx[s]))
+                rs = len(resumes)
+            w(f"    {{ 0x{s.ra:08X}u, 0x{s.target:08X}u, 0x{cmp:X}u, 0x{mask(a.graph[s]):X}ull, {rs}u }},"
+              f"  /* {n_(idx[s])} jal 0x{s.addr:08X}{' (resume point)' if s.resume else ''} */")
         w("};")
-        w(f"static const RaDBody s_{t} = {{ s_{t}_sites, {len(a.sites)}u, 0x{mask(a.graph[None]):X}ull }};")
+        rec = (f", 1u, 0x{a.rec_off:X}u" if a.plan else ", 0u, 0u")
+        w(f"static const RaDBody s_{t} = {{ s_{t}_sites, {len(a.sites)}u, 0x{mask(a.graph[None]):X}ull{rec} }};")
         w("")
         names = []
         for s in a.sites:
@@ -600,14 +692,18 @@ def emit_body(a: Analysis, entry):
                 w("    default:")
                 w("        break;")
                 w("    }")
+            call = "ra_dbody_rcall(s)" if any(x.resume for x in a.sites if x.name == name) else                 "ra_dbody_call(s)"
             if proto.ret.void:
-                w("    (void)ra_dbody_call(s);")
+                w(f"    (void){call};")
             elif proto.ret.pointer:
-                w("    return ra_dbody_host_ptr(ra_dbody_call(s));")
+                w(f"    return ra_dbody_host_ptr({call});")
             else:
-                w(f"    return ({proto.ret.c()})ra_dbody_call(s);")
+                w(f"    return ({proto.ret.c()}){call};")
             w("}")
             w("")
+    if a.plan:
+        out.extend(emit_resumable_wrapper(a, t, body_fn))
+        return out
     # wrapper
     ps = b.proto.params
     w(f"int ra_dbody_{t}(struct CPUState *cpu)")
@@ -640,8 +736,119 @@ def emit_body(a: Analysis, entry):
     return out
 
 
+def emit_resumable_wrapper(a: Analysis, t, body_fn):
+    """RA43: one function for the entry (rsite < 0) and for a resume at site
+    rsite (from the resume override, with the entry $ra from the record).
+    A forced resume (RA_RESUME_FORCE) long-jumps back here from the call
+    and returns to the dispatcher at the call site, $sp still lowered."""
+    b = a.body
+    ps = b.proto.params
+    out = []
+    w = out.append
+    w(f"static int ra_dbody_{t}_go(struct CPUState *cpu, int rsite, uint32_t rra)")
+    w("{")
+    w("    RaDCtx ctx;")
+    w("    jmp_buf force;")
+    w(f"    if (rsite >= 0) cpu->gpr[29] += 0x{a.frame:X}u;      /* the entry $sp */")
+    for j in range(len(ps)):
+        src = f"cpu->gpr[{4 + j}]" if j < 4 else f"ra_lw(cpu->gpr[29] + 0x{0x10 + 4 * (j - 4):X}u)"
+        w(f"    const uint32_t a{j} = rsite >= 0 ? 0u : {src};   /* a resume reloads them */")
+    w(f"    ra_dbody_enter(&ctx, cpu, &s_{t}, 0x{a.frame:X}u);")
+    w("    if (rsite >= 0) ra_dbody_resumed(&ctx, rsite, rra);")
+    w("    if (setjmp(force)) {")
+    w("        ra_dbody_forced(&ctx);               /* $ra = the call site, $sp lowered */")
+    w("        return 1;")
+    w("    }")
+    w("    ctx.force = &force;")
+    w("    jmp_buf *jb = ra_psx_journal_begin();")
+    w("    if (rsite >= 0) ra_psx_journal_called();   /* past a call: a stop cannot roll back */")
+    w("    if (setjmp(*jb)) {")
+    w("        ra_dbody_leave(&ctx);")
+    w("        return 0;                         /* rolled back before any call: decline */")
+    w("    }")
+    args = ", ".join(f"({p.c()})a{j}" for j, p in enumerate(ps))
+    if b.proto.ret.void:
+        w(f"    {body_fn}({args});")
+    else:
+        w(f"    const uint32_t v = (uint32_t)(int32_t){body_fn}({args});" if b.proto.ret.signed
+          else f"    const uint32_t v = (uint32_t){body_fn}({args});")
+    w("    ra_psx_journal_end();")
+    w("    ra_dbody_leave(&ctx);")
+    w("    if (rsite >= 0) cpu->gpr[31] = rra;")
+    if not b.proto.ret.void:
+        w("    cpu->gpr[2] = v;")
+    elif a.v0[0] in ("const", "lw"):
+        w(f"    cpu->gpr[2] = {c_value(a.v0)};")
+    w("    return 1;")
+    w("}")
+    w("")
+    w(f"int ra_dbody_{t}(struct CPUState *cpu) {{ return ra_dbody_{t}_go(cpu, -1, 0u); }}")
+    w(f"static int ra_dbody_{t}_resume(struct CPUState *cpu, int site, uint32_t ra) "
+      f"{{ return ra_dbody_{t}_go(cpu, site, ra); }}")
+    w("")
+    return out
+
+
+def emit_resume_table(resumes):
+    """RA43: the resume sites and one override trampoline each."""
+    out = []
+    w = out.append
+    w("/* ---- RA43: resume overrides at the call sites that can switch threads */")
+    for i in range(len(resumes)):
+        w(f"static int ra_dres_{i}(struct CPUState *cpu) {{ return ra_dbody_resume(cpu, {i}u); }}")
+    w("")
+    w("const RaDResume g_ra_dresume[] = {")
+    for i, (name, a, s, k) in enumerate(resumes):
+        b = a.body
+        P = program(b.unit)
+        g0, g1 = P.word_at(s.ra), P.word_at(s.ra + 4)
+        w(f'    {{ "{name}@{s.ra:08X}", 0x{s.ra:08X}u, 0x{b.addr:08X}u, {{ 0x{g0:08X}u, 0x{g1:08X}u }}, '
+          f'0x{a.rec_off:X}u, {k}, ra_dbody_{tag(b)}_resume, ra_dres_{i} }},')
+    if not resumes:
+        w("    { 0 }")
+    w("};")
+    w(f"const unsigned g_ra_dresume_count = {len(resumes)}u;")
+    w("")
+    return out
+
+
 def n_(n):
     return f"[{n}]"
+
+
+def source_path(e, a: Analysis):
+    """The source CMake compiles: the checkout's, or for a resumable body the
+    copy `thunk_gen.py transform` writes under RA_RESUME_DIR (RA43)."""
+    if a.plan:
+        return f"${{RA_RESUME_DIR}}/{tag(a.body)}.c"
+    return f"${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e['file']}"
+
+
+def transform(src: str, out: str) -> int:
+    """RA43: write the resumable copy of a body (src: its path under
+    src_nonmatching/) to out. Build-time only; the output is decomp code."""
+    path = DECOMP / "src_nonmatching" / src
+    a = Analysis(Body(path))
+    if not a.ok or not a.plan:
+        print(f"transform {src}: not a resumable body:", *a.errors, sep="\n    ")
+        return 1
+    b = a.body
+    text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+    names = {s.name for s in a.sites if s.resume}
+    ret_types, ret_kind = {}, {}
+    for n in names:
+        r = b.callees[n].ret
+        ret_types[n] = r.text
+        ret_kind[n] = "void" if r.void else "pointer" if r.pointer else "signed" if r.signed else "unsigned"
+    pl = rx.plan(text, b.self_name, names)
+    body = rx.rewrite(text, pl, ret_types, ret_kind)
+    i = pl.fn_start
+    body = body[:i] + "\n" + rx.PROTOS + body[i:]
+    hdr = (f"/* {tag(b)}: generated at build time by thunk_gen.py transform from\n"
+           f" * decomp/src_nonmatching/{src} (RA43 resume points). Not committed. */\n")
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(hdr + body, encoding="utf-8", newline="\n")
+    return 0
 
 
 def renames(a: Analysis):
@@ -690,15 +897,27 @@ def generate(check):
     # C
     c = [HEADER.format(name=GEN_C.name),
          '#include "decomp_calls.h"', ""]
+    resumes = []
     for e, a in results:
-        c.extend(emit_body(a, e))
+        c.extend(emit_body(a, e, resumes))
+    c.extend(emit_resume_table(resumes))
     gen_c = "\n".join(c).rstrip("\n") + "\n"
     # CMake
     m = [HEADER.format(name=GEN_CMAKE.name).replace("/*", "#").replace(" * ", "# ").replace(" */", "#"),
          "set(RA_DECOMP_CALL_SRCS"]
     for e, a in results:
-        m.append(f'    "${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e["file"]}"')
+        m.append(f'    "{source_path(e, a)}"')
     m[-1] += ")"
+    # RA43: resumable bodies are compiled from a copy made at build time by
+    # `thunk_gen.py transform` (decomp code: never committed), "file|tag"
+    rs = [(e, a) for e, a in results if a.plan]
+    if rs:
+        m.append("set(RA_DECOMP_RESUME")
+        for e, a in rs:
+            m.append(f'    "{e["file"]}|{tag(a.body)}"')
+        m[-1] += ")"
+    else:
+        m.append("set(RA_DECOMP_RESUME)")
     # RA40: accepted bodies and their source pins, "file|name|hash"; the
     # build leaves a body whose source changed opt-in (RA_DBODY_CHANGED)
     acc = [e for e in leaves if e.get("accepted")] + [e for e, a in results if e.get("accepted")]
@@ -711,7 +930,7 @@ def generate(check):
         m.append("set(RA_DECOMP_ACCEPTED)")
     for e, a in results:
         defs = ";".join(renames(a))
-        m.append(f'set_source_files_properties("${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e["file"]}"')
+        m.append(f'set_source_files_properties("{source_path(e, a)}"')
         m.append(f'    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;{defs}")')
     gen_cmake = "\n".join(m) + "\n"
     # ports.def
@@ -723,6 +942,8 @@ def generate(check):
             flags.append("RA_PORT_OPT_IN")
         if a.v0 and a.v0[0] == "dead":
             flags.append("RA_PORT_V0_DEAD")
+        if a.home:
+            flags.append("RA_PORT_HOME")
         g0, g1 = a.guards
         pr.append(f'RA_PORT(ra_dbody_{tag(b)}, 0x{b.addr:08X}u, "{b.unit}", "{e["name"]}",')
         pr.append(f'        "decomp/src_nonmatching/{e["file"]}", {int(e.get("credit", 0))}u, '

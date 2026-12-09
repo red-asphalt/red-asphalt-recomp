@@ -517,7 +517,7 @@ Owner choice after RA41: hold interrupts off in record / replay too.
 
 ## RA43 - Decomp bodies whose guest calls can switch threads (RA39 follow-up)
 
-Status: Research (2026-12-08); steps 1 and 2 done.
+Status: Done (2026-12-09). User accepted.
 
 Goal: wire decomp bodies that `thunk_gen.py` rejects because a callee can
 reach ChangeThread, without the hang RA38 met and without changing what the
@@ -532,7 +532,7 @@ by the coverage scenarios). Of the rejected bodies the scenarios reach
 
 | Blocker | Bodies reached (calls) |
 | --- | --- |
-| thread switch only | main `8001947C` (45,598), `800194C8` (44,413), `800195B4` (4,875), `80019698` (2,672), `80019950` (141), `8001FE40` (10) |
+| thread switch only | main `8001947C` (45,598), `800194C8` (44,413), `800195B4` (4,875), `80019698` (2,672), `80019950` (141), `8001FE40` (10); step 3 found `800195B4` and `80019698` also blocked by `$v0` (below) |
 | thread switch and call order | main `800239EC` (71,302), menus `8006C994` (7) |
 | thread switch and indirect call | race `80061210` (2,831), menus `80063B04` (10), `8006A728` (3) |
 | thread switch and other | menus `80066944` (795; also passes a local array by pointer), race `80081DA0` (88) |
@@ -746,6 +746,61 @@ a resume point per call that can switch, a size check against the frame
 and the callee's stores), then the six bodies blocked by the switch alone.
 A real switch in the record phase can never be checked; the forced test
 covers the resume path instead.
+
+### Step 3: generated resumable bodies (2026-12-08)
+
+`thunk_gen.py` now makes a call whose callee can switch threads a resume
+point instead of refusing the body (03-hybrid-decomp-bridge.md "Resumable
+bodies"):
+
+- `tools/local/resume_xform.py` rewrites the body's C: spill every
+  parameter and local before the call, a label after it, a reload-and-jump
+  block at the top, a call inside a larger statement lifted into a
+  temporary. It parses statements itself (no pycparser) and refuses what
+  it does not cover, with a reason. CMake runs `thunk_gen.py transform`
+  for each resumable body at build time into `build/ra_resume/`; the copy
+  is decomp code and is never committed. `thunk_gen.py write` generates
+  the site tables (resume points marked), a wrapper per body that serves
+  both the entry and a resume, and one resume override per site.
+- Placement: from the lowered `$sp`, through the frame and, when the
+  original writes its argument home area itself, those 16 bytes too
+  (`RA_PORT_HOME`); 16 bytes up when a switching callee writes its own
+  home area. A record that does not fit is refused.
+- Runtime (`decomp_bodies.c`): record save and reload, the resume
+  override, forced resumes. Every scheduler escape now resets the body
+  contexts and journal (it drops every host frame); a dropped ordinary
+  call is still counted as `dropped_guest_calls`, a suspended resume point
+  as `suspended_guest_calls`. The step 2 hand ports (`resume.c`) are gone.
+- Tool tests: the transform on synthetic bodies (loop, lifted call, seven
+  refusals); `0x8001FE40` resumable, `0x80019950` refused for its record.
+
+Of the six bodies blocked by the switch alone, three are wired:
+`DecompMain8001FE40`, `DecompMain8001947C`, `DecompMain800194C8`. The
+others: `800195B4` and `80019698` are also blocked by `$v0` at the return
+(a value the original leaves and a caller may read; hidden before because
+the hazard check returned first), and `80019950` needs an 84-byte record
+in a 72-byte frame. `thunk_gen.py report` accepts 33 of 76 bodies.
+
+Results (DEMO0..2, the scripted race, the menu tour, the ending tour):
+
+| Run | Result |
+| --- | --- |
+| the three + defaults, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, race and tours finished, 0 dropped calls; forced resumes `8001947C` 238,784, `800194C8` 51,629, `8001FE40` 2, and 2 real switches of `8001FE40` resumed (DEMO0, DEMO2) |
+| the three, `RA_NATIVE_CHECK=1` | `800194C8` 44,086 / 44,086 matched, `8001947C` 1,059 / 1,059 (its direct calls), `8001FE40` 13 / 13 (2 checks abandoned by a real switch); demo digests unchanged |
+| `8001947C` alone, `RA_NATIVE_CHECK=1` | 47,218 / 47,218 matched, 392 not compared (more guest calls than a record holds) |
+| `--fault` | caught on every checked call: `800194C8` 17,733, `8001FE40` 23 (race, DEMO2), `8001947C` 12,185 (menu tour) |
+| the three + defaults, checks off | DEMO0..2 in their recorded digests (2 real switches of `8001FE40` resumed, DEMO0 and DEMO2), race and tours finished, 0 declined, 0 dropped |
+| defaults only (the three off) | DEMO0..2 in their recorded digests |
+| after `thunk_gen.py accept` (the three on by default), default settings | DEMO0..2 in their recorded digests (a real switch of 8001FE40 resumed in DEMO0 and DEMO2), race and tours finished, 0 declined, 0 dropped; calls 8001947C 54,270, 800194C8 53,088, 8001FE40 16 |
+
+### Status (2026-12-09): Done
+
+User accepted. The three bodies are pinned (`thunk_gen.py accept`) and on
+by default in Modernized. AGENTS.md now also requires, for a resumable
+body, a run with `RA_RESUME_FORCE=1` that ends the demos in their digests
+(the only test of the resume path). Follow-ups, not started: a liveness
+analysis to shrink records (`80019950` and three more bodies), and the
+`$v0` blocker of `800195B4` / `80019698`.
 
 ## RA14 - Impure port validation
 

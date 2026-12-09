@@ -163,7 +163,8 @@ callee with no listing, a body that passes its own local array to a callee
 (a host object; the original passes an address in its guest frame), a
 callee that can switch guest threads or run code the tool cannot follow
 (below), and the cases above. `thunk_gen.py report` lists every body with
-its reasons; at the time of writing it accepts 28 of 73.
+its reasons; at the time of writing it accepts 33 of 76 (RA43: a call that
+can switch threads becomes a resume point, below).
 
 Thread switches (RA39). The framework's HLE thread scheduler keeps a guest
 thread's context only in its TCB: ChangeThread saves the running thread
@@ -194,19 +195,43 @@ indirect call). A miss would not be silent: `decomp_bodies.c` notes a
 scheduler escape taken while a body's guest call is open, logs it once
 and counts it as `dropped_guest_calls` in `ra_native_report.json`.
 
-Resumable ports (RA43, prototype). A port can survive such a call if
-nothing it needs afterwards is on the host stack. `src/ra/native/resume.c`
-writes, before each call that can switch, a tagged record into the
-original's own frame at the lowered `$sp` (tag, entry `$ra`, the live
-locals) and clears it when the call comes back. After a switch the guest
-returns to the call site through the dispatcher, where a resume override
-finds the record, continues the body after the call and returns to the
-entry `$ra`; without a matching tag it declines, so the original's own
-code returning there is untouched. The record is guest RAM, so a save
-state keeps it. `RA_RESUME_FORCE=N` sends every Nth such call through the
-resume path as a test. Three hand-written ports are opt-in
-(`ResumeText`, `ResumeTextAt`, `ResumeVoice`); generating the transform in
-`thunk_gen.py` is the next step (jobs/bridge.md RA43).
+Resumable bodies (RA43). A body survives such a call if nothing it needs
+afterwards is on the host stack. For a body whose callee can switch,
+`thunk_gen.py` makes that call a resume point instead of refusing the body:
+
+- The body's C is transformed at build time (`thunk_gen.py transform`,
+  `tools/local/resume_xform.py`; the copy is decomp code, written to the
+  build directory and never committed). Right before each such call it
+  spills every parameter and local to a record (`ra_dbody_rsave`); a label
+  follows the call, and a block at the top of the body reloads the
+  variables and jumps to that label when the runtime hands it a resume
+  point. A call used inside a larger statement (`psx_w32(..., f(h))`) is
+  lifted into a temporary first.
+- The record lives in guest RAM, in the original's own frame at the
+  lowered `$sp`: a tag (`0x52413433 ^ record ^ site`), the entry `$ra`, the
+  resume point, then the variables. It may extend into the 16-byte
+  argument home area above the entry `$sp` when the original writes there
+  itself (`RA_PORT_HOME`; the checks treat it as frame), and moves up 16
+  bytes when a switching callee writes its own home area.
+- The thunk writes the tag, makes the call and clears the tag when the
+  call comes back (`ra_dbody_rcall`). After a switch the guest returns to
+  the call site through the dispatcher, where a resume override (one per
+  site, generated) finds the tag, runs the body again from the record and
+  returns to the entry `$ra`. Without a matching tag it declines: the
+  original's own code is returning there. A save state holds the record
+  like any guest RAM.
+- `RA_RESUME_FORCE=N` treats every Nth such call that came back as if the
+  switch had dropped the frame (the body returns to the dispatcher at the
+  call site), so the resume path runs in a normal session.
+
+The transform takes only the plain C of the decomp's model bodies and
+refuses the rest with a reason (`thunk_gen.py report`): declarations at the
+top, integer scalar variables, no `switch` / `goto`, a switching call only
+in an expression statement or a return and never in a condition, and
+nothing else with an effect in that statement. A record that does not fit
+the frame is refused too (main `0x80019950`, menus `0x80070ADC`, race
+`0x80061210`, `0x8007A25C`: it spills every variable; a liveness analysis
+would shrink it).
 
 The same escape used to leave the function-override layer's active marker
 set (its restore runs after the override returns, which a long jump
@@ -221,8 +246,9 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 20 bodies (every accepted body the coverage scenarios reach, except
-the four RA13 leaves wired by hand). Checked results are in
+Wired: 23 bodies (every accepted body the coverage scenarios reach, except
+the four RA13 leaves wired by hand; RA43 added the resumable main
+`0x8001FE40`, `0x8001947C` and `0x800194C8`). Checked results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
 
 On by default (RA40). A body is on by default in Modernized once it is

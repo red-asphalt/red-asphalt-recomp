@@ -58,7 +58,6 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/main_geometry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_physics.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/race_calls.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/resume.c"
 )
 # Native ports reproduce MIPS two's-complement arithmetic; never let the host
 # compiler treat signed overflow as undefined in title code.
@@ -96,13 +95,50 @@ if(RA_DECOMP_BODIES)
     # include the decomp's headers. A body missing from the checkout leaves
     # them all out.
     set(RA_DECOMP_LEAF_SRCS ${RA_DECOMP_BODY_SRCS})
+    # RA43: resumable bodies are compiled from a copy that
+    # `thunk_gen.py transform` writes here at build time (decomp code, never
+    # committed): resume points after their calls that can switch threads.
+    set(RA_RESUME_DIR "${CMAKE_CURRENT_BINARY_DIR}/ra_resume")
     include("${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_calls.gen.cmake")
     set(_ra_dcalls_ok ON)
     foreach(_ra_b ${RA_DECOMP_CALL_SRCS})
+        string(FIND "${_ra_b}" "${RA_RESUME_DIR}/" _ra_gen)
+        if(_ra_gen EQUAL 0)
+            continue()
+        endif()
         if(NOT EXISTS "${_ra_b}")
             set(_ra_dcalls_ok OFF)
             message(STATUS "red-asphalt: ${_ra_b} not found; thunk_gen bodies left out")
         endif()
+    endforeach()
+    if(RA_DECOMP_RESUME)
+        find_package(Python3 3.11 COMPONENTS Interpreter)
+        if(NOT Python3_Interpreter_FOUND)
+            set(_ra_dcalls_ok OFF)
+            message(STATUS "red-asphalt: no Python 3.11+ for thunk_gen.py transform; thunk_gen bodies left out")
+        endif()
+    endif()
+    foreach(_ra_r ${RA_DECOMP_RESUME})
+        string(REPLACE "|" ";" _ra_r "${_ra_r}")
+        list(GET _ra_r 0 _ra_r_file)
+        list(GET _ra_r 1 _ra_r_tag)
+        set(_ra_r_src "${RA_DECOMP_ROOT}/decomp/src_nonmatching/${_ra_r_file}")
+        if(NOT EXISTS "${_ra_r_src}")
+            set(_ra_dcalls_ok OFF)
+            message(STATUS "red-asphalt: ${_ra_r_src} not found; thunk_gen bodies left out")
+            continue()
+        endif()
+        add_custom_command(
+            OUTPUT "${RA_RESUME_DIR}/${_ra_r_tag}.c"
+            COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}"
+                    "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
+                    transform "${_ra_r_file}" "${RA_RESUME_DIR}/${_ra_r_tag}.c"
+            DEPENDS "${_ra_r_src}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
+            COMMENT "thunk_gen.py transform ${_ra_r_file} (RA43 resume points)"
+            VERBATIM)
     endforeach()
     if(_ra_dcalls_ok)
         set_source_files_properties(${RA_DECOMP_CALL_SRCS} PROPERTIES

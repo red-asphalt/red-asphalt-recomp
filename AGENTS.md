@@ -82,7 +82,13 @@ Every guest function runs in exactly one tier at a time:
   2. the negative control (`--fault`) being detected; and
   3. a run with default settings and checks off: the three attract demos
      end in their recorded digests, the scripted race and both menu tours
-     (`menus`, `ending`) finish, with no declined or dropped guest calls.
+     (`menus`, `ending`) finish, with no declined or dropped guest calls;
+  4. for a resumable body (RA43: a call that can switch threads is a resume
+     point), the same run with `RA_RESUME_FORCE=1`, which sends every such
+     call through the resume path (no check can see it): the demos end in
+     their recorded digests, the race and tours finish, with no dropped
+     guest calls and a nonzero forced count for the body in
+     `resume_sites`.
   Then pin it with `thunk_gen.py accept NAME`. A body whose source changed
   in the checkout after it was pinned stays opt-in until it passes again.
 

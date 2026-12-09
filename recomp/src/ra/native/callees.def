@@ -14,13 +14,6 @@
 /* main */
 RA_CALLEE(main_80013B60, 0x80013B60u, 0x27BDFFD8u, 0x00A05021u)  /* called by BodyLerp */
 RA_CALLEE(main_80013E90, 0x80013E90u, 0x27BDFFE0u, 0xAFB00018u)  /* called by BodyLerp */
-/* RA43 step 2: called by the resumable ports (native/resume.c) */
-RA_CALLEE(main_80019020, 0x80019020u, 0xA7840490u, 0xA7850494u)  /* text position, called by ResumeTextAt */
-RA_CALLEE(main_80019030, 0x80019030u, 0x8F820484u, 0x27BDFFD0u)  /* glyph emitter, called by ResumeText */
-RA_CALLEE(main_8001947C, 0x8001947Cu, 0x27BDFFE8u, 0xAFB00010u)  /* ResumeText (a port), called by ResumeTextAt */
-RA_CALLEE(main_80025200, 0x80025200u, 0x27BDFFE0u, 0xAFBF0018u)  /* lock, called by ResumeVoice */
-RA_CALLEE(main_80025248, 0x80025248u, 0x3C028005u, 0x9442C29Au)  /* unlock (can switch), called by ResumeVoice */
-RA_CALLEE(main_800407AC, 0x800407ACu, 0x27BDFFE8u, 0x00802821u)  /* voice key, called by ResumeVoice */
 
 /* race */
 RA_CALLEE(race_80067058, 0x80067058u, 0x27BDFFB0u, 0xAFB00028u)  /* car update, called by CarMoveStep */
@@ -36,11 +29,17 @@ RA_CALLEE(main_80011F80, 0x80011F80u, 0x2402FFFFu, 0xAF820644u)  /* called by De
 RA_CALLEE(main_80013A20, 0x80013A20u, 0x27BDFFE0u, 0xAFBF0018u)  /* called by DecompGameModeReset */
 RA_CALLEE(main_80039D40, 0x80039D40u, 0x8C880000u, 0x8C890004u)  /* called by DecompMain8001A59C */
 RA_CALLEE(main_80013F3C, 0x80013F3Cu, 0x27BDFFB8u, 0x00052840u)  /* called by DecompMain8001A59C */
+RA_CALLEE(main_80025200, 0x80025200u, 0x27BDFFE0u, 0xAFBF0018u)  /* called by DecompMain8001FE40 */
+RA_CALLEE(main_800407AC, 0x800407ACu, 0x27BDFFE8u, 0x00802821u)  /* called by DecompMain8001FE40 */
+RA_CALLEE(main_80025248, 0x80025248u, 0x3C028005u, 0x9442C29Au)  /* called by DecompMain8001FE40 */
 RA_CALLEE(main_80028A08, 0x80028A08u, 0x10800003u, 0x00000000u)  /* called by DecompFileFind */
 RA_CALLEE(main_8002C79C, 0x8002C79Cu, 0x3C031B4Eu, 0x346381B5u)  /* called by DecompFileFind */
 RA_CALLEE(main_80028AB0, 0x80028AB0u, 0x14800004u, 0x00001821u)  /* called by DecompMain80018BC8 */
 RA_CALLEE(main_80018B58, 0x80018B58u, 0x9082000Cu, 0x30A500FFu)  /* called by DecompMain80018BC8 */
 RA_CALLEE(main_80018BC8, 0x80018BC8u, 0x27BDFFD0u, 0xAFB30024u)  /* called by DecompMain80018C40 */
+RA_CALLEE(main_80019030, 0x80019030u, 0x8F820484u, 0x27BDFFD0u)  /* called by DecompMain8001947C */
+RA_CALLEE(main_80019020, 0x80019020u, 0xA7840490u, 0xA7850494u)  /* called by DecompMain800194C8 */
+RA_CALLEE(main_8001947C, 0x8001947Cu, 0x27BDFFE8u, 0xAFB00010u)  /* called by DecompMain800194C8 */
 RA_CALLEE(main_800288F0, 0x800288F0u, 0x10800009u, 0x00001021u)  /* called by DecompMain8001B444 */
 RA_CALLEE(main_800335A8, 0x800335A8u, 0x24020009u, 0xA0820003u)  /* called by DecompRace80060584 */
 RA_CALLEE(main_8003351C, 0x8003351Cu, 0x10A00004u, 0x00000000u)  /* called by DecompRace80060584 */

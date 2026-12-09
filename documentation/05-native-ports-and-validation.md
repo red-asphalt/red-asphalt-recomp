@@ -238,10 +238,13 @@ RA43: a thread switch can also happen while a check records the original
 (its callees run for real). The long jump skips the checker's own
 cleanup; the next entry notices the scheduler escape, resets the checker
 and counts `check_abandoned` for that port. The original's code goes on
-as usual. A resumable port's resume path is therefore never seen by a
+as usual. A resumable body's resume path is therefore never seen by a
 check; its test is `RA_RESUME_FORCE=1`, which sends every call that can
 switch through that path in a normal run (03-hybrid-decomp-bridge.md
-"Resumable ports").
+"Resumable bodies"); the demos must still end in their recorded digests.
+A body flagged `RA_PORT_HOME` keeps part of its record in the argument
+home area above its entry `$sp`, so the checks count those 16 bytes as
+its frame.
 
 RA40: the 20 generated ports are on by default in Modernized, each pinned
 to the source it was accepted with (03-hybrid-decomp-bridge.md "On by

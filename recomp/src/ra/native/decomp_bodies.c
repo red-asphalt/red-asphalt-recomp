@@ -96,48 +96,57 @@ static RaDCtx *s_ctx;      /* the innermost running body */
 /* RA39: a guest call that never came back. Under the framework's HLE thread
  * scheduler a guest thread switch saves the thread in its TCB and long-jumps
  * to the scheduler loop, dropping every host frame (a port's included); the
- * thread later resumes in the original function's code. thunk_gen.py rejects
- * a body whose callees can switch threads (decomp_asm.py thread_hazard); this
- * catches a miss: the framework counts its scheduler escapes, and one taken
- * while a body's guest call was open means that call was dropped. The next
- * body entry logs it once, counts it (ra_native_report.json) and resets the
- * body context and journal that pointed into the dropped frames. */
+ * thread later resumes in the original function's code. thunk_gen.py makes a
+ * call whose callee can switch threads a resume point (RA43, below) or
+ * rejects the body; this catches a miss: the framework counts its scheduler
+ * escapes, and one taken while a body's ordinary guest call was open means
+ * that call was dropped. Every escape drops every host frame, so the body
+ * contexts and the journal are reset whenever the count moved; a dropped
+ * call is logged once and counted (ra_native_report.json). */
 extern uint64_t g_sched_escape_seq;   /* psxrecomp runtime traps.c */
-static int s_open_calls;              /* bodies' guest calls in flight */
-static uint64_t s_open_seq;           /* the escape count when the outermost began */
+static int s_open_calls;              /* bodies' ordinary guest calls in flight */
+static int s_open_resumable;          /* RA43: calls at resume points in flight */
+static uint64_t s_seen_seq;           /* the escape count the body state belongs to */
 static uint32_t s_open_target, s_open_ra;
-static unsigned long s_dropped;
+static unsigned long s_dropped, s_suspended;
 
-static void dropped_check(void);
-
-/* Also checks: called on every VBlank while ports are on, and for the report. */
-unsigned long ra_dbody_dropped_calls(void)
+static void escape_check(void)
 {
-    dropped_check();
-    return s_dropped;
-}
-
-static void dropped_check(void)
-{
-    if (!s_open_calls || g_sched_escape_seq == s_open_seq) return;
-    if (!s_dropped)
-        ra_log("decomp ports: the guest call to 0x%08X (return 0x%08X) never came back to its port "
-               "(a guest thread switch dropped the port's frame); the game state is not the original's "
-               "from here", (unsigned)s_open_target, (unsigned)s_open_ra);
-    s_dropped++;
+    if (g_sched_escape_seq == s_seen_seq) return;
+    s_seen_seq = g_sched_escape_seq;
+    if (s_open_calls) {
+        if (!s_dropped)
+            ra_log("decomp ports: the guest call to 0x%08X (return 0x%08X) never came back to its port "
+                   "(a guest thread switch dropped the port's frame); the game state is not the original's "
+                   "from here", (unsigned)s_open_target, (unsigned)s_open_ra);
+        s_dropped++;
+    } else if (s_open_resumable) {
+        s_suspended++;           /* RA43: the resume override takes it from the call site */
+    }
     s_open_calls = 0;
+    s_open_resumable = 0;
     s_ctx = NULL;
     ra_psx_journal_reset();
 }
 
+/* Also checks: called on every VBlank while ports are on, and for the report. */
+unsigned long ra_dbody_dropped_calls(void)
+{
+    escape_check();
+    return s_dropped;
+}
+
 void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32_t frame)
 {
-    dropped_check();
+    escape_check();
     c->cpu = cpu;
     c->body = body;
     c->site = -1;
     c->sp = cpu->gpr[29];
     c->prev = s_ctx;
+    c->ra = cpu->gpr[31];
+    c->rec = (body && body->resumable) ? c->sp - frame + body->rec_off : 0u;
+    c->force = NULL;
     s_ctx = c;
     cpu->gpr[29] = c->sp - frame;
 }
@@ -177,7 +186,6 @@ uint32_t ra_dbody_call(int site)
     const RaDSite *s = &c->body->sites[site];
     ra_psx_journal_called();
     if (!s_open_calls++) {
-        s_open_seq = g_sched_escape_seq;
         s_open_target = s->target;
         s_open_ra = s->ra;
     }
@@ -230,4 +238,180 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
 {
     (void)site;
     (void)addr;
+}
+
+/* ---------------------------------------------------------------------------
+ * RA43: resume points. A call whose callee can switch threads keeps what the
+ * body needs after it in a record in the original's frame (guest RAM):
+ *
+ *   rec + 0   tag: RA_RESUME_TAG ^ rec ^ the site's return address
+ *   rec + 4   the entry $ra
+ *   rec + 8   the resume point (the transformed body's label number)
+ *   rec + 12  the body's parameters and locals, one word each
+ *
+ * rec is the lowered $sp plus the body's rec_off (thunk_gen.py places it;
+ * the frame bytes the original uses, and the argument home area above the
+ * entry $sp when the original writes there itself). The transformed body
+ * (thunk_gen.py transform, resume_xform.py) spills its variables just before
+ * the call (ra_dbody_rsave); the thunk writes the tag and makes the call
+ * (ra_dbody_rcall) and clears the tag when it comes back. After a switch
+ * the guest returns to the call site through the dispatcher; the resume
+ * override there (ra_dbody_resume) finds a matching tag and runs the body
+ * again from the record: its first block reloads the variables and jumps to
+ * the label after the call. Without a matching tag the override declines:
+ * the original's own code is returning there. Nothing of the body lives on
+ * a host stack across the switch, and a save state holds the record.
+ *
+ * RA_RESUME_FORCE=N (test): every Nth such call that came back is treated
+ * as if a switch had dropped the frame: the body returns to the dispatcher
+ * at the call site with the lowered $sp, and the resume override finishes
+ * it. N=1 sends every call through the resume path. Not while a check
+ * replays the port (callrec.c).
+ */
+#include <inttypes.h>
+#include <stdlib.h>
+
+#include "func_override.h"
+
+#define RA_RESUME_TAG 0x52413433u        /* "RA43" */
+#define RA_RESUME_MAX 64u
+
+typedef struct RaRStat { uint64_t calls, forced, resumed_forced, resumed, declined; } RaRStat;
+static RaRStat s_rstat[RA_RESUME_MAX];
+static unsigned s_force_every;
+static uint64_t s_force_n;
+static uint32_t s_forced_rec, s_forced_ra;
+static unsigned int s_resume_point;
+static uint32_t s_resume_v0;
+
+#ifdef RA_DECOMP_CALLS
+static unsigned resume_count(void) { return g_ra_dresume_count < RA_RESUME_MAX ? g_ra_dresume_count : RA_RESUME_MAX; }
+#else
+static unsigned resume_count(void) { return 0u; }
+#endif
+
+void ra_dbody_rsave(unsigned int point, const unsigned int *vals, unsigned int n)
+{
+    RaDCtx *c = s_ctx;
+    ra_sw(c->rec + 4u, c->ra);
+    ra_sw(c->rec + 8u, point);
+    for (unsigned int i = 0; i < n; i++) ra_sw(c->rec + 12u + 4u * i, vals[i]);
+}
+
+uint32_t ra_dbody_rcall(int site)
+{
+    RaDCtx *c = s_ctx;
+    const RaDSite *s = &c->body->sites[site];
+    const unsigned ri = s->resume - 1u;
+    ra_psx_journal_called();
+    ra_sw(c->rec, RA_RESUME_TAG ^ c->rec ^ s->ra);
+    if (ri < RA_RESUME_MAX) s_rstat[ri].calls++;
+    s_open_resumable++;
+    const uint32_t r = ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
+    if (s_open_resumable) s_open_resumable--;
+    if (s_force_every && c->force && !ra_callrec_replaying() && ++s_force_n % s_force_every == 0u) {
+        if (ri < RA_RESUME_MAX) s_rstat[ri].forced++;
+        s_forced_rec = c->rec;
+        s_forced_ra = s->ra;
+        longjmp(*c->force, 1);
+    }
+    ra_sw(c->rec, 0u);
+    return r;
+}
+
+unsigned int ra_dbody_resume_point(void)
+{
+    const unsigned int p = s_resume_point;
+    s_resume_point = 0u;
+    return p;
+}
+
+unsigned int ra_dbody_rvar(unsigned int i)
+{
+    return ra_lw(s_ctx->rec + 12u + 4u * i);
+}
+
+unsigned int ra_dbody_resume_v0(void)
+{
+    return s_resume_v0;
+}
+
+void ra_dbody_resumed(RaDCtx *c, int site, uint32_t entry_ra)
+{
+    c->site = site;
+    c->ra = entry_ra;
+}
+
+/* A forced return: the body's journal level stands, its context goes, and
+ * the guest continues at the call site with the lowered $sp. */
+void ra_dbody_forced(RaDCtx *c)
+{
+    ra_psx_journal_end();
+    s_ctx = c->prev;
+    c->cpu->gpr[31] = s_forced_ra;
+}
+
+int ra_dbody_resume(struct CPUState *cpu, unsigned index)
+{
+#ifdef RA_DECOMP_CALLS
+    const RaDResume *r = &g_ra_dresume[index];
+    const uint32_t rec = cpu->gpr[29] + r->rec_off;
+    RaRStat *st = &s_rstat[index < RA_RESUME_MAX ? index : RA_RESUME_MAX - 1u];
+    if (!ra_span_ok(rec, 12u, 4u) || ra_lw(rec) != (RA_RESUME_TAG ^ rec ^ r->ra)) {
+        st->declined++;
+        return 0;
+    }
+    escape_check();
+    ra_sw(rec, 0u);
+    if (rec == s_forced_rec) {
+        st->resumed_forced++;
+        s_forced_rec = 0u;
+    } else if (st->resumed++ < 4u) {
+        ra_log("decomp ports: %s: a guest thread switch dropped the port's frame; continuing after the "
+               "call ($sp 0x%08X)", r->id, (unsigned)cpu->gpr[29]);
+    }
+    s_resume_point = ra_lw(rec + 8u);
+    s_resume_v0 = cpu->gpr[2];
+    return r->resume(cpu, r->site, ra_lw(rec + 4u));
+#else
+    (void)cpu;
+    (void)index;
+    return 0;
+#endif
+}
+
+void ra_resume_register(int (*is_port)(uint32_t addr))
+{
+    const char *f = getenv("RA_RESUME_FORCE");
+    s_force_every = f ? (unsigned)strtoul(f, NULL, 0) : 0u;
+    int n = 0;
+#ifdef RA_DECOMP_CALLS
+    for (unsigned i = 0; i < resume_count(); i++) {
+        const RaDResume *r = &g_ra_dresume[i];
+        if (!is_port(r->port)) continue;
+        if (func_override_add_guarded(r->id, r->ra, r->override, r->guard, 2, 0) == FO_OK) n++;
+        else ra_log("decomp ports: resume override %s not registered", r->id);
+    }
+#else
+    (void)is_port;
+#endif
+    if (n)
+        ra_log("decomp ports: %d resume overrides%s", n, s_force_every ? " (RA_RESUME_FORCE)" : "");
+}
+
+void ra_resume_write_report(FILE *f)
+{
+    fprintf(f, " \"resume_force\": %u,\n \"suspended_guest_calls\": %lu,\n \"resume_sites\": [\n",
+            s_force_every, s_suspended);
+    const unsigned n = resume_count();
+    for (unsigned i = 0; i < n; i++) {
+#ifdef RA_DECOMP_CALLS
+        const RaRStat *s = &s_rstat[i];
+        fprintf(f, "  {\"site\": \"%s\", \"calls\": %" PRIu64 ", \"forced\": %" PRIu64
+                ", \"resumed_forced\": %" PRIu64 ", \"resumed\": %" PRIu64 ", \"declined\": %" PRIu64 "}%s\n",
+                g_ra_dresume[i].id, s->calls, s->forced, s->resumed_forced, s->resumed, s->declined,
+                i + 1 < n ? "," : "");
+#endif
+    }
+    fprintf(f, " ],\n");
 }
