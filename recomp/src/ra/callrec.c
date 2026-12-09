@@ -10,7 +10,9 @@
  *   2. RECORD: run the ORIGINAL (func_override_call_original). Every call it
  *      makes to a function in native/callees.def, or to another native port,
  *      is intercepted at depth 1: the target, $ra, $a0-$a3, $sp, the RAM and
- *      scratchpad at the call, the callee's effect (every byte it changed),
+ *      scratchpad at the call (RAM as the bytes the original's own code
+ *      changed since the previous call; RA45), the callee's effect (every
+ *      byte it changed),
  *      the caller-saved registers, HI / LO and the GTE registers it returned
  *      with, and its guest cycles. The callee itself runs normally, once:
  *      its device effects are the real ones.                       -> state O
@@ -27,11 +29,14 @@
  *   5. restore O: the original's run stands, so checking never changes the
  *      game and every callee ran exactly once.
  *
- * Costs: per checked call, one 2 MiB snapshot and diff per callee plus the
- * three copies of a pure check; ra_native_enter samples checks. A check whose
- * original makes more than RA_CALLREC_MAX_CALLS calls, or whose callee
- * effects overflow the delta pool, is abandoned (counted, not compared); the
- * original's result still stands.
+ * Costs: per checked call, two 2 MiB compares per callee (the original's
+ * own changes before it, the callee's after) plus the three copies of a
+ * pure check; ra_native_enter samples checks. A check whose original makes
+ * more than RA_CALLREC_MAX_CALLS calls, or whose recorded changes overflow
+ * the delta pool, is abandoned (counted, not compared); the original's
+ * result still stands. RA45: a record held a full RAM copy at its call,
+ * which limited a check to 8 calls; the RAM at a call is now rebuilt from
+ * the changes (s_cur), so the limit is the pool.
  *
  * Interrupts (RA42): during the record the original's own code runs with
  * interrupts held off (SR IEc clear), as in a critical section; each callee
@@ -58,9 +63,9 @@
 #include "func_override.h"
 #include "psx_cycles.h"
 
-#define RA_CALLREC_MAX_CALLS 8
+#define RA_CALLREC_MAX_CALLS 1024
 #define RA_CALLREC_MAX_SPANS 4
-#define RA_CALLREC_POOL      (1u << 20)   /* bytes of recorded callee effects per check */
+#define RA_CALLREC_POOL      (8u << 20)   /* bytes of recorded changes per check */
 
 typedef struct {
     uint32_t addr, len;
@@ -68,12 +73,13 @@ typedef struct {
 
 typedef struct {
     uint32_t target, site_ra, a[4], sp;
+    uint32_t own_off, own_len;           /* RAM changed by the original's own code since
+                                            the previous call (or S): in s_pool */
     uint32_t delta_off, delta_len;       /* in s_pool: runs of {u32 off, u32 len, bytes} */
     uint32_t gpr[32], hi, lo;
     uint32_t gte_data[32], gte_ctrl[32];
     uint32_t cycles;
-    uint8_t *ram;                        /* RAM and scratchpad at the call (record) */
-    uint8_t  scr[RA_SCRATCH_SIZE];
+    uint8_t  scr[RA_SCRATCH_SIZE];       /* scratchpad at the call (record) */
     Span     spans[RA_CALLREC_MAX_SPANS];
     int      nspans;
 } CallRec;
@@ -112,6 +118,10 @@ static uint64_t s_recorded_by_callee[RA_CALLREC_MAX_CALLEES]; /* per callees.def
 static int callee_index(uint32_t target);
 
 static uint8_t *s_ram_s, *s_ram_o;
+/* RA45: RECORD: the RAM as of the last call boundary (S, then after each
+ * callee); REPLAY: the RAM the original had at the next call, rebuilt from
+ * the recorded changes. */
+static uint8_t *s_cur;
 static uint8_t  s_scr_s[RA_SCRATCH_SIZE], s_scr_o[RA_SCRATCH_SIZE];
 static int      s_ready;
 
@@ -120,10 +130,9 @@ void ra_callrec_init(void)
     if (s_ready) return;
     s_ram_s = (uint8_t *)malloc(RA_RAM_SIZE);
     s_ram_o = (uint8_t *)malloc(RA_RAM_SIZE);
+    s_cur = (uint8_t *)malloc(RA_RAM_SIZE);
     s_pool = (uint8_t *)malloc(RA_CALLREC_POOL);
-    for (int i = 0; i < RA_CALLREC_MAX_CALLS; i++) s_rec[i].ram = (uint8_t *)malloc(RA_RAM_SIZE);
-    s_ready = s_ram_s && s_ram_o && s_pool;
-    for (int i = 0; i < RA_CALLREC_MAX_CALLS; i++) s_ready = s_ready && s_rec[i].ram;
+    s_ready = s_ram_s && s_ram_o && s_cur && s_pool;
     const char *fi = getenv("RA_NATIVE_CHECK_FAULT");
     s_fault = fi ? atoi(fi) : 0;
 }
@@ -180,6 +189,20 @@ static void put_delta(const uint8_t *before, const uint8_t *after, uint32_t size
     }
 }
 
+/* Write the RAM runs of s_pool[off, off + len) into ram (scratchpad runs
+ * into scr, or skipped when scr is NULL). */
+static void apply_runs(uint32_t off, uint32_t len, uint8_t *ram, uint8_t *scr)
+{
+    for (uint32_t p = off; p < off + len;) {
+        uint32_t o, n;
+        memcpy(&o, s_pool + p, 4);
+        memcpy(&n, s_pool + p + 4, 4);
+        if (!(o & 0x80000000u)) memcpy(ram + o, s_pool + p + 8, n);
+        else if (scr) memcpy(scr + (o & 0x7FFFFFFFu), s_pool + p + 8, n);
+        p += 8 + n;
+    }
+}
+
 /* Called for a callee reached while the original runs: from the callee
  * trampolines below, and from ra_native_enter for callees that are native
  * ports themselves. Returns 1 when it ran (and recorded) the callee's
@@ -187,7 +210,7 @@ static void put_delta(const uint8_t *before, const uint8_t *after, uint32_t size
 int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
 {
     if (s_mode != MODE_RECORD || s_depth > 0) return 0;
-    if (s_ncalls >= RA_CALLREC_MAX_CALLS) {
+    if (s_ncalls >= RA_CALLREC_MAX_CALLS || s_overflow) {
         s_overflow = 1;
         /* Not compared: give the game its interrupts back for the rest of
          * the call, so an unrecorded callee's critical section stands. */
@@ -204,7 +227,10 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     r->site_ra = cpu->gpr[31];
     for (int i = 0; i < 4; i++) r->a[i] = cpu->gpr[4 + i];
     r->sp = cpu->gpr[29];
-    memcpy(r->ram, g_psx_ram, RA_RAM_SIZE);
+    r->own_off = s_pool_used;
+    put_delta(s_cur, g_psx_ram, RA_RAM_SIZE, 0u);
+    r->own_len = s_pool_used - r->own_off;
+    if (!s_overflow) apply_runs(r->own_off, r->own_len, s_cur, NULL);
     memcpy(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE);
     const uint64_t c0 = psx_cycle_count;
     if (s_hold) cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | s_ie;
@@ -221,9 +247,10 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     }
     r->cycles = (uint32_t)(psx_cycle_count - c0);
     r->delta_off = s_pool_used;
-    put_delta(r->ram, g_psx_ram, RA_RAM_SIZE, 0u);
+    put_delta(s_cur, g_psx_ram, RA_RAM_SIZE, 0u);
     put_delta(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE, 0x80000000u);
     r->delta_len = s_pool_used - r->delta_off;
+    if (!s_overflow) apply_runs(r->delta_off, r->delta_len, s_cur, NULL);
     memcpy(r->gpr, cpu->gpr, sizeof r->gpr);
     r->hi = cpu->hi;
     r->lo = cpu->lo;
@@ -326,7 +353,7 @@ static void check_boundary(int k, const CallRec *r)
 {
     for (int pass = 0; pass < 2; pass++) {
         const uint8_t *x = pass ? g_psx_scratchpad : g_psx_ram;
-        const uint8_t *y = pass ? r->scr : r->ram;
+        const uint8_t *y = pass ? r->scr : s_cur;
         const uint32_t size = pass ? RA_SCRATCH_SIZE : RA_RAM_SIZE;
         const uint32_t base = pass ? RA_SCRATCH_BASE : 0x80000000u;
         if (!memcmp(x, y, size)) continue;
@@ -372,17 +399,16 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
              ((cmp_mask & 4u) && r->a[2] != cpu->gpr[6]) || ((cmp_mask & 8u) && r->a[3] != cpu->gpr[7]))
         fail(k, "call arguments", target);
     else if (r->sp != cpu->gpr[29]) fail(k, "call $sp", cpu->gpr[29]);
-    else check_boundary(k, r);
+    /* s_cur becomes the original's RAM at this call (RA45). */
+    apply_runs(r->own_off, r->own_len, s_cur, NULL);
+    /* Negative control for the rebuilt RAM: a wrong byte before the last
+       call of a check that makes more than one. */
+    if (s_fault == 3 && k > 0 && k == s_ncalls - 1) g_psx_ram[0x1000] ^= 1u;
+    if (s_fail_call < 0) check_boundary(k, r);
     s_npending = 0;
     /* Apply the callee's recorded effect and registers. */
-    for (uint32_t p = r->delta_off; p < r->delta_off + r->delta_len;) {
-        uint32_t off, len;
-        memcpy(&off, s_pool + p, 4);
-        memcpy(&len, s_pool + p + 4, 4);
-        if (off & 0x80000000u) memcpy(g_psx_scratchpad + (off & 0x7FFFFFFFu), s_pool + p + 8, len);
-        else memcpy(g_psx_ram + off, s_pool + p + 8, len);
-        p += 8 + len;
-    }
+    apply_runs(r->delta_off, r->delta_len, g_psx_ram, g_psx_scratchpad);
+    apply_runs(r->delta_off, r->delta_len, s_cur, NULL);
     static const int k_caller_saved[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25 };
     for (size_t i = 0; i < sizeof k_caller_saved / sizeof k_caller_saved[0]; i++)
         cpu->gpr[k_caller_saved[i]] = r->gpr[k_caller_saved[i]];
@@ -437,6 +463,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     CPUState before = *cpu;
     memcpy(s_ram_s, g_psx_ram, RA_RAM_SIZE);
     memcpy(s_scr_s, g_psx_scratchpad, RA_SCRATCH_SIZE);
+    memcpy(s_cur, s_ram_s, RA_RAM_SIZE);
 
     /* 2. Record the original. */
     s_mode = MODE_RECORD;
@@ -485,6 +512,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     *cpu = before;
     s_dead_hi = before.gpr[29] + ((port->flags & RA_PORT_HOME) ? 16u : 0u);
     s_dead_lo = before.gpr[29] - port->dead_stack;
+    memcpy(s_cur, s_ram_s, RA_RAM_SIZE);
     s_next = 0;
     s_npending = 0;
     s_fail_call = -1;

@@ -112,11 +112,18 @@ sequenceDiagram
   decline unless a check is recording) and, when the callee is itself a
   native port, by `ra_native_enter`. Nested calls inside a callee are not
   recorded: they are part of its effect.
-- A check whose original makes more than 8 calls, or whose callees change
-  more than 1 MiB, is skipped (`check_skipped`); the original still stands.
+- The RAM at a call is recorded as the bytes the original's own code
+  changed since the previous call (or since the entry), and rebuilt from
+  them for the compare (RA45; before, each call kept a full RAM copy, which
+  limited a check to 8 calls). A check whose original makes more than 1024
+  calls, or whose recorded changes exceed 8 MiB, is skipped
+  (`check_skipped`); the original still stands.
 - Negative controls: `--fault` (`RA_NATIVE_CHECK_FAULT=1`) flips the native
   `$v0`; `RA_NATIVE_CHECK_FAULT=2` alters the first call's `$a1` as the
-  checker sees it, exercising the boundary compare.
+  checker sees it, exercising the boundary compare;
+  `RA_NATIVE_CHECK_FAULT=3` changes a RAM byte (`0x80001000`) before the
+  last call of a check that makes two or more, exercising the rebuilt RAM
+  at a later call.
 - The report adds per port `calls_recorded`, `check_skipped` and
   `original_cycles.self_avg` (the original's cycles minus its callees':
   the port's credit), and a `callees` list: recorded calls, and for each

@@ -896,6 +896,51 @@ reaches their allocation path. Open: menus `0x80070ADC` (argument
 registers), race `0x8007A25C` (unreached), calls the checker skips (more
 than `RA_CALLREC_MAX_CALLS` guest calls).
 
+## RA45 - Checks of calls that make many guest calls (RA44 follow-up)
+
+Status: Review (2026-12-10).
+
+The checker (`callrec.c`) skipped a call whose original made more than 8
+guest calls (`RA_CALLREC_MAX_CALLS`): each record kept a full 2 MiB copy of
+RAM at its call. RA44 left `80019950` with 56 calls not compared and
+`8001AD28` with 242.
+
+Acceptance: those calls are compared with no divergence; every body that
+makes guest calls still matches on every checked call; the negative
+controls are caught, including one at a later call.
+
+### Change
+
+- A record keeps the RAM bytes the original's own code changed since the
+  previous call (or since the entry) instead of a RAM copy. Recording keeps
+  one running image (`s_cur`: the entry state, then after each callee);
+  the replay rebuilds the RAM the original had at each call from the same
+  changes and compares as before (outside the dead frame, named argument
+  spans inside it). The scratchpad copy per call (1 KiB) stays.
+- `RA_CALLREC_MAX_CALLS` 8 -> 1024, the change pool 1 MiB -> 8 MiB (both
+  per check). Memory: three 2 MiB buffers and the pool, where 8 records
+  needed 16 MiB. A record that overflowed stops recording at once.
+- `RA_NATIVE_CHECK_FAULT=3`: a wrong RAM byte (`0x80001000`) before the
+  last call of a check with two or more calls, a negative control for the
+  rebuilt RAM.
+
+### Results
+
+Build host tests 5 / 5. The 25 ports that make guest calls (`RA_NATIVE`
+listing them, including the opt-in `800195B4` and `80019698`),
+`RA_NATIVE_CHECK=1`, every call checked:
+
+| Run | Result |
+| --- | --- |
+| DEMO0..2, race, menu tour, ending tour | DEMO0..2 in their recorded digests, race and tours finished, 0 dropped; every check matched, 0 diverged, 0 skipped (`8001FE40`: 2 abandoned at its real thread switches, as in RA43) |
+| compared that were skipped | `80019950` 141 / 141 (RA44: 85, 56 not compared), `8001AD28` 348 / 348 (RA44: 106, 242 not compared); 362,483 guest calls recorded over 251,588 checks |
+| `--fault` (race, DEMO2, menu tour) | caught on every checked call of every port |
+| `RA_NATIVE_CHECK_FAULT=3` (race, DEMO2, menu tour) | caught as `RAM at call` at `0x80001000` at a call index of 1 or more; checks of calls with fewer than two guest calls stay clean (`800195B4`, `80019698`, `8001B444`, `SteerOscillate`: 0 diverged), ports that always make several are caught on every check (`CarMoveStep` 6,664 / 6,664 on the tour) |
+
+A check of every port at once (pure ones too) does not finish a demo in
+30 minutes (`DecompMain80023264` alone is called 2.1 million times in
+DEMO0); the runs above check the ports with guest calls.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
