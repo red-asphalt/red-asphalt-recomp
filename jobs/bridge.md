@@ -804,7 +804,7 @@ analysis to shrink records (`80019950` and three more bodies), and the
 
 ## RA44 - Smaller resume records and $v0 through callee writes (RA43 follow-up)
 
-Status: Review (2026-12-09).
+Status: Done (2026-12-09). User accepted.
 
 The two RA43 follow-ups: bodies whose resume record did not fit their frame
 (main `0x80019950`, menus `0x80070ADC`, race `0x80061210`, `0x8007A25C`)
@@ -877,6 +877,8 @@ it. Credits from the check runs (weighted `self_avg`).
 | `--fault` (race, DEMO2, menu tour) | caught on every checked call: `800195B4` 3,430, `80019698` 1,960, `80061210` 1,073, `8001AD28` 66, `80019950` 50, `80063628` 2 |
 | the six + defaults, checks off | DEMO0..2 in their recorded digests, race and tours finished, 0 declined, 0 dropped |
 | the six + defaults, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, race and tours finished, 0 dropped; forced resumes `80019950` 1,769 (all three points), `80061210` 2,668 (first point), and the RA43 bodies as before (`8001947C` 238,697, `800194C8` 51,636, `8001FE40` 2 plus 2 real switches) |
+| after `thunk_gen.py accept` (the four on by default), default settings | DEMO0..2 in their recorded digests (a real switch of `8001FE40` resumed in DEMO0 and DEMO2), race and tours finished, 0 declined, 0 dropped; calls `80019950` 141, `8001AD28` 1,005, `80063628` 3, `80061210` 3,234 |
+| the same, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, race and tours finished, 0 dropped; forced resumes `80019950` 1,769 (all three points), `80061210` 2,533 |
 
 `800195B4` and `80019698` reach their switching call only when the
 coordinate block has no parameter block yet (`[h + 0x44] == 0`, the
@@ -884,6 +886,15 @@ allocation); no scenario takes that path (0 calls at their resume sites),
 so the forced run cannot exercise their resume path and AGENTS.md rule 4
 (a nonzero forced count) is not met: they stay opt-in. `80061210`'s second
 point (`0x8006135C`, nothing live) is not reached either; its first is.
+
+### Status (2026-12-09): Done
+
+User accepted. Main `0x80019950`, `0x8001AD28`, menus `0x80063628` and
+race `0x80061210` are pinned (`thunk_gen.py accept`) and on by default in
+Modernized. `0x800195B4` and `0x80019698` stay opt-in until a scenario
+reaches their allocation path. Open: menus `0x80070ADC` (argument
+registers), race `0x8007A25C` (unreached), calls the checker skips (more
+than `RA_CALLREC_MAX_CALLS` guest calls).
 
 ## RA14 - Impure port validation
 

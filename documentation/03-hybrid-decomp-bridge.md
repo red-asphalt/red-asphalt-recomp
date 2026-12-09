@@ -258,7 +258,7 @@ Wired: 29 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
-`0x80061210`, opt-in until accepted). Checked results are in
+`0x80061210`; `0x800195B4` and `0x80019698` are opt-in, the rest accepted). Checked results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
 
 On by default (RA40). A body is on by default in Modernized once it is

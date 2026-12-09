@@ -32,8 +32,11 @@
 # RA44: a record holds only the variables live after its call, and a call
 # kills the registers its callee writes on every path (decomp_asm), which
 # brought main 0x80019950, 0x800195B4, 0x80019698, 0x8001AD28, menus
-# 0x80063628 and race 0x80061210 in (opt-in until accepted; credits from the
-# RA44 checks). Race 0x8007A25C passes too but no scenario reaches it.
+# 0x80063628 and race 0x80061210 in (credits from the RA44 checks);
+# 0x80019950, 0x8001AD28, menus 0x80063628 and race 0x80061210 are accepted,
+# 0x800195B4 and 0x80019698 stay opt-in (no scenario reaches their resume
+# point, so the forced resume run cannot test it). Race 0x8007A25C passes
+# too but no scenario reaches it.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -52,6 +55,7 @@ accepted = "83A3815ACB6FF607"
 file = "main/main_80019950.c"
 name = "DecompMain80019950"
 credit = 3950
+accepted = "3E9793B29BCC250B"
 
 [[body]]
 file = "main/main_8001A59C.c"
@@ -122,6 +126,7 @@ credit = 58
 file = "models/main_8001AD28.c"
 name = "DecompMain8001AD28"
 credit = 6650
+accepted = "2550F07C67C5968C"
 
 [[body]]
 file = "models/main_8001AFB0.c"
@@ -140,6 +145,7 @@ accepted = "F349C51745FB0A11"
 file = "menus/menus_80063628.c"
 name = "DecompMenus80063628"
 credit = 81
+accepted = "8DF1A8A0C75B4539"
 
 # ---- race ---------------------------------------------------------------------
 [[body]]
@@ -158,6 +164,7 @@ accepted = "AED0EB4157F4353C"
 file = "race/race_80061210.c"
 name = "DecompRace80061210"
 credit = 90
+accepted = "BCEA76250AF984B9"
 
 [[body]]
 file = "race/race_80062078.c"
