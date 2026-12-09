@@ -2,7 +2,8 @@
 """thunk_gen.py and decomp_asm.py (RA38): register liveness, call sites and
 argument origins on synthetic listings; the analysis of the RA37 pilot body
 against its hand-traced thunks and the generated outputs being current
-(both skipped without the decomp checkout).
+(both skipped without the decomp checkout). resume_xform.py (RA43, RA44):
+the transform, its refusals and the record liveness on synthetic bodies.
 
   python recomp/tests/tools/test_thunk_gen.py
 """
@@ -275,12 +276,31 @@ class Decomp(unittest.TestCase):
         self.assertIn("ChangeThread", by[0x8001FE9C].hazard)
         self.assertFalse(by[0x8001FE64].resume)
         self.assertEqual([v.name for v in a.plan.vars], ["voice"])
+        self.assertEqual(a.plan.live[1], [])            # RA44: voice is dead after the call
         self.assertEqual((a.rec_off, a.home), (0, False))
 
-    def test_record_that_does_not_fit_is_refused(self):
+    def test_record_holds_only_live_variables(self):
+        # RA44: 18 variables (84 bytes) did not fit the 72-byte frame; the
+        # loop's call spills only the 10 read after it (52 bytes).
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_80019950.c"))
-        self.assertFalse(a.ok)
-        self.assertTrue(any("record needs 84 bytes" in e for e in a.errors), a.errors)
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.plan.record_words, 10)
+        self.assertEqual(sorted(v.name for v in a.plan.live[2]),
+                         sorted(["src", "out", "owner", "flag", "n", "ins", "csz", "s3", "s7", "i"]))
+
+    def test_v0_dead_through_callers_in_every_overlay(self):
+        # RA44: main 0x80019698 is called only from menus (CALLERS: a main
+        # body's callers include the menus overlay); one caller reads $v0
+        # after a library call (0x80038EE4, no glabel) that writes it on
+        # every path, so the body's own $v0 is dead.
+        P = tg.program("menus")
+        self.assertIn(V0, P.callee_writes(0x80038EE4))
+        self.assertNotIn(V0, P.callee_live(0x80038EE4))
+        b = tg.Body(DECOMP / "src_nonmatching" / "models" / "main_80019698.c")
+        self.assertTrue(tg.v0_dead(b))
+        a = tg.Analysis(b)
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.v0, ("dead",))
 
 
 class ResumeXform(unittest.TestCase):
@@ -298,8 +318,60 @@ class ResumeXform(unittest.TestCase):
         out = rx.rewrite(self.HEAD + src, pl, {}, {"func_80000100": "void"})
         self.assertIn("ra_dbody_rsave(1u, (const unsigned int[]){ (unsigned int)(a), (unsigned int)(i) }, 2u); "
                       "func_80000100(i); ra_resume_1: ;", out)
-        self.assertIn("case 1u:\n                goto ra_resume_1;", out)
+        self.assertIn("case 1u:\n                a = (psx_u32)ra_dbody_rvar(0u);\n"
+                      "                i = (psx_u32)ra_dbody_rvar(1u);\n                goto ra_resume_1;", out)
         self.assertLess(out.index("psx_u32 i;"), out.index("ra_dbody_resume_point"))
+
+    def live(self, body):
+        pl = self.plan(body)
+        return {n: [v.name for v in vs] for n, vs in pl.live.items()}
+
+    def test_liveness(self):
+        # RA44: a point spills only what is read after its call before
+        # being written.
+        cases = {
+            # written after the call before any read: not spilled
+            "{\n    psx_u32 b;\n    b = a;\n    func_80000100(b);\n    b = 2u;\n    psx_w32(1u, b, 0u);\n}\n": [],
+            # read after the call
+            "{\n    psx_u32 b;\n    b = a;\n    func_80000100(0u);\n    psx_w32(1u, b, 0u);\n}\n": ["b"],
+            # the assigned variable of `x = f()` is written by the call's result
+            "{\n    a = func_80000100(a);\n    psx_w32(1u, a, 0u);\n}\n": [],
+            # read later in the same statement
+            "{\n    psx_w32(1u, a, func_80000100(0u));\n}\n": ["a"],
+            # loop-carried through the condition and the step
+            "{\n    psx_u32 i;\n    for (i = 0u; i < 4u; i++)\n        func_80000100(i);\n}\n": ["i"],
+            # read on one branch only, and through a while loop's back edge
+            "{\n    psx_u32 b, c;\n    b = a; c = 1u;\n    while (c) {\n        func_80000100(0u);\n"
+            "        if (a) c = b; else c = 0u;\n    }\n}\n": ["a", "b"],
+            # after a break the loop's own variables are dead
+            "{\n    psx_u32 i;\n    for (i = 0u; i < 4u; i++) {\n        func_80000100(0u);\n"
+            "        break;\n    }\n    psx_w32(1u, a, 0u);\n}\n": ["a"],
+            # a continue goes to the step, which reads i
+            "{\n    psx_u32 i;\n    for (i = 0u; i < 4u; i++) {\n        func_80000100(0u);\n"
+            "        continue;\n    }\n}\n": ["i"],
+            # do-while: the condition after the body
+            "{\n    psx_u32 b;\n    b = 1u;\n    do {\n        func_80000100(0u);\n    } while (b);\n}\n": ["b"],
+            # a return reads only its own expression
+            "{\n    psx_u32 b;\n    b = a;\n    func_80000100(0u);\n    return;\n    psx_w32(1u, b, 0u);\n}\n": [],
+            # a compound assignment reads its variable
+            "{\n    func_80000100(0u);\n    a += 1u;\n    psx_w32(1u, 0u, a);\n}\n": ["a"],
+            # an address taken: live everywhere
+            "{\n    psx_u32 b;\n    b = 1u;\n    func_80000100(0u);\n    b = 2u;\n    g(&b);\n}\n": ["b"],
+        }
+        for src, want in cases.items():
+            self.assertEqual(self.live(src), {1: want}, src)
+
+    def test_record_per_point(self):
+        src = ("{\n    psx_u32 b;\n    b = a;\n    func_80000100(0u);\n    psx_w32(1u, b, 0u);\n"
+               "    func_80000100(0u);\n}\n")
+        pl = self.plan(src)
+        self.assertEqual({n: [v.name for v in vs] for n, vs in pl.live.items()}, {1: ["b"], 2: []})
+        self.assertEqual(pl.record_words, 1)
+        out = rx.rewrite(self.HEAD + src, pl, {}, {"func_80000100": "void"})
+        self.assertIn("ra_dbody_rsave(2u, 0, 0u);", out)
+        self.assertIn("case 1u:\n                b = (psx_u32)ra_dbody_rvar(0u);\n                goto ra_resume_1;",
+                      out)
+        self.assertIn("case 2u:\n                goto ra_resume_2;", out)
 
     def test_call_lifted_out_of_a_store(self):
         src = "{\n    if (a)\n        psx_w32(1u, a + 4u, func_80000100(a));\n}\n"

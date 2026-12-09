@@ -802,6 +802,89 @@ body, a run with `RA_RESUME_FORCE=1` that ends the demos in their digests
 analysis to shrink records (`80019950` and three more bodies), and the
 `$v0` blocker of `800195B4` / `80019698`.
 
+## RA44 - Smaller resume records and $v0 through callee writes (RA43 follow-up)
+
+Status: Review (2026-12-09).
+
+The two RA43 follow-ups: bodies whose resume record did not fit their frame
+(main `0x80019950`, menus `0x80070ADC`, race `0x80061210`, `0x8007A25C`)
+and bodies whose `$v0` at the return a caller might read (main
+`0x800195B4`, `0x80019698`).
+
+Acceptance: `thunk_gen.py report` accepts them where the analysis proves
+it; every newly wired body passes the AGENTS.md rule for decomp body ports
+(checks on every call, the negative control, checks off with the demo
+digests kept, and the forced resume run for a resumable body).
+
+### Record liveness
+
+`resume_xform.py` spilled every parameter and local at each resume point.
+Now a point spills only the variables live after its call: read on some
+path before being written, by a backward pass over the statement tree
+(compound, if, while, do, for, return, break, continue; the subset admits
+no goto or switch, so the pass is exact up to expressions). An expression
+statement `x = ...` writes `x` after reading its right side; every other
+mention of a variable is a read; a variable whose address is taken stays
+live everywhere. The record is per point (`ra_dbody_rsave` with that
+point's variables, a reload per `case`), sized by the largest.
+
+| Body | Before | Now |
+| --- | --- | --- |
+| main `80019950` | 84 bytes (18 variables), frame 72: refused | 52 bytes (10 live at the loop's allocation) |
+| race `80061210` | 64 bytes, frame 56: refused | 16 bytes (`node` at its first point, nothing at its second) |
+| race `8007A25C` | 72 bytes, frame 40: refused | 12 bytes (nothing live) |
+| menus `80070ADC` | 84 bytes, frame 48: refused | fits; still blocked by argument registers it cannot reproduce |
+| main `8001FE40`, `8001947C`, `800194C8` (RA43) | 16, 20, 24 bytes | 12, 16, 12 bytes |
+
+### $v0 through callee writes
+
+`decomp_asm.Program.liveness` let a call kill nothing (a callee may leave
+a register as it found it), so `$v0` stayed live through every later call
+and few `$v0` values were provably dead. Now:
+
+- `callee_writes`: the tracked registers a function writes on every path
+  to its return, through its own calls (a forward must-analysis; empty
+  for recursion, a jump table or a BIOS vector). A call kills them.
+- Library code listed without a `glabel` is followed from its address to
+  the `jr $ra` that ends it (the RA39 `_raw_body`) for both callee reads
+  and callee writes, instead of counting as "reads everything". The menus
+  caller of `0x80019698` reads `$v0` only after calling such a function
+  (`0x80038EE4`), which writes it.
+- `thunk_gen.v0_dead`: a main function's callers are searched in main and
+  in both overlays. Before, a main body's check looked only at main and
+  race (`UNITS["main"]`), so `0x800195B4`, called only from menus, found
+  no call and was refused; the same gap meant a "dead" verdict for a main
+  body never looked at menus callers. No body changed from accepted to
+  refused with the wider search.
+
+`thunk_gen.py report`: 40 of 76 bodies (33 before). Newly accepted by the
+tool: main `80019950`, `800195B4`, `80019698`, `8001AD28` (not resumable;
+its `$v0` was the only blocker), menus `80063628` (same), race `80061210`,
+`8007A25C`. The generated code of the bodies already wired changed only in
+the smaller records. Tool tests: 23 (liveness cases, per-point records,
+`80019950`'s live set, the `$v0` verdict of `80019698`).
+
+### Results
+
+Wired opt-in: `DecompMain80019950`, `DecompMain800195B4`,
+`DecompMain80019698`, `DecompMain8001AD28`, `DecompMenus80063628`,
+`DecompRace80061210`. Race `8007A25C` is not listed: no scenario reaches
+it. Credits from the check runs (weighted `self_avg`).
+
+| Run | Result |
+| --- | --- |
+| the six, `RA_NATIVE_CHECK=1` | `800195B4` 4,875 / 4,875 matched, `80019698` 2,706 / 2,706, `80061210` 2,395 / 2,395, `8001AD28` 106 / 106 (242 not compared), `80019950` 85 / 85 (56 not compared), `80063628` 3 / 3; demo digests unchanged. Not compared: calls that make more than the 8 guest calls a record holds (`RA_CALLREC_MAX_CALLS`) |
+| `--fault` (race, DEMO2, menu tour) | caught on every checked call: `800195B4` 3,430, `80019698` 1,960, `80061210` 1,073, `8001AD28` 66, `80019950` 50, `80063628` 2 |
+| the six + defaults, checks off | DEMO0..2 in their recorded digests, race and tours finished, 0 declined, 0 dropped |
+| the six + defaults, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, race and tours finished, 0 dropped; forced resumes `80019950` 1,769 (all three points), `80061210` 2,668 (first point), and the RA43 bodies as before (`8001947C` 238,697, `800194C8` 51,636, `8001FE40` 2 plus 2 real switches) |
+
+`800195B4` and `80019698` reach their switching call only when the
+coordinate block has no parameter block yet (`[h + 0x44] == 0`, the
+allocation); no scenario takes that path (0 calls at their resume sites),
+so the forced run cannot exercise their resume path and AGENTS.md rule 4
+(a nonzero forced count) is not met: they stay opt-in. `80061210`'s second
+point (`0x8006135C`, nothing live) is not reached either; its first is.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

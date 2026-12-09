@@ -145,13 +145,19 @@ address and word, symbol names in the operands). For a body it works out:
   because every earlier call boundary was equal).
 - What each callee reads: its live-in argument registers, through its own
   calls (an unknown callee, an indirect call or a jump table counts as all
-  four). A register the thunk cannot reproduce is left out of the
+  four). A call kills the registers its callee writes on every path to its
+  return (a forward must-analysis through the callee's own calls; RA44);
+  one the callee may leave as it found it stays live through the call.
+  Library code listed without a `glabel` is followed from its address to
+  the `jr $ra` that ends it. A register the thunk cannot reproduce is left out of the
   comparison only if the callee never reads it and it is not carried into
   a later call that reads it; otherwise the body is rejected.
 - `$v0` of a void body: reproduced the same way, or, where it cannot be,
   proven dead: every `jal` to the function is followed by code that writes
   `$v0` before reading it, and no other instruction or data word names the
-  function. The port is then `RA_PORT_V0_DEAD` and the checks skip `$v0`.
+  function. A main function's callers are searched in main and in both
+  overlays (race and menus share an address range, so they are separate
+  listings; RA44). The port is then `RA_PORT_V0_DEAD` and the checks skip `$v0`.
 - Pointers: a callee's pointer parameter gets the exact guest address back
   (`PSX_PTR` ring); a pointer result becomes a host pointer the body turns
   back with `PSX_RESULT_ADDR`; a `float` travels as its bit pattern.
@@ -163,7 +169,7 @@ callee with no listing, a body that passes its own local array to a callee
 (a host object; the original passes an address in its guest frame), a
 callee that can switch guest threads or run code the tool cannot follow
 (below), and the cases above. `thunk_gen.py report` lists every body with
-its reasons; at the time of writing it accepts 33 of 76 (RA43: a call that
+its reasons; at the time of writing it accepts 40 of 76 (RA43: a call that
 can switch threads becomes a resume point, below).
 
 Thread switches (RA39). The framework's HLE thread scheduler keeps a guest
@@ -202,10 +208,12 @@ afterwards is on the host stack. For a body whose callee can switch,
 - The body's C is transformed at build time (`thunk_gen.py transform`,
   `tools/local/resume_xform.py`; the copy is decomp code, written to the
   build directory and never committed). Right before each such call it
-  spills every parameter and local to a record (`ra_dbody_rsave`); a label
-  follows the call, and a block at the top of the body reloads the
-  variables and jumps to that label when the runtime hands it a resume
-  point. A call used inside a larger statement (`psx_w32(..., f(h))`) is
+  spills the parameters and locals live after the call to a record
+  (`ra_dbody_rsave`; RA44: read on some path before being written, by a
+  backward pass over the statement tree, so the record is per point); a
+  label follows the call, and a block at the top of the body reloads that
+  point's variables and jumps to the label when the runtime hands it a
+  resume point. A call used inside a larger statement (`psx_w32(..., f(h))`) is
   lifted into a temporary first.
 - The record lives in guest RAM, in the original's own frame at the
   lowered `$sp`: a tag (`0x52413433 ^ record ^ site`), the entry `$ra`, the
@@ -229,9 +237,9 @@ refuses the rest with a reason (`thunk_gen.py report`): declarations at the
 top, integer scalar variables, no `switch` / `goto`, a switching call only
 in an expression statement or a return and never in a condition, and
 nothing else with an effect in that statement. A record that does not fit
-the frame is refused too (main `0x80019950`, menus `0x80070ADC`, race
-`0x80061210`, `0x8007A25C`: it spills every variable; a liveness analysis
-would shrink it).
+the frame is refused too (with the liveness of RA44 none of the current
+bodies hits this; main `0x80019950` spills 10 of its 18 variables, 52
+bytes in its 72-byte frame).
 
 The same escape used to leave the function-override layer's active marker
 set (its restore runs after the override returns, which a long jump
@@ -246,9 +254,11 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 23 bodies (every accepted body the coverage scenarios reach, except
+Wired: 29 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
-`0x8001FE40`, `0x8001947C` and `0x800194C8`). Checked results are in
+`0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
+`0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
+`0x80061210`, opt-in until accepted). Checked results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
 
 On by default (RA40). A body is on by default in Modernized once it is

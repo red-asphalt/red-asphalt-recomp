@@ -260,6 +260,32 @@ def program(unit):
     return _programs[unit]
 
 
+# The programs whose code can call a function of a unit: a main function is
+# called from main and from both overlays (race and menus share an address
+# range, so they are separate programs); an overlay's only from itself and
+# main, which its own program lists.
+CALLERS = {"main": ["main", "menus"], "race": ["race"], "menus": ["menus"]}
+
+
+def v0_dead(b):
+    """True when no caller in any program that can reach the body reads its
+    $v0 (decomp_asm.Program.v0_dead_after_calls over each of them; a program
+    with no call to it is no evidence either way, but at least one call must
+    exist and nothing may name the function otherwise)."""
+    data, found = data_words(), False
+    for u in CALLERS[b.unit]:
+        P = program(u)
+        jals, other = P.references(b.addr)
+        if other or f"func_{b.addr:08X}" in data:
+            return False
+        if not jals:
+            continue
+        if not P.v0_dead_after_calls(b.addr, data):
+            return False
+        found = True
+    return found
+
+
 class Site:
     def __init__(self, k, ins):
         self.k = k
@@ -401,9 +427,10 @@ class Analysis:
             if st:
                 self.rec_off = 16
         room = self.frame + (16 if self.home else 0) - self.rec_off
-        need = 12 + 4 * len(pl.vars)
+        need = 12 + 4 * pl.record_words
         if need > room:
-            self.errors.append(f"not resumable: the record needs {need} bytes ({len(pl.vars)} variables), "
+            self.errors.append(f"not resumable: the record needs {need} bytes ({pl.record_words} live "
+                               f"variables of {len(pl.vars)}), "
                                f"the frame has {room}")
             return
         self.plan = pl
@@ -472,7 +499,7 @@ class Analysis:
                                       b.callees[by_k[k].name].ret.void for kind, k in o):
                 v = ("unres", "carried from an unresolved call")
             if v[0] == "unres":
-                if P.v0_dead_after_calls(b.addr, data_words()):
+                if v0_dead(b):
                     v = ("dead",)
                 else:
                     self.errors.append(f"$v0 at the return is not reproducible ({v[1]}) and a caller "
@@ -518,7 +545,7 @@ def report(paths):
                 print(f"    $v0 at return: {fmt_reg(a.v0)}")
             if a.plan:
                 pts = ", ".join(f"0x{s.addr:08X}" for s in a.sites if s.resume)
-                print(f"    resumable (RA43): resume points at {pts}; record of {12 + 4 * len(a.plan.vars)} "
+                print(f"    resumable (RA43): resume points at {pts}; record of {12 + 4 * a.plan.record_words} "
                       f"bytes at $sp+0x{a.rec_off:X}{' (also the argument home area)' if a.home else ''}")
     print(f"{n_ok} of {len(paths)} bodies can be wired")
 

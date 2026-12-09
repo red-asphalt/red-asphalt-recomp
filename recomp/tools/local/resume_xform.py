@@ -7,9 +7,10 @@ site through the dispatcher, where a resume override continues the body
 time, from the decomp checkout (the output is decomp code and is never
 committed):
 
-  * every parameter and local is spilled to the record in guest RAM right
-    before each call that can switch (ra_dbody_rsave), and a resume label
-    follows the call;
+  * the parameters and locals live after each call that can switch (read
+    on some path before being written; a backward pass over the statement
+    tree) are spilled to the record in guest RAM right before the call
+    (ra_dbody_rsave), and a resume label follows the call;
   * a block at the top of the body asks the runtime for a resume point
     (ra_dbody_resume_point); when there is one it reloads the variables
     from the record and jumps to that label, with the call's result taken
@@ -253,7 +254,8 @@ def param_vars(params: str):
 
 @dataclass
 class Plan:
-    """What the transform found: the variables spilled and the resume points."""
+    """What the transform found: the variables and the resume points, with
+    the variables each point spills (those live after its call)."""
     vars: list
     points: list
     fn_start: int                 # offset of the definition in the text
@@ -261,6 +263,130 @@ class Plan:
     close_brace: int              # offset of the body's '}'
     after_decls: int              # offset where the resume block goes
     toks: list
+    live: dict = field(default_factory=dict)    # point n -> [Var] spilled there
+
+    @property
+    def record_words(self):
+        """Variable words of the largest record (the record is per point)."""
+        return max((len(v) for v in self.live.values()), default=0)
+
+
+# ---- liveness -----------------------------------------------------------------
+# A point spills only the variables live after its call: read on some path
+# before being written. Statements are the structured subset the parser
+# accepts (no goto / switch / labels), so a backward pass over the tree is
+# exact up to expressions: an expression statement `x = ...` writes x after
+# reading its right side; any other mention of a variable is a read
+# (`x += 1`, `x++`, `f(x = y)` read x too, which only keeps it longer).
+# A variable whose address is taken (`&x`) is live everywhere.
+
+def _uses(toks, lo, hi, names):
+    return {toks[j].text for j in range(lo, hi)
+            if toks[j].kind == "id" and toks[j].text in names and
+            not (j > lo and toks[j - 1].text in (".", "->"))}
+
+
+def _lead(toks, lo, hi, names):
+    """The variable `x` of an expression `x = ...` in [lo, hi), else None."""
+    if hi - lo >= 3 and toks[lo].kind == "id" and toks[lo].text in names and toks[lo + 1].text == "=":
+        return toks[lo].text
+    return None
+
+
+class _Liveness:
+    def __init__(self, toks, names):
+        self.toks, self.names = toks, set(names)
+        self.out = {}                       # id(stmt) -> live after it
+
+    def expr(self, lo, hi, out):
+        x = _lead(self.toks, lo, hi, self.names)
+        if x is not None:
+            return (out - {x}) | _uses(self.toks, lo + 2, hi, self.names)
+        return out | _uses(self.toks, lo, hi, self.names)
+
+    def stmt(self, s, out, brk, cont):
+        self.out[id(s)] = out
+        k = s.kind
+        if k == "compound":
+            for kid in reversed(s.kids):
+                out = self.stmt(kid, out, brk, cont)
+            return out
+        if k in ("empty", "decl"):
+            return out
+        if k == "expr":
+            return self.expr(s.exprs[0][1], s.exprs[0][2], out)
+        if k == "return":
+            return _uses(self.toks, s.exprs[0][1], s.exprs[0][2], self.names)
+        if k == "jump":
+            return brk if self.toks[s.first].text == "break" else cont
+        if k == "if":
+            c = _uses(self.toks, s.exprs[0][1], s.exprs[0][2], self.names)
+            t = self.stmt(s.kids[0], out, brk, cont)
+            e = self.stmt(s.kids[1], out, brk, cont) if len(s.kids) > 1 else out
+            return c | t | e
+        if k == "while":
+            c = _uses(self.toks, s.exprs[0][1], s.exprs[0][2], self.names)
+            head = c | out                  # live before the condition
+            while True:
+                b = self.stmt(s.kids[0], head, out, head)
+                new = c | out | b
+                if new == head:
+                    return head
+                head = new
+        if k == "do":
+            c = _uses(self.toks, s.exprs[0][1], s.exprs[0][2], self.names)
+            head = c | out
+            while True:
+                b = self.stmt(s.kids[0], head, out, head)
+                new = c | out | b
+                if new == head:
+                    return b
+                head = new
+        if k == "for":
+            (_, ilo, ihi), (_, clo, chi), (_, slo, shi) = s.exprs
+            c = _uses(self.toks, clo, chi, self.names)
+            leave = out if chi > clo else set()     # for (;;) leaves only by break
+            head = c | leave
+            while True:
+                step = self.expr(slo, shi, head)
+                b = self.stmt(s.kids[0], step, out, step)
+                new = c | leave | b
+                if new == head:
+                    return self.expr(ilo, ihi, head)
+                head = new
+        raise Refused(f"liveness: unexpected statement {k}")
+
+
+def _address_taken(toks, names):
+    out = set()
+    for j in range(1, len(toks)):
+        if toks[j].text in names and toks[j - 1].text == "&" and \
+                (j < 2 or toks[j - 2].kind == "op" and toks[j - 2].text not in (")", "]")):
+            out.add(toks[j].text)
+    return out
+
+
+def point_live(toks, body, points, vars_):
+    """point n -> the variables (in declaration order) live after its call."""
+    names = [v.name for v in vars_]
+    lv = _Liveness(toks, names)
+    lv.stmt(body, set(), set(), set())
+    addr = _address_taken(toks, set(names))
+    out = {}
+    for pt in points:
+        s = pt.stmt
+        _, a, b = pt.call
+        lo, hi = s.exprs[0][1], s.exprs[0][2]
+        x = _lead(toks, lo, hi, set(names)) if s.kind == "expr" else None
+        start = lo + 2 if x is not None else lo
+        rest = _uses(toks, start, a, lv.names) | _uses(toks, b + 1, hi, lv.names)
+        if s.kind == "return":
+            live = rest
+        else:
+            live = rest | (lv.out[id(s)] - ({x} if x else set()))
+        live |= addr
+        out[pt.n] = [v for v in vars_ if v.name in live]
+    return out
 
 
 def plan(text: str, fn_name: str, hazardous: set[str]) -> Plan:
@@ -331,15 +457,15 @@ def plan(text: str, fn_name: str, hazardous: set[str]) -> Plan:
             points.append(Point(len(points) + 1, call[0], s, call))
     if not points:
         raise Refused("no call that can switch threads in the C")
-    return Plan(params + locals_, points, m.start(), ob, cb, after_decls, toks)
+    vars_ = params + locals_
+    return Plan(vars_, points, m.start(), ob, cb, after_decls, toks,
+                point_live(toks, body, points, vars_))
 
 
 def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, str]) -> str:
     """The body with resume points. ret_types: callee name -> its C return
     type text; ret_kind: 'void' | 'pointer' | 'signed' | 'unsigned'."""
     toks = pl.toks
-    vars_ = pl.vars
-    spill = ", ".join(f"(unsigned int)({v.name})" for v in vars_)
     edits = []                      # (start, end, replacement)
     temps = []
     for pt in pl.points:
@@ -348,7 +474,12 @@ def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, 
         lo, hi = s.exprs[0][1], s.exprs[0][2]
         stmt_start, stmt_end = toks[s.first].start, toks[s.last].end
         call_txt = text[toks[a].start:toks[b].end]
-        save = f"ra_dbody_rsave({pt.n}u, (const unsigned int[]){{ {spill} }}, {len(vars_)}u);"
+        live = pl.live[pt.n]
+        if live:
+            spill = ", ".join(f"(unsigned int)({v.name})" for v in live)
+            save = f"ra_dbody_rsave({pt.n}u, (const unsigned int[]){{ {spill} }}, {len(live)}u);"
+        else:
+            save = f"ra_dbody_rsave({pt.n}u, 0, 0u);"
         whole = (a == lo and b == hi - 1 and s.kind == "expr")
         if whole:
             new = f"{{ {save} {call_txt}; ra_resume_{pt.n}: ; }}"
@@ -366,11 +497,11 @@ def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, 
     lines.append("    {")
     lines.append("        const unsigned int ra_rp_ = ra_dbody_resume_point();")
     lines.append("        if (ra_rp_) {")
-    for i, v in enumerate(vars_):
-        lines.append(f"            {v.name} = ({v.ctype})ra_dbody_rvar({i}u);")
     lines.append("            switch (ra_rp_) {")
     for pt in pl.points:
         lines.append(f"            case {pt.n}u:")
+        for i, v in enumerate(pl.live[pt.n]):
+            lines.append(f"                {v.name} = ({v.ctype})ra_dbody_rvar({i}u);")
         tmp = next((t for t in temps if t[0] == f"ra_rt_{pt.n}"), None)
         if tmp:
             k = ret_kind[pt.call[0]]

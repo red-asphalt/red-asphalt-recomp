@@ -219,6 +219,7 @@ class Program:
 
     def __init__(self, asm_root: Path, units):
         self.funcs, self.unit_of, self._live, self._flow = {}, {}, {}, {}
+        self._writes = {}
         self._root, self._units = asm_root, list(units)
         for u in units:
             for a, v in load_unit(asm_root, u).items():
@@ -239,15 +240,34 @@ class Program:
 
     def flow(self, a) -> Flow:
         if a not in self._flow:
-            self._flow[a] = Flow(self.funcs[a])
+            self._flow[a] = Flow(self.funcs[a] if a in self.funcs else self._raw_listing(a))
         return self._flow[a]
+
+    def _raw_listing(self, a):
+        """Library code without a glabel (_raw_body), when it ends in a
+        `jr $ra`; KeyError otherwise (nothing can be said about it)."""
+        raw = self._raw_body(a)
+        if len(raw) < 2 or not is_jr_ra(raw[-2]):
+            raise KeyError(a)
+        return raw
+
+    def known(self, a):
+        """A function the analyses can follow: listed, or library code
+        whose end is found."""
+        if a in self.funcs or a in self._flow:
+            return True
+        try:
+            self.flow(a)
+            return True
+        except KeyError:
+            return False
 
     def callee_live(self, target, _stack=()):
         """Tracked registers ($v0, $a0-$a3) the function reads before
         writing them, through its own calls."""
         if target in self._live:
             return self._live[target]
-        if target not in self.funcs:
+        if not self.known(target):
             return ALL_TRACKED
         if target in _stack:
             return frozenset()          # recursion: what the outer pass finds
@@ -255,10 +275,68 @@ class Program:
         self._live[target] = r
         return r
 
+    def callee_writes(self, target, _stack=()):
+        """Tracked registers the function writes on every path from its entry
+        to its return, through its own calls (a forward must-analysis). Empty
+        when that cannot be shown: recursion, a jump through a register other
+        than $ra (a jump table, a BIOS vector), library code without a glabel
+        whose end (_raw_body) is not a `jr $ra`."""
+        if target in self._writes:
+            return self._writes[target]
+        if target in _stack:
+            return frozenset()
+        stack = _stack + (target,)
+        if not self.known(target):
+            self._writes[target] = frozenset()
+            return frozenset()
+        fl = self.flow(target)
+        ins = fl.ins
+        n = len(ins)
+        if not n or fl.unknown:
+            self._writes[target] = frozenset()
+            return frozenset()
+        top = None                          # not reached yet
+        state = [top] * n                   # written after instruction k
+        changed = True
+        while changed:
+            changed = False
+            for k in range(n):
+                if k == 0:
+                    w = frozenset()
+                else:
+                    w = top
+                    for p in fl.preds[k]:
+                        if state[p] is not top:
+                            w = state[p] if w is top else w & state[p]
+                    if w is top:
+                        continue
+                u, d = uses_defs(ins[k])
+                w = w | (frozenset(d) & ALL_TRACKED)
+                c = fl.call_before(k)
+                if c is not None:
+                    w = w | self.callee_writes(branch_target(ins[c]), stack)
+                if state[k] != w:
+                    state[k] = w
+                    changed = True
+        ends = []
+        for k in range(n):
+            if state[k] is top:
+                continue
+            if k in fl.exits:
+                ends.append(state[k])
+            elif fl.outside[k] is not None:
+                ends.append(state[k] | self.callee_writes(fl.outside[k], stack))
+            elif not fl.succ[k]:
+                ends.append(state[k])       # runs off the listing: no claim past it
+        r = frozenset.intersection(*ends) if ends else frozenset()
+        self._writes[target] = r
+        return r
+
     def liveness(self, a, _stack=None):
         """Tracked registers live before each instruction of function a. A
-        call reads what its callee reads and kills nothing (a callee may
-        leave a register as it found it)."""
+        call reads what its callee reads and kills what its callee writes on
+        every path (callee_writes); a register the callee may leave as it
+        found it stays live through the call."""
         stack = _stack if _stack is not None else (a,)
         fl = self.flow(a)
         ins = fl.ins
@@ -281,7 +359,8 @@ class Program:
                         out |= self.callee_live(fl.outside[k], stack)
                     c = fl.call_before(k)
                     if c is not None:
-                        out |= self.callee_live(branch_target(ins[c]), stack)
+                        t = branch_target(ins[c])
+                        out = (out - self.callee_writes(t)) | self.callee_live(t, stack)
                     if k > 0 and ins[k - 1].op == 0 and ins[k - 1].funct == 9:
                         out |= ALL_TRACKED  # jalr: any callee
                 u, d = uses_defs(ins[k])

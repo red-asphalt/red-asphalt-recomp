@@ -29,6 +29,11 @@
 # 0x80061210. RA43: such a call is a resume point of a resumable body
 # (thunk_gen.py, resume_xform.py); 0x8001FE40, 0x8001947C and 0x800194C8 are
 # back that way (accepted; credits from the RA43 step 2 checks).
+# RA44: a record holds only the variables live after its call, and a call
+# kills the registers its callee writes on every path (decomp_asm), which
+# brought main 0x80019950, 0x800195B4, 0x80019698, 0x8001AD28, menus
+# 0x80063628 and race 0x80061210 in (opt-in until accepted; credits from the
+# RA44 checks). Race 0x8007A25C passes too but no scenario reaches it.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -42,6 +47,11 @@ file = "main/main_80015FC4.c"
 name = "DecompMain80015FC4"
 credit = 14
 accepted = "83A3815ACB6FF607"
+
+[[body]]
+file = "main/main_80019950.c"
+name = "DecompMain80019950"
+credit = 3950
 
 [[body]]
 file = "main/main_8001A59C.c"
@@ -99,6 +109,21 @@ credit = 16
 accepted = "9982F84593082B94"
 
 [[body]]
+file = "models/main_800195B4.c"
+name = "DecompMain800195B4"
+credit = 39
+
+[[body]]
+file = "models/main_80019698.c"
+name = "DecompMain80019698"
+credit = 58
+
+[[body]]
+file = "models/main_8001AD28.c"
+name = "DecompMain8001AD28"
+credit = 6650
+
+[[body]]
 file = "models/main_8001AFB0.c"
 name = "DecompMain8001AFB0"
 credit = 325
@@ -109,6 +134,12 @@ file = "models/main_8001B444.c"
 name = "DecompMain8001B444"
 credit = 29
 accepted = "F349C51745FB0A11"
+
+# ---- menus --------------------------------------------------------------------
+[[body]]
+file = "menus/menus_80063628.c"
+name = "DecompMenus80063628"
+credit = 81
 
 # ---- race ---------------------------------------------------------------------
 [[body]]
@@ -122,6 +153,11 @@ file = "race/race_800607E8.c"
 name = "DecompRace800607E8"
 credit = 94
 accepted = "AED0EB4157F4353C"
+
+[[body]]
+file = "race/race_80061210.c"
+name = "DecompRace80061210"
+credit = 90
 
 [[body]]
 file = "race/race_80062078.c"
