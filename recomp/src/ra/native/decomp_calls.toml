@@ -38,7 +38,7 @@
 # point, so the forced resume run cannot test it). RA46: race 0x8007A25C
 # (reached only in ARENA: menu_tour.py --route arena) and main 0x8001F948
 # (its $v0 dead once printf and BIOS stubs read only their arguments) in,
-# opt-in until accepted; credits from the RA46 checks.
+# both accepted; credits from the RA46 checks.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -69,6 +69,7 @@ accepted = "8B734495E712A2B2"
 file = "main/main_8001F948.c"
 name = "DecompMain8001F948"
 credit = 39731
+accepted = "F71DE7C1A16B3C9C"
 
 [[body]]
 file = "main/main_8001FE40.c"
@@ -219,6 +220,7 @@ accepted = "11B4F9D65B63F70E"
 file = "race/race_8007A25C.c"
 name = "DecompRace8007A25C"
 credit = 422
+accepted = "8007E972A8716DC6"
 
 [[body]]
 file = "race/race_80081588.c"

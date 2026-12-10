@@ -943,7 +943,7 @@ DEMO0); the runs above check the ports with guest calls.
 
 ## RA46 - The last unreached and blocked bodies (RA45 follow-up)
 
-Status: Review (2026-12-10).
+Status: Done (2026-12-10). User accepted.
 
 Three leftovers: main `0x800195B4` / `0x80019698` (resumable, but no
 scenario reaches their resume point), menus `0x80070ADC` (argument
@@ -1011,6 +1011,25 @@ Wired opt-in: `DecompRace8007A25C` (credit 422), `DecompMain8001F948`
 | `--fault` (ARENA, race) | caught on every checked call: `8007A25C` 3, `8001F948` 4 |
 | the two + defaults, checks off | DEMO0..2 in their recorded digests, race, tours and ARENA finished (placed count 2 to 5), 0 declined, 0 dropped |
 | the same, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, all finished, 0 dropped; `8007A25C` forced 2 (both reached calls of its resume point) |
+| after `thunk_gen.py accept` (the two on by default), default settings | DEMO0..2 in their recorded digests, race, ending tour and ARENA finished (placed count 2 to 5), 0 declined, 0 dropped; the menu tour stopped once (see below), then finished 3 of 3 |
+| the same, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, race, both tours and ARENA finished, 0 dropped; `8007A25C` forced 2 |
+| menu tour, defaults without the two (control) | finished 3 of 3 |
+
+The one stopped menu tour (default settings, first run after the pin):
+the game stopped answering the debug server about 2 seconds into the
+tour's race (race state 1, frame 20,485), so the tour's next command timed
+out. Neither new body runs there (`8007A25C` only in ARENA, `8001F948`
+when an overlay is loaded, before the race), and the run's report has 0
+dropped, 0 declined. It did not happen again in three runs with the same
+settings and build; the cause is not known.
+
+### Status (2026-12-10): Done
+
+User accepted. Race `0x8007A25C` and main `0x8001F948` are pinned
+(`thunk_gen.py accept`) and on by default in Modernized. Open: menus
+`0x80070ADC` (a call through a function pointer in `0x80025B94`), main
+`0x800195B4` / `0x80019698` (allocation path not reached; opt-in), the one
+menu tour that stopped after the pin (not reproduced).
 
 ## RA14 - Impure port validation
 

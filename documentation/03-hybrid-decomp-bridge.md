@@ -264,7 +264,7 @@ the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
 `0x80061210`; `0x800195B4` and `0x80019698` are opt-in, the rest accepted;
 RA46 race `0x8007A25C`, reached only in ARENA (`menu_tour.py --route
-arena`), and main `0x8001F948`, opt-in until accepted). Checked results are in
+arena`), and main `0x8001F948`, both accepted). Checked results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
 
 On by default (RA40). A body is on by default in Modernized once it is

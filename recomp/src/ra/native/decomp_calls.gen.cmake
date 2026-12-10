@@ -53,6 +53,7 @@ set(RA_DECOMP_ACCEPTED
     "main/main_80015FC4.c|DecompMain80015FC4|83A3815ACB6FF607"
     "main/main_80019950.c|DecompMain80019950|3E9793B29BCC250B"
     "main/main_8001A59C.c|DecompMain8001A59C|8B734495E712A2B2"
+    "main/main_8001F948.c|DecompMain8001F948|F71DE7C1A16B3C9C"
     "main/main_8001FE40.c|DecompMain8001FE40|F8CA82E375B83C73"
     "main/main_80023264.c|DecompMain80023264|53BF8BBA4E0CAA2C"
     "main/main_80023EE0.c|DecompFileFind|FD46679360420139"
@@ -75,6 +76,7 @@ set(RA_DECOMP_ACCEPTED
     "race/race_80072FEC.c|DecompHudDrawKills|64BEFC69BA9C6593"
     "race/race_800767EC.c|DecompAiTrackCars|ABCE4D3FFA4B6117"
     "race/race_80077C40.c|DecompAiPace|11B4F9D65B63F70E"
+    "race/race_8007A25C.c|DecompRace8007A25C|8007E972A8716DC6"
     "race/race_80081588.c|DecompRace80081588|FFCA700940BBFA87")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80011C98.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011C98=rad_main_80011C98;func_80011F80=rad_main_80011C98_func_80011F80;func_80013A20=rad_main_80011C98_func_80013A20")
