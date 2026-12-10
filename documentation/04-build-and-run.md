@@ -98,13 +98,17 @@ framework pin.
   [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
   races L.A. Track 1 and prints the frame rate and the native-port report.
   Its waits are in guest frames, so the route does not depend on host speed.
-- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending]`
+- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|arena]`
   drives the menu screens headless with a scratch memory-card directory
   (never the player's cards): the card screen, the hidden TOTAL CHAOS
   screen and its race, controller configuration, the career menus, a TRIAL
   and a RACE with results. `--route ending` writes the record for Cloud
-  City's last track on Sissy Boy and plays through the ending. Screenshots
-  and `tour.json` (phase changes) go to `build/menu_tour/`.
+  City's last track on Sissy Boy and plays through the ending.
+  `--route arena` (RA46) writes the record for the fifth world, ARENA (a
+  deathmatch: the next opponent is placed when one is destroyed), and
+  knocks the opponents out one at a time (armor to 0) until the last is
+  placed. Screenshots and `tour.json` (phase changes, the writes) go to
+  `build/menu_tour/`.
 - Decomp body ports (RA38): `thunk_gen.py report [file...]` analyses the
   decomp's NON_MATCHING bodies (call sites, argument registers, callee
   reads) and says which can be wired and why not; `thunk_gen.py write`

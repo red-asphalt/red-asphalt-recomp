@@ -149,7 +149,11 @@ address and word, symbol names in the operands). For a body it works out:
   return (a forward must-analysis through the callee's own calls; RA44);
   one the callee may leave as it found it stays live through the call.
   Library code listed without a `glabel` is followed from its address to
-  the `jr $ra` that ends it. A register the thunk cannot reproduce is left out of the
+  the `jr $ra` that ends it. RA46: a BIOS call stub reads the argument
+  registers of its function (`BIOS_ARGS`, from the psx-spx function
+  summary; one not listed still reads all four), and a call to printf
+  (`0x80028B60`) with a constant format string reads `$a0` and one argument
+  register per conversion instead of all three varargs. A register the thunk cannot reproduce is left out of the
   comparison only if the callee never reads it and it is not carried into
   a later call that reads it; otherwise the body is rejected.
 - `$v0` of a void body: reproduced the same way, or, where it cannot be,
@@ -169,7 +173,7 @@ callee with no listing, a body that passes its own local array to a callee
 (a host object; the original passes an address in its guest frame), a
 callee that can switch guest threads or run code the tool cannot follow
 (below), and the cases above. `thunk_gen.py report` lists every body with
-its reasons; at the time of writing it accepts 40 of 76 (RA43: a call that
+its reasons; at the time of writing it accepts 45 of 80 (RA43: a call that
 can switch threads becomes a resume point, below).
 
 Thread switches (RA39). The framework's HLE thread scheduler keeps a guest
@@ -254,11 +258,13 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 29 bodies (every accepted body the coverage scenarios reach, except
+Wired: 31 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
-`0x80061210`; `0x800195B4` and `0x80019698` are opt-in, the rest accepted). Checked results are in
+`0x80061210`; `0x800195B4` and `0x80019698` are opt-in, the rest accepted;
+RA46 race `0x8007A25C`, reached only in ARENA (`menu_tour.py --route
+arena`), and main `0x8001F948`, opt-in until accepted). Checked results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
 
 On by default (RA40). A body is on by default in Modernized once it is

@@ -941,6 +941,77 @@ A check of every port at once (pure ones too) does not finish a demo in
 30 minutes (`DecompMain80023264` alone is called 2.1 million times in
 DEMO0); the runs above check the ports with guest calls.
 
+## RA46 - The last unreached and blocked bodies (RA45 follow-up)
+
+Status: Review (2026-12-10).
+
+Three leftovers: main `0x800195B4` / `0x80019698` (resumable, but no
+scenario reaches their resume point), menus `0x80070ADC` (argument
+registers the tool cannot reproduce) and race `0x8007A25C` (accepted by
+the tool, reached by no scenario).
+
+### Race 0x8007A25C: an ARENA route
+
+`0x8007A25C` places the next car of the car list. Its only caller (race
+`0x80065870`, the per-car update) calls it when the record's world is 4,
+ARENA, the fifth world: a deathmatch where the next opponent comes when
+one is destroyed. No scenario raced there. `menu_tour.py --route arena`
+starts a career race with the record's world written to 4 (through the
+debug server, as the ending route writes Cloud City) and knocks the
+newest opponent out by writing its armor (body `+8`) to 0: the race code
+then takes its own destroyed-car path, which calls it. Three calls per
+race: the first two place cars 3 and 4, the third ends the list (placed
+count 2 to 5), and the switching call (`func_80061210`) is reached twice per race.
+
+### Menus 0x80070ADC: printf and BIOS stubs
+
+The registers came from the critical-section exit `0x80025248`, which on
+an error calls printf (`0x80028B60`) with `"exit_cs err\n"` and then
+ChangeThread through a BIOS stub. Both counted as reading every argument
+register: printf is variadic, a stub jumps through `$t2`. Now
+(`decomp_asm.py`):
+
+- a BIOS call stub (`addiu $t2, $zero, 0xA0 / 0xB0 / 0xC0; jr $t2; addiu
+  $t1, $zero, n`) reads the argument registers of its function
+  (`BIOS_ARGS`: 43 of the 45 functions the game's stubs call, from the
+  psx-spx BIOS function summary); one not listed still reads all four;
+- a printf call whose format is a constant string (a `lui` / `addiu` pair
+  before the `jal`, the string from the listed `.asciz` data) reads `$a0`
+  and one register per conversion.
+
+`0x80025248` now reads no argument register. `0x80070ADC` is still
+refused: its last blocker is real. The sound call `0x80022050` reaches
+`0x80025B94`, which calls through a function pointer in the object it is
+given (`jalr` on `[a0 + 0x14]`), so any register can be read. The new
+models make main `0x8001F948` (the overlay BSS clear) accepted: its `$v0`
+is dead. `thunk_gen.py report`: 45 of 80 (44 with the RA45 analysis; the
+decomp has 80 bodies now). The generated code of the bodies already wired
+is unchanged. Tool tests: 26 (printf formats, BIOS stubs, the
+critical-section exit, `0x8001F948`).
+
+### Main 0x800195B4 / 0x80019698: not reached
+
+They allocate the coordinate record's parameter block (`func_80019ADC`,
+which can switch threads) when `[h + 0x44]` is 0. The model loader
+`0x80019950` clears it and allocates at once for flagged records; for the
+others the first setter allocates. Of the menus functions that call them,
+four call a sibling setter (`0x80019628`, `0x8001972C`) before them; five
+(`0x80063B04`, `0x80066E88`, `0x80067D50`, `0x80068274`, `0x800710F0`)
+do not, and no scenario (the demos, race, both tours, ARENA) reaches the
+allocation through them. They stay opt-in.
+
+### Results
+
+Wired opt-in: `DecompRace8007A25C` (credit 422), `DecompMain8001F948`
+(credit 39,731: 7,945 word stores). Build host tests 5 / 5.
+
+| Run | Result |
+| --- | --- |
+| the two, `RA_NATIVE_CHECK=1` (ARENA, race, DEMO0, menu tour) | `8007A25C` 3 / 3 matched (ARENA), `8001F948` 16 / 16; DEMO0 in its digest |
+| `--fault` (ARENA, race) | caught on every checked call: `8007A25C` 3, `8001F948` 4 |
+| the two + defaults, checks off | DEMO0..2 in their recorded digests, race, tours and ARENA finished (placed count 2 to 5), 0 declined, 0 dropped |
+| the same, `RA_RESUME_FORCE=1` | DEMO0..2 in their recorded digests, all finished, 0 dropped; `8007A25C` forced 2 (both reached calls of its resume point) |
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

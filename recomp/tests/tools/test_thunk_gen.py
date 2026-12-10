@@ -40,6 +40,10 @@ def jal(t):
     return (3 << 26) | ((t >> 2) & 0x3FFFFFF)
 
 
+def lui(rt, imm):
+    return (15 << 26) | (rt << 16) | (imm & 0xFFFF)
+
+
 def beq(rs, rt, words):
     return (4 << 26) | (rs << 21) | (rt << 16) | (words & 0xFFFF)
 
@@ -85,6 +89,39 @@ class Synthetic(unittest.TestCase):
             self.H: [jal(0x80020000), NOP, JR_RA, NOP],                     # no listing: all
         })
         self.assertEqual(P.callee_live(self.G), {A1})
+        self.assertEqual(P.callee_live(self.H) & da.ALL_ARGS, da.ALL_ARGS)
+
+    def test_printf_reads_its_format_arguments(self):
+        # RA46: printf is variadic; a constant format string says how many
+        # argument registers a call reads.
+        pf, fmt0, fmt2 = 0x80028B60, 0x80010500, 0x80010510
+        P = self.program({
+            pf: [addu(V0, A1, A2), addu(V0, V0, A3), JR_RA, NOP],
+            self.F: [lui(A0, 0x8001), jal(pf), addiu(A0, A0, 0x0500), JR_RA, NOP],
+            self.G: [lui(A0, 0x8001), addiu(A0, A0, 0x0510), jal(pf), NOP, JR_RA, NOP],
+            self.H: [jal(pf), NOP, JR_RA, NOP],                             # format unknown
+        })
+        d = P._root / "u" / "data.s"
+        d.write_text(f'    /* 0 {fmt0:08X} */ .asciz "exit_cs err\\n"\n'
+                     f'    /* 0 {fmt2:08X} */ .asciz "%d %% %s"\n', encoding="utf-8")
+        self.assertEqual(P.callee_live(self.F), set())
+        self.assertEqual(P.callee_live(self.G), {A1, A2})
+        self.assertEqual(P.callee_live(self.H), {A1, A2, A3})
+        self.assertEqual([da.format_args(s) for s in ("x\\n", "%d", "%5.2f %*d %%", "%s%c")], [0, 1, 3, 2])
+
+    def test_bios_stub_reads_its_arguments(self):
+        # RA46: a BIOS call stub reads the argument registers of its
+        # function; one not in BIOS_ARGS still reads all four.
+        def stub(vec, fn):
+            return [addiu(10, ZERO, vec), (10 << 21) | 8, addiu(9, ZERO, fn)]
+        P = self.program({
+            self.F: stub(0xB0, 0x10),                                       # ChangeThread(a0)
+            self.G: stub(0xB0, 0x35),                                       # write(a0, a1, a2)
+            self.H: stub(0xB0, 0x7F),                                       # not listed
+        })
+        self.assertEqual(P.bios_stub(self.F), (0xB0, 0x10))
+        self.assertEqual(P.callee_live(self.F), {A0})
+        self.assertEqual(P.callee_live(self.G), {A0, A1, A2})
         self.assertEqual(P.callee_live(self.H) & da.ALL_ARGS, da.ALL_ARGS)
 
     def test_site_graph_and_ambiguity(self):
@@ -299,6 +336,17 @@ class Decomp(unittest.TestCase):
         b = tg.Body(DECOMP / "src_nonmatching" / "models" / "main_80019698.c")
         self.assertTrue(tg.v0_dead(b))
         a = tg.Analysis(b)
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.v0, ("dead",))
+
+    def test_printf_and_bios_narrow_the_critical_section_exit(self):
+        # RA46: the critical-section exit 0x80025248 reaches printf("exit_cs
+        # err\n") and ChangeThread; neither reads an argument register its
+        # callers set, so main 0x8001F948's $v0 is dead.
+        P = tg.program("menus")
+        self.assertEqual(P.callee_live(0x800282BC), {A0})               # B0:10 ChangeThread
+        self.assertEqual(P.callee_live(0x80025248), set())
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_8001F948.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.v0, ("dead",))
 

@@ -62,5 +62,7 @@ RA_CALLEE(main_80014400, 0x80014400u, 0x27BDFFC8u, 0xAFBF0034u)  /* called by De
 RA_CALLEE(main_80018640, 0x80018640u, 0x84A30008u, 0x84820008u)  /* called by DecompAiPace */
 RA_CALLEE(main_80013A74, 0x80013A74u, 0x8F820454u, 0x00000000u)  /* called by DecompAiPace */
 RA_CALLEE(race_800781D4, 0x800781D4u, 0x10A0000Au, 0x00001821u)  /* called by DecompAiPace */
+RA_CALLEE(race_80078368, 0x80078368u, 0x3C028005u, 0x94424398u)  /* called by DecompRace8007A25C */
+RA_CALLEE(race_80061210, 0x80061210u, 0x27BDFFC8u, 0xAFB1002Cu)  /* called by DecompRace8007A25C */
 /* thunk_gen.py: end */
 #endif

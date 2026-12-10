@@ -21,6 +21,10 @@ Routes:
           Cloud City track 6, the points to advance): results, then the
           ending (phase 15) and the reboot to the title. The writes go
           through the debug server and are listed in tour.json.
+  arena   a career race in the fifth world, ARENA (record world 4, written
+          as above): its opponents come one at a time, the next placed when
+          one is out (race 0x8007A25C; RA46). The race runs until the
+          placed-car count stops changing or the race ends.
 
 Races are shortened: the player's laps to go is held at 1 and the lap time
 limit kept from running out, so the first crossing of the line ends the
@@ -53,6 +57,7 @@ PHASE, RSTATE, REC = 0x800543A0, 0x800543A4, 0x80099948
 PROFILE_PTR = 0x80054B2C           # MENUS: the career profile
 CAR_TABLE, HUD_SLOT = 0x8005DB28, 0x80054AA0
 LAP_TIME_LEFT = 0x80056404
+PLACED = 0x80054D5C                # RACE: cars placed so far (ARENA places them one at a time)
 P7_CURSOR, P7_LABELS = 0x80056414, 0x80056418
 # Title code for the TOTAL CHAOS screen: hold L2 + R2 and press these.
 P7_CODE = ("down", "right", "down", "right", "circle", "circle", "circle")
@@ -382,6 +387,56 @@ class Tour:
         self.wait(120)
         self.shot("title-after-ending")
 
+    def route_arena(self):
+        self.boot_to_title()
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.career_quick()
+        self.press("r1", after=90)
+        self.press("down", after=75)
+        self.press("down", after=75)
+        self.wr(REC + 0x00, struct.pack("<i", 4), "record world = 4 (ARENA)")
+        self.wr(REC + 0x04, struct.pack("<h", 0), "record track = 0")
+        self.wr(REC + 0x8C, bytes(1), "record difficulty = 0 (Sissy Boy)")
+        self.press("start", after=600)
+        for _ in range(4):
+            self.press("cross", after=360)
+        self.wait_phase((10, 11, 12))
+        t0 = time.time()
+        while self.rd32(RSTATE) != 1 and time.time() - t0 < 180:
+            time.sleep(0.2)
+        self.wait(90)
+        self.shot("arena")
+        self.call("set_input", buttons=pad("cross"))
+        # ARENA is a deathmatch: the next opponent is placed when one is
+        # destroyed. Knock the newest opponent out (armor, body +8, to 0:
+        # the race code's own destroyed-car path, race 0x80065870) and
+        # wait for the next placement, up to `kills` times.
+        kills, placed = 0, self.rd32(PLACED)
+        self.writes.append({"frame": self.frame(), "note": f"placed {placed} at the start"})
+        t0 = time.time()
+        while kills < 8 and time.time() - t0 < 1500 and self.phase() in (10, 11, 12):
+            elem = self.rd32(CAR_TABLE + 4 * placed) if placed >= 2 else 0
+            body = self.rd32(elem + 0x34) if elem else 0
+            if not body:
+                break
+            self.wr(body + 8, struct.pack("<h", 0), f"car {placed} armor = 0")
+            t1 = time.time()
+            while time.time() - t1 < 240 and self.phase() in (10, 11, 12):
+                self.wr(LAP_TIME_LEFT, struct.pack("<h", 100))
+                if self.rd32(PLACED) != placed:
+                    break
+                time.sleep(0.5)
+            n = self.rd32(PLACED)
+            if n == placed:
+                break
+            kills, placed = kills + 1, n
+            self.writes.append({"frame": self.frame(), "note": f"placed {n}"})
+            self.shot(f"arena-placed{n}")
+        self.call("clear_input")
+        self.shot("arena-end")
+
     def career_quick(self):
         self.press("cross", after=150)       # car shop
         self.press("left", after=60)         # BUY
@@ -395,7 +450,7 @@ class Tour:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--route", choices=("menus", "ending"), default="menus")
+    ap.add_argument("--route", choices=("menus", "ending", "arena"), default="menus")
     ap.add_argument("--vanilla", action="store_true")
     ap.add_argument("--out", type=Path, default=BUILD / "menu_tour")
     args = ap.parse_args()
@@ -424,7 +479,7 @@ def main() -> int:
         if tour:
             tour.stop = True
             time.sleep(0.3)
-            phases = sorted({e["phase"] for e in tour.events})
+            phases = sorted({e["phase"] for e in tour.events if "phase" in e})
             (out / "tour.json").write_text(json.dumps(
                 {"route": args.route, "phases_seen": phases, "events": tour.events, "writes": tour.writes},
                 indent=1), encoding="utf-8")

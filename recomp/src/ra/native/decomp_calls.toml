@@ -35,8 +35,10 @@
 # 0x80063628 and race 0x80061210 in (credits from the RA44 checks);
 # 0x80019950, 0x8001AD28, menus 0x80063628 and race 0x80061210 are accepted,
 # 0x800195B4 and 0x80019698 stay opt-in (no scenario reaches their resume
-# point, so the forced resume run cannot test it). Race 0x8007A25C passes
-# too but no scenario reaches it.
+# point, so the forced resume run cannot test it). RA46: race 0x8007A25C
+# (reached only in ARENA: menu_tour.py --route arena) and main 0x8001F948
+# (its $v0 dead once printf and BIOS stubs read only their arguments) in,
+# opt-in until accepted; credits from the RA46 checks.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -62,6 +64,11 @@ file = "main/main_8001A59C.c"
 name = "DecompMain8001A59C"
 credit = 450
 accepted = "8B734495E712A2B2"
+
+[[body]]
+file = "main/main_8001F948.c"
+name = "DecompMain8001F948"
+credit = 39731
 
 [[body]]
 file = "main/main_8001FE40.c"
@@ -207,6 +214,11 @@ file = "race/race_80077C40.c"
 name = "DecompAiPace"
 credit = 134
 accepted = "11B4F9D65B63F70E"
+
+[[body]]
+file = "race/race_8007A25C.c"
+name = "DecompRace8007A25C"
+credit = 422
 
 [[body]]
 file = "race/race_80081588.c"

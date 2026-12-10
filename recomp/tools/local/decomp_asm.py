@@ -27,6 +27,50 @@ ALL_ARGS = frozenset(ARGS)
 TRACKED = (2, 4, 5, 6, 7)          # $v0 and the argument registers
 ALL_TRACKED = frozenset(TRACKED)
 REG = {2: "v0", 4: "a0", 5: "a1", 6: "a2", 7: "a3", 29: "sp", 31: "ra"}
+# RA46: printf (main 0x80028B60, the SDK's; main.h) is variadic, so its own
+# listing reads $a1-$a3 for every caller. A call whose format is a constant
+# string reads $a0 and one argument register per conversion instead.
+PRINTF = frozenset({0x80028B60})
+ASCIZ = re.compile(r'/\*\s*[0-9A-F]+ ([0-9A-F]{8}) \*/\s*\.asciz\s+"((?:[^"\\]|\\.)*)"')
+
+
+# RA46: the BIOS functions the game's stubs call (`addiu $t2, $zero, 0xA0 /
+# 0xB0 / 0xC0; jr $t2; addiu $t1, $zero, n`) and how many argument
+# registers each reads, from the psx-spx BIOS function summary. A stub reads
+# exactly those; one not listed here still counts as reading all four.
+BIOS_ARGS = {
+    (0xA0, 0x44): 0, (0xA0, 0x49): 1, (0xA0, 0x70): 0, (0xA0, 0x72): 0,
+    (0xA0, 0x9D): 1, (0xA0, 0xAB): 1, (0xA0, 0xAC): 1,
+    (0xB0, 0x07): 2, (0xB0, 0x08): 4, (0xB0, 0x09): 1, (0xB0, 0x0A): 1,
+    (0xB0, 0x0B): 1, (0xB0, 0x0C): 1, (0xB0, 0x0D): 1, (0xB0, 0x0E): 3,
+    (0xB0, 0x10): 1, (0xB0, 0x12): 4, (0xB0, 0x13): 0, (0xB0, 0x14): 0,
+    (0xB0, 0x16): 0, (0xB0, 0x17): 0, (0xB0, 0x18): 0, (0xB0, 0x19): 1,
+    (0xB0, 0x32): 2, (0xB0, 0x34): 3, (0xB0, 0x35): 3, (0xB0, 0x36): 1,
+    (0xB0, 0x41): 1, (0xB0, 0x42): 2, (0xB0, 0x43): 1, (0xB0, 0x45): 1,
+    (0xB0, 0x47): 1, (0xB0, 0x48): 1, (0xB0, 0x4A): 1, (0xB0, 0x4B): 0,
+    (0xB0, 0x4C): 0, (0xB0, 0x4E): 3, (0xB0, 0x4F): 3, (0xB0, 0x50): 0,
+    (0xB0, 0x5B): 1, (0xC0, 0x02): 2, (0xC0, 0x03): 2, (0xC0, 0x0A): 2,
+}
+
+
+def format_args(s: str) -> int:
+    """Arguments a printf format string consumes (a `*` width or precision
+    counts as one)."""
+    n, k = 0, 0
+    while k < len(s):
+        if s[k] != "%":
+            k += 1
+            continue
+        k += 1
+        if k < len(s) and s[k] == "%":
+            k += 1
+            continue
+        while k < len(s) and s[k] in "-+ #0123456789.*hlL":
+            n += s[k] == "*"
+            k += 1
+        n += 1
+        k += 1
+    return n
 
 
 class Insn:
@@ -238,6 +282,53 @@ class Program:
                         self._words.setdefault(int(m.group(1), 16), listing_word(m.group(2)))
         return self._words.get(addr)
 
+    def string_at(self, addr):
+        """The `.asciz` string listed at addr in the units' data, or None."""
+        if not hasattr(self, "_strings"):
+            self._strings = {}
+            for u in self._units:
+                for f in sorted((self._root / u).rglob("*.s")):
+                    for m in ASCIZ.finditer(f.read_text(encoding="utf-8", errors="replace")):
+                        self._strings.setdefault(int(m.group(1), 16), m.group(2))
+        return self._strings.get(addr)
+
+    @staticmethod
+    def a0_const(fl: Flow, c):
+        """The constant $a0 holds at the jal at index c: set by a lui /
+        addiu (or ori) pair in its delay slot or the straight-line code
+        before it; None when that is not shown."""
+        ins = fl.ins
+        seq = [c + 1] if c + 1 < len(ins) else []
+        j = c
+        while j > 0 and len(seq) < 12 and fl.preds[j] == [j - 1] and not is_cti(ins[j - 1]):
+            j -= 1
+            seq.append(j)
+        lo = None
+        for k in seq:
+            i = ins[k]
+            if 4 not in uses_defs(i)[1]:
+                continue
+            if lo is None and i.op in (9, 13) and i.rs == 4 and i.rt == 4:
+                v = i.word & 0xFFFF
+                lo = (v - 0x10000 if (i.op == 9 and v & 0x8000) else v)
+                continue
+            if lo is not None and i.op == 15 and i.rt == 4:
+                return (((i.word & 0xFFFF) << 16) + lo) & 0xFFFFFFFF
+            return None
+        return None
+
+    def call_reads(self, fl: Flow, c, stack=()):
+        """Tracked registers the call at index c reads: its callee's live-in
+        set, narrowed for printf with a constant format (RA46)."""
+        t = branch_target(fl.ins[c])
+        r = self.callee_live(t, stack)
+        if t in PRINTF:
+            a = self.a0_const(fl, c)
+            s = self.string_at(a) if a is not None else None
+            if s is not None:
+                r = r & frozenset((4,) + ARGS[1:1 + format_args(s)])
+        return r
+
     def flow(self, a) -> Flow:
         if a not in self._flow:
             self._flow[a] = Flow(self.funcs[a] if a in self.funcs else self._raw_listing(a))
@@ -262,10 +353,23 @@ class Program:
         except KeyError:
             return False
 
+    def bios_stub(self, a):
+        """(vector, function) when a is a BIOS call stub, else None."""
+        w0, w1, w2 = self.word_at(a), self.word_at(a + 4), self.word_at(a + 8)
+        if (w0 is not None and (w0 & 0xFFFF0000) == 0x240A0000 and (w0 & 0xFFFF) in (0xA0, 0xB0, 0xC0)
+                and w1 == 0x01400008 and w2 is not None and (w2 & 0xFFFF0000) == 0x24090000):
+            return (w0 & 0xFFFF, w2 & 0xFFFF)
+        return None
+
     def callee_live(self, target, _stack=()):
         """Tracked registers ($v0, $a0-$a3) the function reads before
-        writing them, through its own calls."""
+        writing them, through its own calls. A BIOS stub reads the argument
+        registers of its function (BIOS_ARGS; RA46)."""
         if target in self._live:
+            return self._live[target]
+        stub = self.bios_stub(target)
+        if stub in BIOS_ARGS:
+            self._live[target] = frozenset(ARGS[:BIOS_ARGS[stub]])
             return self._live[target]
         if not self.known(target):
             return ALL_TRACKED
@@ -360,7 +464,7 @@ class Program:
                     c = fl.call_before(k)
                     if c is not None:
                         t = branch_target(ins[c])
-                        out = (out - self.callee_writes(t)) | self.callee_live(t, stack)
+                        out = (out - self.callee_writes(t)) | self.call_reads(fl, c, stack)
                     if k > 0 and ins[k - 1].op == 0 and ins[k - 1].funct == 9:
                         out |= ALL_TRACKED  # jalr: any callee
                 u, d = uses_defs(ins[k])
