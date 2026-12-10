@@ -898,7 +898,7 @@ than `RA_CALLREC_MAX_CALLS` guest calls).
 
 ## RA45 - Checks of calls that make many guest calls (RA44 follow-up)
 
-Status: Review (2026-12-10).
+Status: Done (2026-12-10). User accepted.
 
 The checker (`callrec.c`) skipped a call whose original made more than 8
 guest calls (`RA_CALLREC_MAX_CALLS`): each record kept a full 2 MiB copy of
