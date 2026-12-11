@@ -173,7 +173,11 @@ address and word, symbol names in the operands). For a body it works out:
   (code addresses, setter arguments every caller passes, callee returns);
   or an entry of a table behind such a pointer, with every load of the
   pointer followed through its function (the libgpu driver table, the
-  libetc interrupt table). Any other indirect call still reads all four.
+  libetc interrupt table). RA50 adds callers of a function held only in
+  such a table (the `jalr`s its entry is loaded for), table entries passed
+  as values, and the libgpu command queue (`QUEUES`: its records' function
+  field holds what the enqueue function is given, with the writes to the
+  queue checked). Any other indirect call still reads all four.
   The thread-switch check below stays conservative.
   A register the thunk cannot reproduce is left out of the
   comparison only if the callee never reads it and it is not carried into
@@ -280,7 +284,7 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 44 bodies (every accepted body the coverage scenarios reach, except
+Wired: 45 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
@@ -295,7 +299,10 @@ menu's VOLUME page, `menu_tour.py --route pause`), `0x80076DC4` and
 `0x8007E05C`, the three race bodies accepted, the two menus bodies opt-in:
 `0x8006A728` switches guest threads inside every call the scenarios make,
 which drops its check (RA43), so it has no checked call yet; no scenario
-reaches `0x8006C994`'s resume point). Race `0x8007DAF4` passes with tags
+reaches `0x8006C994`'s resume point; RA50 menus `0x80070ADC`, the item
+screen of the third difficulty's ending (`menu_tour.py --route ending2`),
+opt-in: its frame wait switches guest threads inside every call, so like
+`0x8006A728` it has no checked call). Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
 file has one. Main

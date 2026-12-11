@@ -302,6 +302,23 @@ class Pointers(unittest.TestCase):
         self.assertEqual(P.pointer_values(self.PTR), {self.G})
         self.assertEqual(P.callee_live(self.C), {A2})
 
+    def test_branch_to_a_piece_start_keeps_it_live(self):
+        # RA50: the code after S's first jr $ra is entered by a branch to
+        # its first instruction, so its store counts
+        start = self.S + 0x10
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
+            self.G: [addu(V0, A2, ZERO), JR_RA, NOP],
+            self.C: self.call_through(self.PTR),
+            self.S: [(lui(1, 0x8001), "lui", f"$at, %hi(D_{self.PTR:08X})"),
+                     sw(A0, 1, self.PTR & 0xFFFF, f"$a0, %lo(D_{self.PTR:08X})($at)"), JR_RA, NOP,
+                     sw(A1, 1, self.PTR & 0xFFFF, f"$a1, %lo(D_{self.PTR:08X})($at)"), JR_RA, NOP],
+            self.K: [beq(ZERO, ZERO, (start - (self.K + 4)) // 4), NOP, JR_RA, NOP],
+        })
+        self.data(P, {self.PTR: (f"D_{self.PTR:08X}", "0x00000000")})
+        self.assertTrue(P.reachable(start))
+        self.assertIsNone(P.pointer_values(self.PTR))
+
     def test_unknown_pointer_reads_everything(self):
         # the variable's address taken: anything may store to it
         P = self.program({
@@ -525,6 +542,21 @@ class Decomp(unittest.TestCase):
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_8001F948.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.v0, ("dead",))
+
+    def test_gpu_queue_and_the_item_screen(self):
+        # RA49 / RA50: the libgpu driver table entry +8 (the enqueue
+        # function) is called only through the table; the command queue's
+        # records hold what its callers pass; the executor's queue call and
+        # the DrawSync callback are known, so menus 0x80070ADC is accepted
+        P = tg.program("menus")
+        self.assertEqual(P.pointer_values(0x8004E838), {0x80028B60})   # printf; 0x80032880 dead
+        self.assertEqual(P.table_values(0x8004DBF4)[0x14], {0x800322A8})
+        sites = {fl.ins[j].addr for fl, j in P.jalr_callers(0x80035F84)}
+        self.assertEqual(sites, {0x800340C8, 0x800341D0, 0x80034234, 0x800342F4, 0x80034520, 0x800345C8})
+        self.assertEqual(P.queue_values(0x80099BD0), {0x8003573C, 0x80035998, 0x80035BD4, 0x80035EE4})
+        self.assertNotIn(A1, P.callee_live(0x80036264))
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_80070ADC.c"))
+        self.assertTrue(a.ok, a.errors)
 
 
 class ResumeXform(unittest.TestCase):

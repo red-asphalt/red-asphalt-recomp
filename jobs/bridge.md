@@ -1270,6 +1270,86 @@ variable.
   the libetc VSync handlers), so that `$v0` at a handler's return can be
   shown dead.
 
+## RA50 - The GPU command queue and menus 0x80070ADC (RA49 follow-up)
+
+Status: Review (2026-12-11).
+
+RA49 left menus `0x80070ADC` blocked by one call through a pointer: the
+libgpu command executor `0x80036264` runs queued commands with
+`jalr` at `0x800363B8`. `decomp_asm.py` now follows it:
+
+- callers through a table (`jalr_callers`): a function whose address is
+  held only in entries of tables behind pointer variables (`table_values`),
+  where every load of such an entry goes straight to a `jalr`, is called
+  from those `jalr`s and nothing else. The enqueue function `0x80035F84`
+  (driver table entry `+8`) has six such callers in live code; two more
+  are in libgpu functions nothing calls;
+- table entries as values: an argument loaded from such an entry has the
+  entry's values (`0x80035EE4` and the other handlers, passed to the
+  enqueue function);
+- any other `jalr` whose register the function was given or made (the
+  enqueue function's own `jalr $s3`): the register's values
+  (`_value_at`: copies, saved registers, every caller's argument);
+- a queue model (`QUEUES`): the libgpu queue `0x80099BD0` (64 records of
+  0x60 bytes: function, two arguments, parameters from `+0xC`). Its
+  function field holds what the enqueue function is given as its first
+  argument. Checked against the listings: every store naming the field
+  is in the enqueue function; no store names a field at a record's start;
+  the queue's address is taken only by the enqueue function and by one
+  call of the byte fill `0x80036A70` with zero (a zeroed record is never
+  run); no data word holds an address in it; every call of the enqueue
+  function passes a constant parameter size of at most 0x54 (0, 8,
+  0x14, 0x40). Not checked: a store naming a later field
+  (`D_80099BD4`, `D_80099BD8`) indexes whole records.
+
+The queue holds `0x8003573C`, `0x80035998`, `0x80035BD4` and
+`0x80035EE4`. The dead-code test also had a gap, now fixed: a branch to
+the first instruction of a piece after a `jr $ra` did not count, so such a
+piece looked dead (a store there was dropped).
+
+`jalr` sites with targets: 74 of 135. `thunk_gen.py check`: outputs of
+the 44 wired bodies unchanged. `thunk_gen.py report`: 52 of 80, with menus
+`0x80070ADC` accepted (resumable: 8 resume points, a 24-byte record).
+
+### Reaching it: the third difficulty's ending
+
+`0x80070ADC` draws one frame of the item screen (`0x8007095C`), which the
+ending (phase 15, menus `0x8006C8AC`) shows first on the third difficulty
+(record byte `+0x8C` = 2); the screen waits for a button. On Sissy Boy
+the career ends after Cloud City (menus `0x800688CC`). Above it, the
+career goes on to ARENA, and it ends only when ARENA is won: menus
+`0x800689F8` reads the player's place from the results word
+`0x80098E20`, which the race writes when it ends (race `0x8007C8CC`).
+Knocking the opponents out (armor to 0) does not end ARENA.
+`menu_tour.py --route ending2` (also `coverage.py --collect ending2`)
+therefore:
+
+1. writes the ARENA record on the third difficulty;
+2. ends the race by setting the player's armor to 0;
+3. writes place 1 on the results screen, which waits for Cross before the
+   career code reads it;
+4. presses Cross through the item screen to the ending and the title.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (ending2) | 56,179 calls (the tour did not yet press a button, so the screen stayed up), 56,178 checks dropped: every call's frame wait (`0x80022220`) switches guest threads while the original is recorded (RA43, `check_abandoned`), as with menus `0x8006A728`; 0 diverged |
+| the body + defaults, checks off (DEMO0..2, race, menus, ending, ending2, ARENA, cards, pause) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped; `80070ADC` 228 calls, real resumes at `0x80070CF4` / `0x80070CFC` 228 each |
+| the same with `RA_RESUME_FORCE=1` (DEMO0..2, ending2) | DEMO0..2 in their recorded digests; ending2 finished; `80070ADC` 230 calls, forced and resumed 230 / 230 at each of its six other points |
+
+No checked call, so AGENTS.md rule 1 is not met: menus `0x80070ADC` is
+wired opt-in (credit 0), like `0x8006A728`. Tool tests 53 (two new: a
+branch into a piece after `jr $ra`, the GPU queue and `0x80070ADC` on the
+decomp listings); build host tests 5 / 5.
+
+### Open
+
+- A check that survives a thread switch inside the call (both
+  `0x80070ADC` and `0x8006A728` need it).
+- Main `0x800239EC` and menus `0x800624C4`: `$v0` at the return, called
+  through the libetc VSync handlers and the menus screen table.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

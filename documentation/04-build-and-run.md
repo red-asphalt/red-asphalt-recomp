@@ -98,7 +98,7 @@ framework pin.
   [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
   races L.A. Track 1 and prints the frame rate and the native-port report.
   Its waits are in guest frames, so the route does not depend on host speed.
-- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|arena|cards|pause]`
+- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|ending2|arena|cards|pause]`
   drives the menu screens headless with a scratch memory-card directory
   (never the player's cards): the card screen, the hidden TOTAL CHAOS
   screen and its race, controller configuration, the career menus, a TRIAL
@@ -111,7 +111,12 @@ framework pin.
   moves the cursor over the empty test card's block grid in every
   direction, then backs out without saving. `--route pause` (RA48)
   pauses a career race and opens the pause menu's VOLUME page (MUSIC /
-  SOUND FX), moves over both lines, then races on. Screenshots and `tour.json`
+  SOUND FX), moves over both lines, then races on. `--route ending2`
+  (RA50) plays the ending on the third difficulty, where it first shows
+  an item screen (menus `0x80070ADC`): the career on that difficulty ends
+  by winning ARENA, so the route writes the ARENA record, knocks the
+  player's car out to end the race and writes first place on the results
+  screen. Screenshots and `tour.json`
   (phase changes, the writes) go to `build/menu_tour/`.
 - Decomp body ports (RA38): `thunk_gen.py report [file...]` analyses the
   decomp's NON_MATCHING bodies (call sites, argument registers, callee

@@ -52,7 +52,11 @@
 # (0x8006A728 none: every call the scenarios make switches threads while the
 # original runs, which drops the check; 0x8006C994's resume point is not
 # reached). Race 0x8007DAF4 passes with tags but cannot run with the shipped
-# tracks (no track header asks for its overlay): not wired.
+# tracks (no track header asks for its overlay): not wired. RA50: menus
+# 0x80070ADC (accepted by the tool once calls through function pointers in the
+# GPU library are followed; reached by menu_tour.py --route ending2) in,
+# opt-in: its frame wait switches threads inside every call, which drops the
+# check, so it has no checked call (as 0x8006A728).
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -178,6 +182,11 @@ credit = 0
 file = "menus/menus_8006C994.c"
 name = "DecompMenus8006C994"
 credit = 53
+
+[[body]]
+file = "menus/menus_80070ADC.c"
+name = "DecompMenus80070ADC"
+credit = 0
 
 [[body]]
 file = "menus/menus_800761C8.c"

@@ -62,6 +62,16 @@ FIELD_TARGETS = {0x80025BB8: ((0x80025C48, 0x80025D00), 0x80025AC8)}
 # one is not written through. A0:49 is GPU_cw (ResetGraph 0x80033A08 sends
 # the low bits of the libgpu table pointer as a GPU command).
 VALUE_BIOS = frozenset({(0xA0, 0x49)})
+# RA50: queues of (function, argument, argument, parameters) records that a
+# library fills and calls through: base -> (record size, records, parameter
+# offset, enqueue function, clear function). The libgpu command queue
+# (64 records of 0x60 bytes) is filled only by its enqueue function 0x80035F84
+# (the driver table's entry +8), which copies its third argument's count of
+# parameter bytes to +0xC, and cleared by the byte fill 0x80036A70 in the
+# reset 0x80036550. queue_values checks each of these against the listings;
+# one assumption is not checked: a store that names a later field of the
+# records (D_80099BD4, D_80099BD8) indexes whole records.
+QUEUES = {0x80099BD0: (0x60, 0x40, 0xC, 0x80035F84, 0x80036A70)}
 SAVED = frozenset({16, 17, 18, 19, 20, 21, 22, 23, 30})
 CALLER_SAVED = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25})
 STORES = (0x28, 0x29, 0x2A, 0x2B, 0x2E)
@@ -337,9 +347,9 @@ class Program:
         self._scan()
         for i in ins.values():
             if is_cti(i) and not (s <= i.addr <= a) and i.op not in (0,):
-                if s < (branch_target(i) or 0) <= a:
+                if s <= (branch_target(i) or 0) <= a:
                     return True
-        return any(s < x <= a for x in self._labels)
+        return any(s <= x <= a for x in self._labels)
 
     def _scan(self):
         """Calls and jumps by target; functions and data named other than by
@@ -456,13 +466,29 @@ class Program:
                 continue                # a null pointer: no call made
             if kind == "def":
                 v = self._code_const(fl.ins[x])
+                if v is None and fl.ins[x].op == 0x23 and not SYM.search(fl.ins[x].ops):
+                    tv = self._table_entry(fl, x)   # an entry of a table (RA50)
+                    if tv is None:
+                        return None
+                    vals |= {w for w in tv if w}
+                    continue
                 if v is None:
                     return None
                 vals.add(v)
             elif kind == "entry" and r in ARGS and depth > 0:
                 callers = [i for i in self.insns().values() if is_jal(i) and branch_target(i) == a]
-                if not callers or self.escapes(a):
+                sites = []
+                if self.escapes(a):
+                    sites = self.jalr_callers(a)   # only through tables (RA50)
+                    if sites is None:
+                        return None
+                if not callers and not sites:
                     return None
+                for fl2, j2 in sites:
+                    v = self._value_after(fl2.ins[0].addr, fl2, j2 + 1, r, depth - 1)
+                    if v is None:
+                        return None
+                    vals |= v
                 for c in callers:
                     f = self.func_start(c.addr)
                     try:
@@ -552,34 +578,175 @@ class Program:
                         return None
             return frozenset(ts)
         o = origins(fl, j, i.rs)
-        if len(o) != 1:
-            return None
-        kind, k = next(iter(o))
+        kind, k = next(iter(o)) if len(o) == 1 else (None, None)
         d = fl.ins[k] if kind == "def" else None
-        if d is None or d.op != 0x23:
-            return None
-        m = SYM.search(d.ops)
-        if m:
-            if not _plain_load(fl, k):
-                return None             # D_x indexed by a register: a table
+        m = SYM.search(d.ops) if d is not None and d.op == 0x23 else None
+        if m and _plain_load(fl, k):
             g = int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0)
             vs = self.pointer_values(g)
+        elif m:
+            # D_x indexed by a register: a queue's function field (RA50)
+            g = int(m.group(3), 16)
+            vs = self.queue_values(g) if g in QUEUES and not m.group(4) else None
+        elif d is not None and d.op == 0x23:
+            vs = self._table_entry(fl, k)
         else:
-            off = d.word & 0xFFFF
-            off -= 0x10000 if off & 0x8000 else 0
-            ob = origins(fl, k, d.rs)
-            if len(ob) != 1:
-                return None
-            kb, kk = next(iter(ob))
-            b = fl.ins[kk] if kb == "def" else None
-            mb = SYM.search(b.ops) if b is not None and b.op == 0x23 else None
-            if not mb or mb.group(4) or not _plain_load(fl, kk):
-                return None
-            tv = self.table_values(int(mb.group(3), 16))
-            vs = tv.get(off) if tv else None
+            # a value the function was given or made (RA50)
+            vs = self._value_at(fl.ins[0].addr, j, i.rs, 2)
         if not vs or not all(self.known(t) for t in vs):
             return None
         return frozenset(vs)
+
+    def _table_entry(self, fl, k):
+        """The words the load at index k can read when it reads an entry of
+        a table behind a pointer variable (table_values), else None."""
+        d = fl.ins[k]
+        off = d.word & 0xFFFF
+        off -= 0x10000 if off & 0x8000 else 0
+        ob = origins(fl, k, d.rs)
+        if len(ob) != 1:
+            return None
+        kb, kk = next(iter(ob))
+        b = fl.ins[kk] if kb == "def" else None
+        mb = SYM.search(b.ops) if b is not None and b.op == 0x23 else None
+        if not mb or mb.group(4) or not _plain_load(fl, kk):
+            return None
+        tv = self.table_values(int(mb.group(3), 16))
+        return tv.get(off) if tv else None
+
+    def jalr_callers(self, a):
+        """RA50: the jalr sites (flow, index) that can call function a when
+        its address is held only in entries of tables behind pointer
+        variables (table_values) and every load of such an entry goes
+        straight to a jalr; None otherwise."""
+        self._scan()
+        holders = self._held.get(a, set())
+        if self._taken.get(a) or not holders:
+            return None
+        sites = []
+        for h in holders:
+            t = max((x for x in self._dlabels if x <= h), default=None)
+            gs = self._held.get(t, set()) if t is not None else set()
+            if len(gs) != 1:
+                return None
+            g = next(iter(gs))
+            tv = self.table_values(g)
+            if tv is None or (h - t) not in tv:
+                return None
+            for fl, k, off, rt in self._tl.get(g, []):
+                if off != h - t:
+                    continue
+                for j in range(len(fl.ins)):
+                    if j == k or rt not in uses_defs(fl.ins[j])[0] or ("def", k) not in origins(fl, j, rt):
+                        continue
+                    i = fl.ins[j]
+                    if not (i.op == 0 and i.funct == 9 and i.rs == rt):
+                        return None     # the entry used other than as a call
+                    sites.append((fl, j))
+        return sites
+
+    def _ints_at(self, fl, k, r):
+        """The constants r can hold just before index k (set by addiu / ori
+        from $zero, or a copy of $zero), else None."""
+        out = set()
+        for kind, x in origins(fl, k, r):
+            v = _int_const(fl.ins[x]) if kind == "def" else None
+            if v is None:
+                return None
+            out.add(v)
+        return out
+
+    def _ints_after(self, fl, k, r):
+        """_ints_at just after index k runs (k a delay slot)."""
+        i = fl.ins[k]
+        if r not in uses_defs(i)[1]:
+            return self._ints_at(fl, k, r)
+        v = _int_const(i)
+        return {v} if v is not None else None
+
+    def queue_values(self, g):
+        """RA50: the functions the records of queue D_<g> (QUEUES) can hold:
+        what its enqueue function is given as its first argument. Checked:
+        every store naming the function field is in the enqueue function;
+        no store names a field at a record's start; the queue's address is
+        taken only by the enqueue function (the parameter area) and by one
+        clear call that fills it with zero (no function: never called);
+        nothing in the data holds an address in it; and every call of the
+        enqueue function passes a constant parameter size that fits."""
+        if not hasattr(self, "_qv"):
+            self._qv = {}
+        if g in self._qv:
+            return self._qv[g]
+        self._qv[g] = None
+        size, count, poff, enq, clear = QUEUES[g]
+        end = g + size * count
+        self._scan()
+        if any(g <= x < end for x in self._held):
+            return None
+        vals = set()
+        for i in self.insns().values():
+            m = SYM.search(i.ops) if i.op in STORES else None
+            if not m or not self.reachable(i.addr):
+                continue
+            x = int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0)
+            if not g <= x < end:
+                continue
+            if x != g:
+                if (x - g) % size == 0:
+                    return None
+                continue
+            f = self.func_start(i.addr)
+            if f != enq or i.op != 0x2B:
+                return None
+            fl = self.flow(f)
+            k = next(j for j, y in enumerate(fl.ins) if y.addr == i.addr)
+            v = self._value_at(f, k, i.rt, 2)
+            if v is None:
+                return None
+            vals |= v
+        for x, sites in self._taken.items():
+            if not g <= x < end:
+                continue
+            for s in sites:
+                f = self.func_start(s.addr)
+                if f == enq:
+                    continue
+                if x != g or not self._clears(f, s, clear):
+                    return None
+        calls = []
+        for i in self.insns().values():
+            if is_jal(i) and branch_target(i) == enq:
+                fl = self.flow(self.func_start(i.addr))
+                calls.append((fl, next(j for j, y in enumerate(fl.ins) if y.addr == i.addr)))
+        if self.escapes(enq):
+            jc = self.jalr_callers(enq)
+            if jc is None:
+                return None
+            calls += jc
+        if not calls:
+            return None
+        for fl, j in calls:
+            n = self._ints_after(fl, j + 1, 6)
+            if n is None or any(not 0 <= v <= size - poff for v in n):
+                return None
+        self._qv[g] = vals
+        return vals
+
+    def _clears(self, f, s, clear):
+        """True when the address load s in function f goes straight into a
+        call of clear (a fill) whose second argument is zero."""
+        fl = self.flow(f)
+        k = next(j for j, y in enumerate(fl.ins) if y.addr == s.addr)
+        for j in range(k + 1, len(fl.ins)):
+            i = fl.ins[j]
+            if is_cti(i):
+                if not (is_jal(i) and branch_target(i) == clear):
+                    return False
+                return (s.rt == 4 and at_call(fl, j, 4) == {("def", k)}
+                        and self._ints_after(fl, j + 1, 5) == {0})
+            if s.rt in uses_defs(i)[0] | uses_defs(i)[1]:
+                return False
+        return False
 
     def table_values(self, g):
         """RA49: the table a pointer variable D_<g> points to, as offset ->
@@ -599,7 +766,7 @@ class Program:
         if (not table or self._stores_naming(g) or self.escapes(g)
                 or self._stores_naming(table) or not self.only_printed(table, g)):
             return None
-        stored, deferred = {}, []
+        stored, deferred, tloads = {}, [], []
         loads = {}
         for i in self.insns().values():
             m = SYM.search(i.ops) if i.op == 0x23 else None
@@ -612,7 +779,7 @@ class Program:
                 fl = self.flow(f)
             except KeyError:
                 return None
-            r = self._follow_pointer(f, fl, addrs, stored, deferred)
+            r = self._follow_pointer(f, fl, addrs, stored, deferred, tloads)
             if r is None:
                 return None
         out = {}
@@ -628,6 +795,9 @@ class Program:
                 return None             # a store outside the table
             out[x] = None if v is None or out.get(x, set()) is None else out.get(x, set()) | v
         self._tv[g] = out
+        if not hasattr(self, "_tl"):
+            self._tl = {}
+        self._tl[g] = tloads
         for dfl, j, args in deferred:
             i = dfl.ins[j]
             ts = self.jalr_targets(dfl, j) if not is_jal(i) else {branch_target(i)}
@@ -636,7 +806,7 @@ class Program:
                 return None
         return out
 
-    def _follow_pointer(self, f, fl, addrs, stored, deferred):
+    def _follow_pointer(self, f, fl, addrs, stored, deferred, tloads=None):
         """Forward through function f from the loads at addrs: registers
         holding the pointer exactly (`exact`) or a value made from it
         (`taint`). Stores through an exact base add their values to stored;
@@ -679,6 +849,12 @@ class Program:
                     ex2, ta2 = ex, ta
                 elif i.op in (0x20, 0x21, 0x23, 0x24, 0x25, 0x22, 0x26) and i.rs in ta and i.rs not in ex:
                     return None         # a load through a pointer made from it
+                elif i.op == 0x23 and i.rs in ex and k not in seeds:
+                    off = i.word & 0xFFFF
+                    off -= 0x10000 if off & 0x8000 else 0
+                    if tloads is not None and (fl, k, off, i.rt) not in tloads:
+                        tloads.append((fl, k, off, i.rt))
+                    ex2, ta2 = ex - d, ta - d
                 elif u & ta and not (i.op in (0x20, 0x21, 0x23, 0x24, 0x25, 0x22, 0x26)):
                     mv = i.op == 0 and i.funct in (0x21, 0x25) and (i.rs == 0 or i.rt == 0)
                     ex2 = (ex - d) | (d if mv and (u & ex) else frozenset())
@@ -1115,6 +1291,17 @@ def def_value(i: Insn):
             return ("lw", a)
         if op == 9 and m.group(1) == "%lo":
             return ("const", a)
+    return None
+
+
+def _int_const(i: Insn):
+    """The constant an instruction sets its destination to from $zero
+    (addiu / ori with $zero, a copy of $zero), else None."""
+    if i.op in (9, 13) and i.rs == 0:
+        imm = i.word & 0xFFFF
+        return imm - 0x10000 if i.op == 9 and imm & 0x8000 else imm
+    if i.op == 0 and i.funct in (0x21, 0x25) and i.rs == 0 and i.rt == 0:
+        return 0
     return None
 
 

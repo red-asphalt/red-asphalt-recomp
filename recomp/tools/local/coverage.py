@@ -21,8 +21,10 @@ screen and its race, the career menus, a TRIAL and a RACE with results)
 and ending (menu_tour.py --route ending: the record written for the last
 track of Cloud City on Sissy Boy, then the ending and the reboot), arena
 (--route arena: a race in ARENA, opponents knocked out; RA46), cards
-(--route cards: the memory card block grid; RA47) and pause (--route
-pause: the race pause menu's VOLUME page; RA48). Each
+(--route cards: the memory card block grid; RA47), pause (--route
+pause: the race pause menu's VOLUME page; RA48) and ending2 (--route
+ending2: ARENA won on the third difficulty, the ending's item screen;
+RA50). Each
 run's counts go to <build>/coverage/<name>.json; the
 report merges every input file.
 
@@ -214,7 +216,7 @@ def collect(name: str, out_dir: Path) -> Path:
                "--shots", str(out_dir / "smoke-shots")]
     elif name == "demo0":
         cmd = [sys.executable, str(HERE / "demo_run.py"), "0", "--turbo"]
-    elif name in ("menus", "ending", "arena", "cards", "pause"):
+    elif name in ("menus", "ending", "ending2", "arena", "cards", "pause"):
         cmd = [sys.executable, str(HERE / "menu_tour.py"), "--route", name,
                "--out", str(out_dir / f"{name}-shots")]
     elif name in ("demo1", "demo2"):
@@ -226,7 +228,7 @@ def collect(name: str, out_dir: Path) -> Path:
                 raise SystemExit(f"[coverage] demo_scr.py {' '.join(step)} failed")
         cmd = [sys.executable, str(HERE / "demo_run.py"), str(scr), "--turbo"]
     else:
-        raise SystemExit(f"unknown scenario {name!r} (smoke, demo0, demo1, demo2, menus, ending, arena, cards, pause)")
+        raise SystemExit(f"unknown scenario {name!r} (smoke, demo0, demo1, demo2, menus, ending, ending2, arena, cards, pause)")
     print(f"[coverage] {name}: {' '.join(cmd)}", flush=True)
     rc = subprocess.call(cmd, env=env)
     if rc or not report.exists():
@@ -237,7 +239,7 @@ def collect(name: str, out_dir: Path) -> Path:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("reports", nargs="*", type=Path, help="ra_coverage.json files to merge")
-    ap.add_argument("--collect", nargs="+", metavar="SCENARIO", help="smoke | demo0 | demo1 | demo2 | menus | ending | arena | cards | pause")
+    ap.add_argument("--collect", nargs="+", metavar="SCENARIO", help="smoke | demo0 | demo1 | demo2 | menus | ending | ending2 | arena | cards | pause")
     ap.add_argument("--md", type=Path, default=BUILD / "coverage" / "coverage.md")
     ap.add_argument("--csv", type=Path, default=BUILD / "coverage" / "coverage.csv")
     ap.add_argument("--top", type=int, default=20)

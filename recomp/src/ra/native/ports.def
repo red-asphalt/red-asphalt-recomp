@@ -167,6 +167,9 @@ RA_PORT(ra_dbody_menus_8006A728, 0x8006A728u, "menus", "DecompMenus8006A728",
 RA_PORT(ra_dbody_menus_8006C994, 0x8006C994u, "menus", "DecompMenus8006C994",
         "decomp/src_nonmatching/menus/menus_8006C994.c", 53u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x20u,
         0x27BDFFE0u, 0xAFB10014u)
+RA_PORT(ra_dbody_menus_80070ADC, 0x80070ADCu, "menus", "DecompMenus80070ADC",
+        "decomp/src_nonmatching/menus/menus_80070ADC.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x30u,
+        0x27BDFFD0u, 0xAFB30024u)
 RA_PORT(ra_dbody_menus_800761C8, 0x800761C8u, "menus", "DecompMenus800761C8",
         "decomp/src_nonmatching/menus/menus_800761C8.c", 75u, RA_PORT_PURE, 0x0u,
         0x8F832198u, 0x34020004u)
