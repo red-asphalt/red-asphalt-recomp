@@ -223,6 +223,119 @@ class Synthetic(unittest.TestCase):
         self.assertFalse(P.v0_dead_after_calls(self.F, data_text=f".word func_{self.F:08X}"))
 
 
+def lw(rt, base, imm, ops=""):
+    return ((0x23 << 26) | (base << 21) | (rt << 16) | (imm & 0xFFFF), "lw", ops)
+
+
+def sw(rt, base, imm, ops=""):
+    return ((0x2B << 26) | (base << 21) | (rt << 16) | (imm & 0xFFFF), "sw", ops)
+
+
+def jalr(rs):
+    return (rs << 21) | (RA << 11) | 9
+
+
+V1 = 3
+
+
+class Pointers(unittest.TestCase):
+    """RA49: calls through a pointer whose targets the listings fix."""
+    F, G, H = Synthetic.F, Synthetic.G, Synthetic.H
+    program = Synthetic.program
+    PTR, TAB, PT = 0x80010800, 0x80010810, 0x80010820
+    C, S, K = 0x80010400, 0x80010500, 0x80010600
+
+    def data(self, P, words):
+        """Data words {address: (label or None, operand)}."""
+        out = []
+        for a, (label, op) in sorted(words.items()):
+            if label:
+                out.append(f"dlabel {label}")
+            v = int(op.split("_")[-1], 16) if "_" in op else int(op, 0)
+            le = "".join(f"{(v >> s) & 0xFF:02X}" for s in (0, 8, 16, 24))
+            out.append(f"    /* 0 {a:08X} {le} */ .word {op}")
+        (P._root / "u" / "data.s").write_text("\n".join(out) + "\n", encoding="utf-8")
+
+    def call_through(self, sym, off=None):
+        """lui/lw of D_sym, an optional lw at off through it, jalr."""
+        hi = (lui(V0, 0x8001), "lui", f"$v0, %hi(D_{sym:08X})")
+        body = [hi, lw(V0, V0, sym & 0xFFFF, f"$v0, %lo(D_{sym:08X})($v0)")]
+        if off is not None:
+            body.append(lw(V0, V0, off, f"$v0, 0x{off:X}($v0)"))
+        return body + [NOP, jalr(V0), NOP, JR_RA, NOP]
+
+    def test_pointer_variable_and_its_setter(self):
+        # D_PTR starts as F; S stores G, called from K: the call reads what
+        # F or G reads; the indexed load of the same variable is no pointer
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
+            self.G: [addu(V0, A2, ZERO), JR_RA, NOP],
+            self.C: self.call_through(self.PTR),
+            self.S: [(lui(V0, 0x8001), "lui", f"$v0, %hi(func_{self.G:08X})"),
+                     (addiu(V0, V0, self.G & 0xFFFF), "addiu", f"$v0, $v0, %lo(func_{self.G:08X})"),
+                     (lui(1, 0x8001), "lui", f"$at, %hi(D_{self.PTR:08X})"),
+                     sw(V0, 1, self.PTR & 0xFFFF, f"$v0, %lo(D_{self.PTR:08X})($at)"), JR_RA, NOP],
+            self.K: [jal(self.S), NOP, JR_RA, NOP],
+        })
+        self.data(P, {self.PTR: (f"D_{self.PTR:08X}", f"func_{self.F:08X}")})
+        fl = P.flow(self.C)
+        self.assertEqual(P.jalr_targets(fl, 3), {self.F, self.G})
+        self.assertEqual(P.callee_live(self.C), {A1, A2})
+
+    def test_setter_argument_and_dead_store(self):
+        # S stores its argument; every caller passes G. A store in code
+        # nothing reaches (after a jr $ra, never named) does not count.
+        dead = self.S + 0x14
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
+            self.G: [addu(V0, A2, ZERO), JR_RA, NOP],
+            self.C: self.call_through(self.PTR),
+            self.S: [(lui(1, 0x8001), "lui", f"$at, %hi(D_{self.PTR:08X})"),
+                     sw(A0, 1, self.PTR & 0xFFFF, f"$a0, %lo(D_{self.PTR:08X})($at)"), JR_RA, NOP,
+                     NOP, sw(A1, 1, self.PTR & 0xFFFF, f"$a1, %lo(D_{self.PTR:08X})($at)"), JR_RA, NOP],
+            self.K: [(lui(A0, 0x8001), "lui", f"$a0, %hi(func_{self.G:08X})"), jal(self.S),
+                     (addiu(A0, A0, self.G & 0xFFFF), "addiu", f"$a0, $a0, %lo(func_{self.G:08X})"),
+                     JR_RA, NOP],
+        })
+        self.data(P, {self.PTR: (f"D_{self.PTR:08X}", "0x00000000")})
+        self.assertFalse(P.reachable(dead))
+        self.assertEqual(P.pointer_values(self.PTR), {self.G})
+        self.assertEqual(P.callee_live(self.C), {A2})
+
+    def test_unknown_pointer_reads_everything(self):
+        # the variable's address taken: anything may store to it
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
+            self.C: self.call_through(self.PTR),
+            self.K: [(addiu(A0, A0, self.PTR & 0xFFFF), "addiu", f"$a0, $a0, %lo(D_{self.PTR:08X})"),
+                     JR_RA, NOP],
+        })
+        self.data(P, {self.PTR: (f"D_{self.PTR:08X}", f"func_{self.F:08X}")})
+        self.assertIsNone(P.jalr_targets(P.flow(self.C), 3))
+        self.assertEqual(P.callee_live(self.C) & da.ALL_ARGS, da.ALL_ARGS)
+
+    def test_table_through_a_pointer(self):
+        # D_PT holds D_TAB; entry 4 starts empty and K stores G through the
+        # loaded pointer; entry 0 is F
+        P = self.program({
+            self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
+            self.G: [addu(V0, A2, ZERO), JR_RA, NOP],
+            self.C: self.call_through(self.PT, 4),
+            self.H: self.call_through(self.PT, 0),
+            self.K: [(lui(V1, 0x8001), "lui", f"$v1, %hi(D_{self.PT:08X})"),
+                     lw(V1, V1, self.PT & 0xFFFF, f"$v1, %lo(D_{self.PT:08X})($v1)"),
+                     (lui(V0, 0x8001), "lui", f"$v0, %hi(func_{self.G:08X})"),
+                     (addiu(V0, V0, self.G & 0xFFFF), "addiu", f"$v0, $v0, %lo(func_{self.G:08X})"),
+                     sw(V0, V1, 4, "$v0, 0x4($v1)"), JR_RA, NOP],
+        })
+        self.data(P, {self.TAB: (f"D_{self.TAB:08X}", f"func_{self.F:08X}"),
+                      self.TAB + 4: (None, "0x00000000"),
+                      self.PT: (f"D_{self.PT:08X}", f"D_{self.TAB:08X}")})
+        self.assertEqual(P.table_values(self.PT), {0: {self.F}, 4: {self.G}})   # up to the next dlabel
+        self.assertEqual(P.callee_live(self.C), {A2})
+        self.assertEqual(P.callee_live(self.H), {A1})
+
+
 class CSide(unittest.TestCase):
     def body(self, text):
         d = Path(tempfile.mkdtemp())

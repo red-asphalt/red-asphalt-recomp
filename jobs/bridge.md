@@ -1181,7 +1181,7 @@ a debug printf pointer (`0x8004E838`), the driver table (`[0x8004E834] +
 0x3C`), a command queue of (function, argument) pairs (`0x800363B8`) and
 the game's DrawSync callback (`0x80036518`), each a call through a pointer
 set at run time. Wiring it needs a model of where those pointers come
-from, for one 84-byte body: left open.
+from, for one 84-byte body: left open (RA49).
 
 ### Status (2026-12-11): Done
 
@@ -1196,7 +1196,79 @@ default but main `0x800195B4` / `0x80019698` and menus `0x8006A728` /
 | `RA_RESUME_FORCE=1` (DEMO0..2, pause) | DEMO0..2 in their recorded digests; pause finished; `80071280` forced and resumed 404 / 404 |
 
 Main `0x800239EC` and menus `0x800624C4` stay refused: their remaining
-reasons go through calls via function pointers in library code.
+reasons go through calls via function pointers in library code (RA49).
+
+## RA49 - Calls through function pointers in the register analysis (RA48 follow-up)
+
+Status: Review (2026-12-11).
+
+`decomp_asm.py` counted every `jalr` as a call to an unknown function:
+it reads every argument register and `$v0` and writes nothing. That
+blocked menus `0x80070ADC`, `0x800624C4` and main `0x800239EC` through
+library code (RA48). A `jalr` now has targets (`jalr_targets`) when the
+listings fix them, from one of three sources:
+
+- a field model (`FIELD_TARGETS`): Stream `wait` (`+0x14`), called in
+  `0x80025B94`, is `0x80025C48` or `0x80025D00`. The decomp's `main.h`
+  types and its source for `0x80025AC8` set it there and nowhere else. The
+  check: no other code names either address;
+- a pointer variable (`pointer_values`): its data word plus every value
+  stored to it. The variable's address is never taken. Every store is in
+  code that can run, or is shown dead: a piece after a `jr $ra` that
+  nothing calls, names, branches into or lists in a jump table. Each
+  stored value is a code address, a copy of one, an argument that every
+  `jal` caller passes as one (the setter's address never taken), or what a
+  callee returns on every path. Examples: the libgpu printf pointer
+  `0x8004E838` is printf (its other store, in `0x80032880`, is dead); the
+  DrawSync callback `0x8004E848` is `0x80022338`, set by the game;
+- an entry of a table that a pointer variable points to (`table_values`).
+  Nothing stores to the variable or takes its address. The table is named
+  elsewhere only as a printf argument. Every load of the variable is
+  followed through its function: the loaded pointer may be the base of
+  loads and of stores whose values are shown, which add to the entry. It
+  may go to a callee that does not read that register, or to a BIOS
+  function that takes a value (`VALUE_BIOS`: GPU_cw). Anything else
+  refuses the table. The libgpu driver table (`0x8004E834` ->
+  `0x8004E7F4`, 16 entries) and the libetc interrupt table (`0x8004DBF4` ->
+  `0x8004DBD4`) qualify. Entries `+4` and `+0x14` of the interrupt table
+  are 0 in the data and are filled at startup (`0x80031B90`) with what
+  `0x80032300` and `0x800321D8` return: `0x800324D4` and `0x800322A8`.
+
+Liveness and `callee_writes` use the targets: a call reads what any target
+reads (printf's format model included) and kills what every target writes.
+Any other `jalr` still reads everything. `local_hazard` and the
+thread-switch analysis stay conservative. One assumption is not checked:
+an indexed store that names another symbol never reaches a pointer
+variable.
+
+### Results
+
+- `jalr` sites with targets: 68 of the 135 in the main, menus and race
+  listings.
+- `thunk_gen.py check`: the outputs are unchanged (44 bodies).
+- `thunk_gen.py report`: 51 of 80, the same bodies, with narrower reasons:
+  - menus `0x800624C4` loses its six `$a2` / `$a3` refusals; only `$v0`
+    at its return is left. It is called through the menus screen table
+    (data word at `0x80077848`), whose callers are not followed.
+  - menus `0x80070ADC` loses `0x80022050`. `0x80022220` still reads `$a1`
+    to `$a3`: through DrawSync and the driver table into the GPU command
+    executor `0x80036264`, whose queue call (`0x800363B8`) stays unknown.
+  - main `0x800239EC` (a VSync callback, registered with `0x80031A88`):
+    `$v0` at its return; its caller is the libetc interrupt dispatcher.
+- Tool tests 51 (four new: pointer variable and setter, setter argument
+  and dead store, an address-taken pointer, a table through a pointer).
+
+### Open
+
+- The GPU command queue `0x80099BD0` holds (function, argument, argument)
+  records. Its functions come from driver-table entries passed as
+  arguments to the enqueue function `0x80035F84`, which is itself reached
+  only through the table. The queue is cleared with memset, and its
+  parameter area is written through derived pointers. Modelling it means
+  following table entries passed as values and bounding those writes.
+- The callers of handlers kept in data tables (the menus screen table,
+  the libetc VSync handlers), so that `$v0` at a handler's return can be
+  shown dead.
 
 ## RA14 - Impure port validation
 

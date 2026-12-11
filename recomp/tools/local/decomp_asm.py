@@ -53,6 +53,20 @@ BIOS_ARGS = {
 }
 
 
+# RA49: calls through a pointer whose targets a structure field fixes. The
+# Stream `wait` method (+0x14; main.h struct Stream) is set only by main
+# 0x80025AC8 (src/main/main_80025AC8.c), to one of these two; their
+# addresses appear nowhere else in the listings (jalr_targets checks that).
+FIELD_TARGETS = {0x80025BB8: ((0x80025C48, 0x80025D00), 0x80025AC8)}
+# RA49: BIOS functions that take a value, not an address: a pointer passed to
+# one is not written through. A0:49 is GPU_cw (ResetGraph 0x80033A08 sends
+# the low bits of the libgpu table pointer as a GPU command).
+VALUE_BIOS = frozenset({(0xA0, 0x49)})
+SAVED = frozenset({16, 17, 18, 19, 20, 21, 22, 23, 30})
+CALLER_SAVED = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25})
+STORES = (0x28, 0x29, 0x2A, 0x2B, 0x2E)
+
+
 def format_args(s: str) -> int:
     """Arguments a printf format string consumes (a `*` width or precision
     counts as one)."""
@@ -282,6 +296,446 @@ class Program:
                         self._words.setdefault(int(m.group(1), 16), listing_word(m.group(2)))
         return self._words.get(addr)
 
+    # ---- RA49: calls through a pointer ------------------------------------
+    def insns(self):
+        """Every listed instruction of the units (also library blocks
+        without a glabel per function), by address."""
+        if not hasattr(self, "_insns"):
+            self._insns = {}
+            for u in self._units:
+                for f in sorted((self._root / u).rglob("*.s")):
+                    for m in INSN.finditer(f.read_text(encoding="utf-8", errors="replace")):
+                        if m.group(3).startswith("."):
+                            continue
+                        a = int(m.group(1), 16)
+                        if a not in self._insns:
+                            self._insns[a] = Insn(a, listing_word(m.group(2)), m.group(3), m.group(4))
+        return self._insns
+
+    def func_start(self, a):
+        """The start of the function holding address a: its glabel, or in
+        library code the instruction after the previous `jr $ra` and slot."""
+        best = max((f for f in self.funcs if f <= a and self.funcs[f][-1].addr >= a), default=None)
+        if best is not None:
+            return best
+        x = a
+        while x - 8 in self.insns() and not is_jr_ra(self.insns()[x - 8]):
+            x -= 4
+        return x
+
+    def reachable(self, a):
+        """False only when the code at a is shown dead: from the start of its
+        piece (after the previous `jr $ra` and slot, or its glabel) nothing
+        names, calls, jumps or branches into it, no jump table lists a label
+        in it, and the code before it cannot run into it."""
+        ins = self.insns()
+        s = a
+        while s - 4 in ins and s not in self.funcs and not (s - 8 in ins and is_jr_ra(ins[s - 8])):
+            s -= 4
+        if not (s - 8 in ins and is_jr_ra(ins[s - 8])) or self.referenced(s):
+            return True
+        self._scan()
+        for i in ins.values():
+            if is_cti(i) and not (s <= i.addr <= a) and i.op not in (0,):
+                if s < (branch_target(i) or 0) <= a:
+                    return True
+        return any(s < x <= a for x in self._labels)
+
+    def _scan(self):
+        """Calls and jumps by target; functions and data named other than by
+        a jal or j (an address load, a data .word): those escape."""
+        if not hasattr(self, "_jumped"):
+            self._jumped, self._named, self._taken, self._held = set(), set(), {}, {}
+            self._labels, self._dlabels = set(), set()
+            for i in self.insns().values():
+                if i.op in (2, 3):
+                    self._jumped.add(branch_target(i))
+                    continue
+                for m in re.finditer(r"(?:func|D)_([0-9A-F]{8})", i.ops):
+                    if i.op == 9 or not m.group(0).startswith("D_"):
+                        self._named.add(int(m.group(1), 16))
+                        self._taken.setdefault(int(m.group(1), 16), []).append(i)
+            for u in self._units:
+                for f in sorted((self._root / u).rglob("*.s")):
+                    text = f.read_text(encoding="utf-8", errors="replace")
+                    self._dlabels.update(int(x, 16) for x in re.findall(r"^\s*dlabel D_([0-9A-F]{8})", text, re.M))
+                    self._labels.update(int(x, 16) for x in re.findall(r"\.word\s+\.L([0-9A-F]{8})", text))
+                    for m in re.finditer(r"/\*\s*[0-9A-F]+ ([0-9A-F]{8}) [0-9A-F]{8} \*/\s*\.word\s+(?:func|D)_([0-9A-F]{8})",
+                                         text):
+                        self._named.add(int(m.group(2), 16))
+                        self._held.setdefault(int(m.group(2), 16), set()).add(int(m.group(1), 16))
+
+    def referenced(self, a):
+        """True when anything in the listings can reach function a: a jal,
+        a jump or an address load naming it, or a data word holding it."""
+        self._scan()
+        return a in self._jumped or a in self._named
+
+    def escapes(self, a):
+        """True when the address of function or variable a is taken: loaded
+        as an address (not a load or store of it) or held in a data word."""
+        self._scan()
+        return a in self._named
+
+    def only_printed(self, a, holder):
+        """True when variable a's address is held only by the data word at
+        holder and otherwise taken only in code, each time by an addiu whose
+        register goes straight into a printf call (printf reads its
+        arguments)."""
+        self._scan()
+        if self._held.get(a, set()) - {holder}:
+            return False
+        sites = self._taken.get(a, [])
+        for s in sites:
+            if s.op != 9 or s.rt not in ARGS:
+                return False
+            x = s.addr + 4
+            while True:
+                i = self.insns().get(x)
+                if i is None:
+                    return False
+                if is_cti(i):
+                    sl = self.insns().get(x + 4)
+                    if not (is_jal(i) and branch_target(i) in PRINTF) or sl is None \
+                            or s.rt in uses_defs(sl)[0] | uses_defs(sl)[1]:
+                        return False
+                    break
+                u, d = uses_defs(i)
+                if s.rt in u or s.rt in d:
+                    return False
+                x += 4
+        return True
+
+    def _stores_naming(self, g):
+        """Stores whose address operand names D_<g> (any offset), in code
+        something can reach."""
+        out = []
+        for i in self.insns().values():
+            if i.op in STORES:
+                m = SYM.search(i.ops)
+                if m and int(m.group(3), 16) == g and self.reachable(i.addr):
+                    out.append(i)
+        return out
+
+    def _code_const(self, i):
+        """The code address an addiu loads (%lo of a func_ or of a D_ label
+        that names listed code), else None."""
+        m = re.search(r"%lo\((?:func|D)_([0-9A-F]{8})\)", i.ops)
+        if i.op != 9 or not m:
+            return None
+        a = int(m.group(1), 16)
+        return a if a in self.insns() else None
+
+    def _value_at(self, a, k, r, depth):
+        """The function addresses register r can hold at index k of the
+        function at a (before k runs): an address load of a function, or an
+        argument passed by every caller; None when not shown."""
+        fl = self.flow(a)
+        vals = set()
+        todo, done = [(k, r)], set()
+        found = []
+        while todo:                     # through copies and saved registers
+            kk, rr = todo.pop()
+            if (kk, rr) in done:
+                continue
+            done.add((kk, rr))
+            for kind, x in origins(fl, kk, rr):
+                i = fl.ins[x] if kind != "entry" else None
+                if kind == "def" and i.op == 0 and i.funct in (0x21, 0x25) and 0 in (i.rs, i.rt):
+                    src = i.rs or i.rt
+                    if src == 0:
+                        found.append(("zero", None, rr))
+                    else:
+                        todo.append((x, src))
+                elif kind == "call" and rr in SAVED:
+                    todo.append((x, rr))    # a callee keeps a saved register
+                else:
+                    found.append((kind, x, rr))
+        for kind, x, r in found:
+            if kind == "zero":
+                continue                # a null pointer: no call made
+            if kind == "def":
+                v = self._code_const(fl.ins[x])
+                if v is None:
+                    return None
+                vals.add(v)
+            elif kind == "entry" and r in ARGS and depth > 0:
+                callers = [i for i in self.insns().values() if is_jal(i) and branch_target(i) == a]
+                if not callers or self.escapes(a):
+                    return None
+                for c in callers:
+                    f = self.func_start(c.addr)
+                    try:
+                        cfl = self.flow(f)
+                    except KeyError:
+                        return None
+                    kc = next((j for j, x2 in enumerate(cfl.ins) if x2.addr == c.addr), None)
+                    if kc is None or kc + 1 >= len(cfl.ins):
+                        return None
+                    v = self._value_after(f, cfl, kc + 1, r, depth - 1)
+                    if v is None:
+                        return None
+                    vals |= v
+            elif kind == "call" and r == 2 and depth > 0:
+                tgt = branch_target(fl.ins[x])
+                if tgt is None or not self.known(tgt):
+                    return None
+                tfl = self.flow(tgt)
+                seen, work = {0}, [0]           # exits reached from the entry
+                while work:
+                    for s in tfl.succ[work.pop()]:
+                        if s not in seen:
+                            seen.add(s)
+                            work.append(s)
+                if tfl.unknown or any(tfl.outside[x] is not None for x in seen):
+                    return None
+                for e in (x for x in tfl.exits if x in seen):   # `jr $ra` slots
+                    v = self._value_after(tgt, tfl, e, 2, depth - 1)
+                    if v is None:
+                        return None
+                    vals |= v
+            else:
+                return None
+        return vals
+
+    def _value_after(self, a, fl, k, r, depth):
+        """_value_at just after index k runs (k a delay slot)."""
+        i = fl.ins[k]
+        if r not in uses_defs(i)[1]:
+            return self._value_at(a, k, r, depth)
+        if i.op == 0 and i.funct in (0x21, 0x25) and 0 in (i.rs, i.rt):
+            src = i.rs or i.rt
+            return set() if src == 0 else self._value_at(a, k, src, depth)
+        v = self._code_const(i)
+        return {v} if v is not None else None
+
+    def pointer_values(self, g):
+        """The functions a pointer variable D_<g> can hold: its data word and
+        every value stored to it by code something can reach; None when a
+        stored value is not shown."""
+        if not hasattr(self, "_pv"):
+            self._pv = {}
+        if g in self._pv:
+            return self._pv[g]
+        self._pv[g] = None
+        if self.escapes(g):
+            return None
+        init = self.word_at(g)
+        vals = {init} if init else set()
+        for s in self._stores_naming(g):
+            if s.op != 0x2B or SYM.search(s.ops).group(4):
+                return None
+            f = self.func_start(s.addr)
+            try:
+                fl = self.flow(f)
+            except KeyError:
+                return None
+            k = next(j for j, x in enumerate(fl.ins) if x.addr == s.addr)
+            v = self._value_at(f, k, s.rt, 1)
+            if v is None:
+                return None
+            vals |= v
+        self._pv[g] = vals
+        return vals
+
+    def jalr_targets(self, fl: Flow, j):
+        """RA49: the functions the jalr at index j can call, or None. A
+        field model (FIELD_TARGETS, its target addresses named only by its
+        setter); a pointer variable (pointer_values); or an entry of a table
+        a pointer variable points to (table_values)."""
+        i = fl.ins[j]
+        if i.addr in FIELD_TARGETS:
+            ts, setter = FIELD_TARGETS[i.addr]
+            for t in ts:
+                for x in self.insns().values():
+                    if f"func_{t:08X}" in x.ops and self.func_start(x.addr) != setter:
+                        return None
+            return frozenset(ts)
+        o = origins(fl, j, i.rs)
+        if len(o) != 1:
+            return None
+        kind, k = next(iter(o))
+        d = fl.ins[k] if kind == "def" else None
+        if d is None or d.op != 0x23:
+            return None
+        m = SYM.search(d.ops)
+        if m:
+            if not _plain_load(fl, k):
+                return None             # D_x indexed by a register: a table
+            g = int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0)
+            vs = self.pointer_values(g)
+        else:
+            off = d.word & 0xFFFF
+            off -= 0x10000 if off & 0x8000 else 0
+            ob = origins(fl, k, d.rs)
+            if len(ob) != 1:
+                return None
+            kb, kk = next(iter(ob))
+            b = fl.ins[kk] if kb == "def" else None
+            mb = SYM.search(b.ops) if b is not None and b.op == 0x23 else None
+            if not mb or mb.group(4) or not _plain_load(fl, kk):
+                return None
+            tv = self.table_values(int(mb.group(3), 16))
+            vs = tv.get(off) if tv else None
+        if not vs or not all(self.known(t) for t in vs):
+            return None
+        return frozenset(vs)
+
+    def table_values(self, g):
+        """RA49: the table a pointer variable D_<g> points to, as offset ->
+        set of words it can hold (None for an offset whose stored value is
+        not shown); None when that cannot be shown. The variable is never
+        stored to or its address taken; the table is named nowhere else but
+        as printf arguments; and every load of the variable is followed
+        through its function: the loaded pointer is used as the base of
+        loads and of stores whose values are shown, or passed to a BIOS
+        function that takes a value (VALUE_BIOS), nothing else."""
+        if not hasattr(self, "_tv"):
+            self._tv = {}
+        if g in self._tv:
+            return self._tv[g]
+        self._tv[g] = None
+        table = self.word_at(g)
+        if (not table or self._stores_naming(g) or self.escapes(g)
+                or self._stores_naming(table) or not self.only_printed(table, g)):
+            return None
+        stored, deferred = {}, []
+        loads = {}
+        for i in self.insns().values():
+            m = SYM.search(i.ops) if i.op == 0x23 else None
+            if m and int(m.group(3), 16) == g and self.reachable(i.addr):
+                if m.group(4):
+                    return None
+                loads.setdefault(self.func_start(i.addr), set()).add(i.addr)
+        for f, addrs in loads.items():
+            try:
+                fl = self.flow(f)
+            except KeyError:
+                return None
+            r = self._follow_pointer(f, fl, addrs, stored, deferred)
+            if r is None:
+                return None
+        out = {}
+        self._scan()
+        end = min((x for x in self._dlabels if x > table), default=table)
+        for x in range(0, end - table, 4):
+            w = self.word_at(table + x)
+            if w is None:
+                break
+            out[x] = {w} if w else set()
+        for x, v in stored.items():
+            if x not in out:
+                return None             # a store outside the table
+            out[x] = None if v is None or out.get(x, set()) is None else out.get(x, set()) | v
+        self._tv[g] = out
+        for dfl, j, args in deferred:
+            i = dfl.ins[j]
+            ts = self.jalr_targets(dfl, j) if not is_jal(i) else {branch_target(i)}
+            if not ts or any(not self.known(x) or self.callee_live(x) & args for x in ts):
+                self._tv[g] = None
+                return None
+        return out
+
+    def _follow_pointer(self, f, fl, addrs, stored, deferred):
+        """Forward through function f from the loads at addrs: registers
+        holding the pointer exactly (`exact`) or a value made from it
+        (`taint`). Stores through an exact base add their values to stored;
+        anything else the pointer reaches returns None."""
+        ins = fl.ins
+        n = len(ins)
+        idx = {x.addr: k for k, x in enumerate(ins)}
+        if any(a not in idx for a in addrs):
+            return None
+        seeds = {idx[a] for a in addrs}
+        state = [None] * n              # (exact, taint) before k
+        state[0] = (frozenset(), frozenset())
+        for s in seeds:
+            if state[s] is None:
+                state[s] = (frozenset(), frozenset())
+        changed = True
+        while changed:
+            changed = False
+            for k in range(n):
+                if state[k] is None:
+                    continue
+                ex, ta = state[k]
+                i = ins[k]
+                u, d = uses_defs(i)
+                if k in seeds:
+                    ex2, ta2 = ex - d | {i.rt}, ta - d | {i.rt}
+                elif i.op in STORES:
+                    if i.rt in ta:
+                        return None     # the pointer itself stored
+                    if i.rs in ta:
+                        if i.rs not in ex:
+                            return None
+                        off = i.word & 0xFFFF
+                        off -= 0x10000 if off & 0x8000 else 0
+                        v = self._value_at(f, k, i.rt, 1) if i.op == 0x2B else None
+                        if v is None:
+                            stored[off] = None
+                        elif stored.get(off, set()) is not None:
+                            stored[off] = stored.get(off, set()) | v
+                    ex2, ta2 = ex, ta
+                elif i.op in (0x20, 0x21, 0x23, 0x24, 0x25, 0x22, 0x26) and i.rs in ta and i.rs not in ex:
+                    return None         # a load through a pointer made from it
+                elif u & ta and not (i.op in (0x20, 0x21, 0x23, 0x24, 0x25, 0x22, 0x26)):
+                    mv = i.op == 0 and i.funct in (0x21, 0x25) and (i.rs == 0 or i.rt == 0)
+                    ex2 = (ex - d) | (d if mv and (u & ex) else frozenset())
+                    ta2 = ta | d
+                else:
+                    ex2, ta2 = ex - d, ta - d
+                c = fl.call_before(k)
+                jr = k > 0 and ins[k - 1].op == 0 and ins[k - 1].funct in (8, 9)
+                if c is not None or (jr and ins[k - 1].funct == 9):
+                    args = ta2 & ALL_ARGS
+                    if args:
+                        # the callee must not read the pointer: a BIOS
+                        # function taking a value, or one that does not read
+                        # that register (checked once the table is known)
+                        tgt = branch_target(ins[c]) if c is not None else None
+                        if tgt is None or self.bios_stub(tgt) not in VALUE_BIOS or args - {4}:
+                            deferred.append((fl, k - 1, args))
+                    ex2, ta2 = ex2 - CALLER_SAVED, ta2 - CALLER_SAVED
+                if (k in fl.exits or fl.outside[k] is not None) and 2 in ta2:
+                    return None         # returned to the caller
+                if fl.outside[k] is not None and ta2 & ALL_ARGS:
+                    return None         # passed on by a tail call
+                if k in fl.unknown and ta2:
+                    return None
+                for s in fl.succ[k]:
+                    old = state[s]
+                    new = (ex2, ta2) if old is None else (old[0] & ex2, old[1] | ta2)
+                    if new != old:
+                        state[s] = new
+                        changed = True
+        return True
+
+    def jalr_reads(self, fl: Flow, j, stack=()):
+        """What the jalr at index j reads (ALL_TRACKED when its targets
+        are not known), with the printf model for a constant format."""
+        ts = self.jalr_targets(fl, j)
+        if not ts:
+            return ALL_TRACKED
+        r = frozenset()
+        for t in ts:
+            x = self.callee_live(t, stack)
+            if t in PRINTF:
+                a = self.a0_const(fl, j)
+                s = self.string_at(a) if a is not None else None
+                if s is not None:
+                    x = x & frozenset((4,) + ARGS[1:1 + format_args(s)])
+            r |= x
+        return r
+
+    def jalr_writes(self, fl: Flow, j, stack=()):
+        """What the jalr at index j writes on every path (callee_writes of
+        each target; nothing when its targets are not known)."""
+        ts = self.jalr_targets(fl, j)
+        if not ts:
+            return frozenset()
+        return frozenset.intersection(*(self.callee_writes(t, stack) for t in ts))
+
     def string_at(self, addr):
         """The `.asciz` string listed at addr in the units' data, or None."""
         if not hasattr(self, "_strings"):
@@ -419,6 +873,8 @@ class Program:
                 c = fl.call_before(k)
                 if c is not None:
                     w = w | self.callee_writes(branch_target(ins[c]), stack)
+                elif k > 0 and ins[k - 1].op == 0 and ins[k - 1].funct == 9:
+                    w = w | self.jalr_writes(fl, k - 1, stack)
                 if state[k] != w:
                     state[k] = w
                     changed = True
@@ -466,7 +922,8 @@ class Program:
                         t = branch_target(ins[c])
                         out = (out - self.callee_writes(t)) | self.call_reads(fl, c, stack)
                     if k > 0 and ins[k - 1].op == 0 and ins[k - 1].funct == 9:
-                        out |= ALL_TRACKED  # jalr: any callee
+                        # jalr: its known targets (RA49), else any callee
+                        out = (out - self.jalr_writes(fl, k - 1)) | self.jalr_reads(fl, k - 1, stack)
                 u, d = uses_defs(ins[k])
                 v = frozenset((out - d) | (u & ALL_TRACKED))
                 if v != live[k]:
@@ -659,6 +1116,21 @@ def def_value(i: Insn):
         if op == 9 and m.group(1) == "%lo":
             return ("const", a)
     return None
+
+
+def _plain_load(fl: Flow, k):
+    """True when the load at index k reads its named variable itself: its
+    base is a lui of the same symbol's %hi (not a lui plus an index), or
+    $gp for a %gp_rel load."""
+    i = fl.ins[k]
+    m = SYM.search(i.ops)
+    if m.group(1) == "%gp_rel":
+        return i.rs == 28
+    o = origins(fl, k, i.rs)
+    if len(o) != 1:
+        return False
+    kind, b = next(iter(o))
+    return kind == "def" and fl.ins[b].op == 0xF and f"%hi({m.group(2)}" in fl.ins[b].ops
 
 
 def origins(fl: Flow, at, r):

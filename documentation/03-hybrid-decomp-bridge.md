@@ -165,7 +165,17 @@ address and word, symbol names in the operands). For a body it works out:
   registers of its function (`BIOS_ARGS`, from the psx-spx function
   summary; one not listed still reads all four), and a call to printf
   (`0x80028B60`) with a constant format string reads `$a0` and one argument
-  register per conversion instead of all three varargs. A register the thunk cannot reproduce is left out of the
+  register per conversion instead of all three varargs. RA49: an indirect
+  call (`jalr`) reads what any of its targets reads and kills what all of
+  them write, where the listings fix the targets (`jalr_targets`): a field
+  model from the decomp's types (Stream `wait`); a pointer variable whose
+  address is never taken, from its data word and every store in live code
+  (code addresses, setter arguments every caller passes, callee returns);
+  or an entry of a table behind such a pointer, with every load of the
+  pointer followed through its function (the libgpu driver table, the
+  libetc interrupt table). Any other indirect call still reads all four.
+  The thread-switch check below stays conservative.
+  A register the thunk cannot reproduce is left out of the
   comparison only if the callee never reads it and it is not carried into
   a later call that reads it; otherwise the body is rejected.
 - `$v0` of a void body: reproduced the same way, or, where it cannot be,
