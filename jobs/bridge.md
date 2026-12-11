@@ -1021,7 +1021,11 @@ tour's race (race state 1, frame 20,485), so the tour's next command timed
 out. Neither new body runs there (`8007A25C` only in ARENA, `8001F948`
 when an overlay is loaded, before the race), and the run's report has 0
 dropped, 0 declined. It did not happen again in three runs with the same
-settings and build; the cause is not known.
+settings and build; the cause is not known. RA48 stress (2026-12-11, the
+RA48 build): twelve more menu tours, six with the defaults and six with
+the defaults less the two, all finished (every phase, 0 declined, 0
+dropped; `8007A25C` 0 calls, `8001F948` 10 per tour), so the stop is rare
+and not tied to these bodies.
 
 ### Status (2026-12-10): Done
 
@@ -1030,6 +1034,148 @@ User accepted. Race `0x8007A25C` and main `0x8001F948` are pinned
 `0x80070ADC` (a call through a function pointer in `0x80025B94`), main
 `0x800195B4` / `0x80019698` (allocation path not reached; opt-in), the one
 menu tour that stopped after the pin (not reproduced).
+
+## RA47 - Bodies the tool accepts that were not wired (RA46 follow-up)
+
+Status: Review (2026-12-11).
+
+`thunk_gen.py report` accepted 45 bodies and 31 were wired (plus the four
+RA13 leaves). The other ten, and why:
+
+| Body | Reach | Outcome |
+| --- | --- | --- |
+| race `0x80064C48`, models `0x80060A88`, `0x80060BDC`, `0x80060CE0` | every race scenario (coverage) | new in the decomp (B191, 2026-12-09) after the last wiring; wired |
+| models `0x8007E2F4`, `0x8007E3F0` | DEMO1, ARENA | new in the decomp (B189, 2026-12-08); wired |
+| menus `0x800761C8`, `0x800762C0` | no scenario | the memory card block grid: new `--route cards`; wired |
+| main `0x8001A394`, race `0x8006F100` | none possible | no `jal`, address load or data word names them in the listings; not wired |
+
+### The memory card block grid
+
+`0x800761C8` / `0x800762C0` move the cursor of the card screen's block
+grid (five rows of three blocks) forward and back. The screen's pad table
+(`0x80078884`: mask, handler pairs) sends Up / Left to handlers that call
+`0x800762C0` and Down / Right to ones that call `0x800761C8`, but only in
+the grid mode (`0x80056100` = 1); the tour's card screen stays in the card
+list (mode 4) because the test cards are empty. `menu_tour.py --route
+cards` (also `coverage.py --collect cards`) starts a career, opens
+OPTIONS > SAVE > card slot 1 (mode 2, then 1) and moves over every row and column
+in each direction (the cursor wraps), then backs out without saving: 10
+calls each. `coverage.py --collect` also gains `arena`.
+
+### Results
+
+Credits from the check runs (weighted `self_avg`): `80064C48` 550,
+`80060A88` 64, `80060BDC` 129, `80060CE0` 128, `8007E2F4` 214, `8007E3F0`
+39, `800761C8` 75, `800762C0` 74. Build host tests 5 / 5, tool tests 43.
+
+| Run | Result |
+| --- | --- |
+| the eight, `RA_NATIVE_CHECK=1` (DEMO0..2, race, menus, ending, ARENA, cards) | DEMO0..2 in their digests, all finished; every checked call matched, 0 diverged, 0 skipped: `80064C48` 4,879, `80060A88` 28,369, `8007E2F4` 1,527, `8007E3F0` 427, `800761C8` 10, `800762C0` 10 |
+| `80060BDC`, `80060CE0` on their own (their only caller is `80060A88`, which they ran inside) | 36,106 / 36,106 each (DEMO0..2, race, menus, ending, ARENA) |
+| `8007E3F0` on its own (most of its calls come from `8007E2F4`) | 9,559 / 9,559 (DEMO1, ARENA) |
+| `--fault` (the eight: cards, race, DEMO1; `80060BDC` / `80060CE0` alone: race; `8007E3F0` alone: DEMO1) | caught on every checked call of every body |
+| the eight + defaults, checks off (`8007E3F0` credit 105) | DEMO0..2 in their recorded digests; race, menus, ending, ARENA and cards finished; 0 declined, 0 dropped; calls `80060A88` 61,234, `80060BDC` / `80060CE0` 35,316, `8007E3F0` 9,579, `80064C48` 4,656, `8007E2F4` 1,538, `800761C8` / `800762C0` 10 |
+| the same after `8007E3F0` credit 105 -> 39 (its calls from `8007E2F4` are cheaper), checks off | DEMO0..2 in their recorded digests; race and ARENA finished (placed count 2 to 5); 0 declined, 0 dropped |
+
+None of the eight is resumable (no callee can switch threads), so AGENTS.md
+rule 4 does not apply.
+
+## RA48 - C call tags for ambiguous call sites (RA47 follow-up)
+
+Status: Review (2026-12-11).
+
+The most common refusal of `thunk_gen.py report` was "after X the next
+call to F may be A or B": eleven bodies. A thunk is shared by every C call
+of one callee and finds its `jal` from the site graph (the sites that can
+follow the previous call), so two sites to one callee after one state left
+it nothing to choose by. The `$ra` matters: the checker compares it
+strictly, and a resume point is keyed on it.
+
+### The tags
+
+Where the graph leaves such a choice, each C call to that callee gets its
+own thunk, with the set of sites it can be (`thunk_gen.py`, `c_calls`):
+
+- anchors: every psx_* load and store names the original instruction it
+  stands for. An access that runs before the call on every path (in the
+  call's arguments, an earlier statement of an enclosing block, the
+  condition of an enclosing `if`) puts the `jal` after it (its delay slot at
+  most); one that runs after it (an enclosing access, a later statement)
+  puts the `jal` before it. A loop condition counts for neither (GCC puts it
+  below the body), nor does a frame record's site;
+- constants: a literal C argument must equal the constant the original
+  loads into that register at the site, where it loads one;
+- order: when a callee has as many C calls as sites and the source order
+  fits every set, the n-th call is the n-th site.
+
+A state where some C call still has two sites refuses the body. The build
+copies such a body (as it does a resumable one, RA43: `thunk_gen.py
+transform`, never committed) with each tagged call renamed `func_X__c<n>`
+and its prototype added; the renaming comes before the resume rewrite, so
+a body can be both. At run time `ra_dbody_site_in` narrows the graph's
+candidates with the call's set only when the graph leaves more than one,
+so a body without tags is unchanged.
+
+| Body | Tags | Outcome |
+| --- | --- | --- |
+| menus `0x8006A728` | 5 calls to `0x800188A0`, by anchors | wired, opt-in: see below |
+| menus `0x8006C994` | 3 calls to `0x80028AE0`, 2 to `0x8005FF88`, by constants and order | wired, opt-in: its resume point is not reached |
+| race `0x80071280` | 2 calls to `0x800188A0`, by anchors (the arguments' loads) | wired; the new `--route pause` reaches it |
+| race `0x80076DC4` | 2 calls to `0x80013AD8`, by anchors | wired |
+| race `0x8007E05C` | 3 calls to `0x8007E3F0`, by anchors | wired |
+| race `0x8007DAF4` | 6 calls to `0x8007DDBC`, by order only (no access between them) | passes; no scenario reaches it (an overlay switched on from a race event case, not the radar): not wired |
+| main `0x800239EC`, menus `0x800624C4` | resolved | still refused: argument registers or `$v0` not reproducible |
+| menus `0x80063B04`, `0x800710F0`, models `0x80021CBC` | resolved | still refused: stack arguments in a resumable body, an unsupported prototype, a frame record in a resumable body |
+
+`thunk_gen.py report`: 51 of 80 (was 45). Every tag set the anchors fix
+agrees with the source order.
+
+### The race pause menu
+
+`0x80071280` draws the MUSIC / SOUND FX lines of the race pause menu's
+VOLUME page (pause page `0x80056494` = 2; the caller `0x80070CA0` picks the
+page). `menu_tour.py --route pause` (also `coverage.py --collect pause`)
+pauses a career race (Start: CONTINUE, RESTART, VOLUME, RADAR, INDICATORS,
+CHANGE TUNE, QUIT), opens VOLUME, moves over both lines and their levels,
+Cross back and Start to race on.
+
+### Menus 0x8006A728: no check possible yet
+
+Its callees switch guest threads inside every call the scenarios make
+(the menu tour: 3 calls, 6 resume points), and a switch while the
+original is recorded drops the check (RA43, `check_abandoned`). It runs
+clean with checks off and under forced resumes (below), but AGENTS.md
+rule 1 needs a checked call, so it stays opt-in.
+
+### Results
+
+Credits (weighted `self_avg`): `8006C994` 53, `80071280` 167, `80076DC4`
+143, `8007E05C` 82; `8006A728` none (no checked call). Build host tests
+5 / 5, tool tests 47.
+
+| Run | Result |
+| --- | --- |
+| the five, `RA_NATIVE_CHECK=1` (DEMO0..2, race, menus, ending, ARENA, cards, pause) | DEMO0..2 in their digests, all finished; every checked call matched, 0 diverged, 0 skipped: `80076DC4` 69,624, `8007E05C` 1,958, `80071280` 221, `8006C994` 7; `8006A728` 3 calls, 3 checks dropped (thread switch) |
+| `--fault` (menus, race, DEMO1, pause) | caught on every checked call of every body |
+| the five + defaults, checks off | DEMO0..2 in their recorded digests; race, menus, ending, ARENA, cards and pause finished; 0 declined, 0 dropped; calls `80076DC4` 74,242, `8007E05C` 1,955, `80071280` 193, `8006C994` 7, `8006A728` 3 |
+| the same with `RA_RESUME_FORCE=1` (DEMO0..2, menus, pause) | DEMO0..2 in their recorded digests; menus and pause finished; `80071280` forced and resumed 388 / 388; `8006A728` forced 21, resumed 21, and 3 real resumes; `8006C994`'s resume point (`0x8006CA14`) not reached |
+
+Proposed for acceptance: race `0x80071280`, `0x80076DC4` and
+`0x8007E05C`. Menus `0x8006A728` (no checked call) and `0x8006C994` (rule
+4 untested) stay opt-in.
+
+### Menus 0x80070ADC (looked at, not done)
+
+Its last blocker (RA46) is the call through Stream `wait` (`+0x14`) in
+`0x80025B94`. The decomp's types and source set that field in one place
+(`0x80025AC8`: `0x80025C48` or `0x80025D00`, both reading `$a0` / `$a1`),
+and a model of it clears the first refusal (`0x80022050`). The second
+(`0x80022220`) goes through DrawSync (`0x80033EC8`) into the GPU library:
+a debug printf pointer (`0x8004E838`), the driver table (`[0x8004E834] +
+0x3C`), a command queue of (function, argument) pairs (`0x800363B8`) and
+the game's DrawSync callback (`0x80036518`), each a call through a pointer
+set at run time. Wiring it needs a model of where those pointers come
+from, for one 84-byte body: left open.
 
 ## RA14 - Impure port validation
 

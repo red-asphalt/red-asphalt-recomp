@@ -137,7 +137,19 @@ address and word, symbol names in the operands). For a body it works out:
 - The call site of each C call. A thunk is shared by every C call of one
   callee, so it finds its site at run time from a site graph: for the
   previous call (or the entry), the sites that can come next. A body is
-  accepted only if the next site for each callee address is unique.
+  accepted only if the next site for each callee address is unique, or
+  (RA48) the C call itself tells: where two sites to one callee can come
+  next, each C call to that callee gets its own thunk (the build-time copy
+  of the body names it `func_X__c<n>`) with the sites it can be. That set
+  comes from the body's psx_* loads and stores, which name the original
+  instruction each stands for: one that runs before the call on every path
+  (in its arguments, an earlier statement of an enclosing block, an
+  enclosing `if` condition) puts the `jal` after it, one that runs after
+  it puts the `jal` before it; a literal argument must equal the constant
+  the original loads there; and when a callee has as many C calls as
+  sites and the source order fits, the n-th call is the n-th site. A
+  state that still leaves two sites refuses the body; the check compares
+  `$ra` strictly, so a wrong set shows up there.
 - Where each argument register comes from at each site, searching back
   from the `jal` (its delay slot first): a C argument; a constant or a
   load from a fixed address (replayed by the thunk); or unchanged since the
@@ -258,13 +270,25 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 31 bodies (every accepted body the coverage scenarios reach, except
+Wired: 44 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
 `0x80061210`; `0x800195B4` and `0x80019698` are opt-in, the rest accepted;
 RA46 race `0x8007A25C`, reached only in ARENA (`menu_tour.py --route
-arena`), and main `0x8001F948`, both accepted). Checked results are in
+arena`), and main `0x8001F948`, both accepted; RA47 race `0x80064C48`,
+the callee models `0x80060A88`, `0x80060BDC`, `0x80060CE0`, `0x8007E2F4`,
+`0x8007E3F0` and menus `0x800761C8` / `0x800762C0` (the memory card block
+grid, `menu_tour.py --route cards`), opt-in until accepted; RA48, by C
+call tags: menus `0x8006A728`, `0x8006C994`, race `0x80071280` (the race
+pause menu's VOLUME page, `menu_tour.py --route pause`), `0x80076DC4` and
+`0x8007E05C`, opt-in until accepted; `0x8006A728` switches guest threads
+inside every call the scenarios make, which drops its check (RA43), so it
+has no checked call yet; no scenario reaches `0x8006C994`'s resume point). Race `0x8007DAF4` passes with tags but no
+scenario reaches it. Main
+`0x8001A394` and race `0x8006F100` pass the tool but nothing in the
+listings calls or names them, so no scenario can reach them. Checked
+results are in
 documentation/05-native-ports-and-validation.md and jobs/bridge.md (RA38).
 
 On by default (RA40). A body is on by default in Modernized once it is

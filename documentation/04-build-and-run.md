@@ -98,7 +98,7 @@ framework pin.
   [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
   races L.A. Track 1 and prints the frame rate and the native-port report.
   Its waits are in guest frames, so the route does not depend on host speed.
-- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|arena]`
+- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|arena|cards|pause]`
   drives the menu screens headless with a scratch memory-card directory
   (never the player's cards): the card screen, the hidden TOTAL CHAOS
   screen and its race, controller configuration, the career menus, a TRIAL
@@ -107,8 +107,12 @@ framework pin.
   `--route arena` (RA46) writes the record for the fifth world, ARENA (a
   deathmatch: the next opponent is placed when one is destroyed), and
   knocks the opponents out one at a time (armor to 0) until the last is
-  placed. Screenshots and `tour.json` (phase changes, the writes) go to
-  `build/menu_tour/`.
+  placed. `--route cards` (RA47) opens OPTIONS > SAVE > card slot 1 and
+  moves the cursor over the empty test card's block grid in every
+  direction, then backs out without saving. `--route pause` (RA48)
+  pauses a career race and opens the pause menu's VOLUME page (MUSIC /
+  SOUND FX), moves over both lines, then races on. Screenshots and `tour.json`
+  (phase changes, the writes) go to `build/menu_tour/`.
 - Decomp body ports (RA38): `thunk_gen.py report [file...]` analyses the
   decomp's NON_MATCHING bodies (call sites, argument registers, callee
   reads) and says which can be wired and why not; `thunk_gen.py write`
@@ -148,8 +152,8 @@ framework pin.
   by host time and guest cycles with their decomp state
   (documentation/08-hot-function-census.md).
 - Coverage report (RA15): `coverage.py --collect smoke demo0 demo1 demo2
-  menus ending` plays the scripted race, the three attract demos and the
-  two menu tours with `RA_COVERAGE=1`
+  menus ending arena cards pause` plays the scripted race, the three attract
+  demos and the menu tour routes with `RA_COVERAGE=1`
   (any profile; it only observes) and writes `build/coverage/coverage.md` and
   `.csv`: every function by unit and address with its decomp state, native
   port and call count in the runs (documentation/11-coverage.md).

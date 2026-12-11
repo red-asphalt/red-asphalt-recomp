@@ -4,6 +4,7 @@ argument origins on synthetic listings; the analysis of the RA37 pilot body
 against its hand-traced thunks and the generated outputs being current
 (both skipped without the decomp checkout). resume_xform.py (RA43, RA44):
 the transform, its refusals and the record liveness on synthetic bodies.
+C call tags (RA48): anchors and literals on synthetic C, two decomp bodies.
 
   python recomp/tests/tools/test_thunk_gen.py
 """
@@ -235,6 +236,38 @@ class CSide(unittest.TestCase):
         self.assertIn("func_80020000", b.callees)
         self.assertEqual(sorted(set(b.host_local_args())), [("func_80020000", "d")])
 
+    def test_c_call_anchors_and_literals(self):
+        # RA48: an access before the call on every path bounds its jal from
+        # below (arguments, earlier statements, an enclosing `if` condition),
+        # one after it from above; a loop condition does neither (GCC puts it
+        # below the body)
+        text = ("void func_80010300(psx_u32 x)\n{\n    psx_u32 v;\n"
+                "    v = psx_r32(0x80010304u, 0x80050000u);\n"
+                "    if (v == 0u) {\n"
+                "        func_80020000(1, psx_r32(0x80010310u, 0x80050004u));\n"
+                "        psx_w8(0x80010320u, 0x80050008u, 0u);\n"
+                "    } else {\n"
+                "        func_80020000((int)2, 0);\n"
+                "    }\n"
+                "    psx_w32(0x80010340u, 0x8005000Cu, func_80020000(3, 4));\n"
+                "    while (psx_r32(0x80010350u, 0x80050010u) != 0u)\n"
+                "        func_80020000(-1, 5);\n"
+                "}\n")
+        cs = tg.c_calls(text, "func_80010300", {"func_80020000"})
+        self.assertEqual([c.n for c in cs], [0, 1, 2, 3])
+        self.assertEqual([(c.after, c.before) for c in cs],
+                         [(0x80010310, 0x80010320), (0x80010304, 0x80010340),
+                          (0x80010304, 0x80010340), (0x80010340, 1 << 32)])
+        self.assertEqual([c.lits for c in cs],
+                         [{0: 1}, {0: 2, 1: 0}, {0: 3, 1: 4}, {0: 0xFFFFFFFF, 1: 5}])
+
+    def test_frame_record_site_is_no_anchor(self):
+        text = ("void func_80010300(void)\n{\n    psx_u32 r;\n"
+                "    r = psx_frame_record(0x80010390u, 8u, 4u);\n"
+                "    func_80020000(r);\n}\n")
+        (c,) = tg.c_calls(text, "func_80010300", {"func_80020000"})
+        self.assertEqual(c.after, 0)
+
     def test_types(self):
         self.assertEqual(tg.CType("short").to_reg("x"), "(uint32_t)(int32_t)(x)")
         self.assertEqual(tg.CType("psx_u32").to_reg("x"), "(uint32_t)(x)")
@@ -301,6 +334,36 @@ class Decomp(unittest.TestCase):
         self.assertEqual(by[0x80077DAC].regs[A1], ("lw", 0x800564C8))      # RA37: D_800564C8
         self.assertEqual(by[0x80077E78].regs[A2], ("lw", 0x800564C8))
         self.assertEqual(by[0x80077CA8].regs[A2], ("keep",))                # the entry value
+
+    def test_c_call_tags_split_an_ambiguous_callee(self):
+        # RA48: after the first call to 0x8007DDBC the next is one of two
+        # sites (the branch on its result); no access lies between, so the
+        # source order names them; the body is also resumable (RA43)
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "race" / "race_8007DAF4.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual([(c.n, sorted(s.addr for s in c.cand), c.by_order) for c in a.tags],
+                         [(n, [x], True) for n, x in enumerate(
+                             (0x8007DB60, 0x8007DB78, 0x8007DB90, 0x8007DBB0, 0x8007DBC8, 0x8007DBE0))])
+        self.assertTrue(a.plan)
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "x.c"
+            self.assertEqual(tg.transform("race/race_8007DAF4.c", str(out)), 0)
+            x = out.read_text(encoding="utf-8")
+        self.assertIn("if (func_8007DDBC__c0(a, c) >= 0)", x)
+        self.assertIn("int func_8007DDBC__c5(int, int);", x)
+        self.assertIn("ra_dbody_resume_point", x)
+        self.assertIn("func_8007DDBC__c3=rad_race_8007DAF4_func_8007DDBC__c3", tg.renames(a))
+
+    def test_c_call_tags_from_anchors(self):
+        # the accesses around each call to 0x800188A0 fix its site without
+        # the source order
+        b = tg.Body(DECOMP / "src_nonmatching" / "race" / "race_80071280.c")
+        a = tg.Analysis(b)
+        self.assertTrue(a.ok, a.errors)
+        cs = tg.c_calls(tg.strip_comments(b.path.read_text(encoding="utf-8")), b.self_name, {"func_800188A0"})
+        sites = [s.addr for s in a.sites if s.target == 0x800188A0]
+        self.assertEqual([[x for x in sites if c.after <= x + 4 and x < c.before] for c in cs],
+                         [[0x80071310], [0x80071330]])
 
     def test_thread_switching_body_is_resumable(self):
         # RA39: main 0x8001FE40 hung DEMO2 when run for real; its third callee

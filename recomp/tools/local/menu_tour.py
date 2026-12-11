@@ -25,6 +25,14 @@ Routes:
           as above): its opponents come one at a time, the next placed when
           one is out (race 0x8007A25C; RA46). The race runs until the
           placed-car count stops changing or the race ends.
+  cards   a career, OPTIONS > SAVE > card slot 1: the block grid of the
+          (empty) test card, the cursor moved over every row and column in
+          each direction (menus 0x800761C8 / 0x800762C0; RA47), then backed
+          out without saving.
+  pause   a career race paused (Start): the VOLUME page (pause page 2,
+          MUSIC / SOUND FX; race 0x80071280; RA48), each line selected and
+          its level moved down and back up, Cross back to the menu, Start
+          to race on.
 
 Races are shortened: the player's laps to go is held at 1 and the lap time
 limit kept from running out, so the first crossing of the line ends the
@@ -59,6 +67,9 @@ CAR_TABLE, HUD_SLOT = 0x8005DB28, 0x80054AA0
 LAP_TIME_LEFT = 0x80056404
 PLACED = 0x80054D5C                # RACE: cars placed so far (ARENA places them one at a time)
 P7_CURSOR, P7_LABELS = 0x80056414, 0x80056418
+CARD_MODE = 0x80056100             # MENUS card screen: 4 the list, 1 the block grid, 3 naming
+CARD_ROW, CARD_COL = 0x80056120, 0x8005611C
+PAUSE_PAGE, PAUSE_SEL = 0x80056494, 0x80056498   # RACE pause menu: page (7 the items, 2 VOLUME), selection
 # Title code for the TOTAL CHAOS screen: hold L2 + R2 and press these.
 P7_CODE = ("down", "right", "down", "right", "circle", "circle", "circle")
 
@@ -437,6 +448,71 @@ class Tour:
         self.call("clear_input")
         self.shot("arena-end")
 
+    def route_cards(self):
+        self.boot_to_title()
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.career_quick()
+        self.press("left", after=90)         # OPTIONS panel
+        self.press("left", after=90)
+        self.press("cross", after=150)
+        for _ in range(6):                   # MAIN -> SAVE
+            self.press("down", after=40)
+        self.shot("options-save")
+        self.press("cross", after=240)       # the card screen, SAVE
+        for _ in range(4):                   # card slot 1 (mode 2), its blocks (mode 1)
+            if self.rd32(CARD_MODE) == 1:
+                break
+            self.press("cross", after=240)
+        self.shot("card-grid")
+        # Five rows of three blocks: each direction past the edge (wraps).
+        for d, n in (("down", 6), ("right", 4), ("up", 6), ("left", 4)):
+            for i in range(n):
+                self.press(d, after=30)
+                self.writes.append({"frame": self.frame(), "note": f"{d}: mode {self.rd32(CARD_MODE)} row "
+                                    f"{self.rd32(CARD_ROW)} col {self.rd32(CARD_COL)}"})
+            self.shot(f"card-grid-{d}")
+        self.press("tri", after=240)         # back to the list, then out
+        self.shot("card-list")
+        self.press("tri", after=240)
+        self.shot("cards-end")
+
+    def route_pause(self):
+        self.boot_to_title()
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.career_quick()
+        self.press("r1", after=90)
+        self.press("down", after=75)
+        self.press("down", after=75)
+        self.press("start", after=600)
+        for _ in range(4):
+            self.press("cross", after=360)
+        self.wait_phase((10, 11, 12))
+        t0 = time.time()
+        while self.rd32(RSTATE) != 1 and time.time() - t0 < 180:
+            time.sleep(0.2)
+        self.wait(120)
+        self.shot("racing")
+        self.press("start", after=90)        # PAUSED: CONTINUE, RESTART, VOLUME, ...
+        self.shot("paused")
+        self.press("down", after=40)
+        self.press("down", after=40)
+        self.press("cross", after=90)        # VOLUME (page 2)
+        self.shot("volume")
+        for d in ("left", "right", "down", "left", "right", "up"):
+            self.press(d, after=40)
+            self.writes.append({"frame": self.frame(), "note": f"{d}: page {self.rd32(PAUSE_PAGE)} "
+                                f"selection {self.rd32(PAUSE_SEL)}"})
+        self.shot("volume-moved")
+        self.press("cross", after=90)        # back to the items
+        self.shot("paused-again")
+        self.press("start", after=120)       # race on
+        self.wait(300)
+        self.shot("pause-end")
+
     def career_quick(self):
         self.press("cross", after=150)       # car shop
         self.press("left", after=60)         # BUY
@@ -450,7 +526,7 @@ class Tour:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--route", choices=("menus", "ending", "arena"), default="menus")
+    ap.add_argument("--route", choices=("menus", "ending", "arena", "cards", "pause"), default="menus")
     ap.add_argument("--vanilla", action="store_true")
     ap.add_argument("--out", type=Path, default=BUILD / "menu_tour")
     args = ap.parse_args()

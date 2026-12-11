@@ -286,6 +286,137 @@ def v0_dead(b):
     return found
 
 
+# ---- RA48: C call tags --------------------------------------------------------
+# Where the site graph leaves two jal sites to the same callee possible after
+# one state, the C call itself says which: each C call to such a callee gets
+# its own thunk (the build-time copy names it func_X__c<n>) with the set of
+# sites it can be. The set comes from the decomp's own evidence:
+#   anchors   every psx_* load and store names the original instruction it
+#             stands for (a frame record's site does not order anything). An access that runs before the call on every path (in the
+#             call's arguments, an earlier statement of an enclosing block, or
+#             the condition of an enclosing `if`) puts the jal after it (its
+#             delay slot at most); one that runs after it (an enclosing
+#             access, a later statement) puts the jal before it.
+#   constants a literal C argument must equal the constant the original
+#             loads into that register at the site, where it loads one.
+#   order     when a callee has as many C calls as jal sites and the source
+#             order fits every set, the n-th call is the n-th site.
+# The thunk narrows the graph's candidates with its set only when the graph
+# leaves more than one; a body where some state still leaves two is refused.
+# The differential check compares $ra strictly, so a wrong set shows up there.
+ACCESS = re.compile(r"psx_(?:[rw](?:8|16|32)|lw[lr]|sw[lr])|PSX_R(?:8|16)S")   # loads and stores only
+
+
+def _num(text):
+    m = re.fullmatch(r"(0[xX][0-9A-Fa-f]+|\d+)[uUlL]*", text)
+    return int(m.group(1), 0) if m else None
+
+
+class CCall:
+    """One C call to a tagged callee."""
+
+    def __init__(self, name, start, end, n):
+        self.name, self.start, self.end, self.n = name, start, end, n
+        self.after = 0             # the jal comes after this access (its slot at most)
+        self.before = 1 << 32      # the jal comes before this access
+        self.lits = {}             # argument index -> literal value
+        self.cand = set()          # the sites it can be (Site objects)
+        self.by_order = False
+
+
+def c_calls(text, fn_name, names):
+    """The calls to `names` in fn_name's body (text: comments stripped), in
+    source order, with their anchors and literal arguments. Raises
+    resume_xform.Refused for C the statement parser does not take."""
+    m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(fn_name) + r"\s*\(([^()]*)\)\s*\{", text)
+    if not m:
+        raise rx.Refused(f"definition of {fn_name} not found")
+    ob, depth, i = m.end() - 1, 0, m.end() - 1
+    while i < len(text):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        if depth == 0:
+            break
+        i += 1
+    toks = rx.tokenize(text[ob:i + 1], ob)
+    body = rx.Parser(toks).compound(0)
+    parent = {}
+    for s in rx.walk(body):
+        for k in s.kids:
+            parent[id(k)] = s
+
+    def anchors(lo, hi):
+        out = []
+        for name, a, b in rx.calls_in(toks, lo, hi):
+            if ACCESS.fullmatch(name) and a + 2 < len(toks):
+                v = _num(toks[a + 2].text)
+                if v is not None and v >= 0x80000000:
+                    out.append(v)
+        return out
+
+    def always(s):
+        """Accesses a statement makes whenever it runs (a loop's or a
+        branch's body may not run: only an `if` condition counts)."""
+        if s.kind in ("expr", "decl", "return"):
+            return anchors(s.first, s.last + 1)
+        if s.kind == "if":
+            _, lo, hi = s.exprs[0]
+            return anchors(lo, hi)
+        if s.kind == "compound":
+            return [x for k in s.kids for x in always(k)]
+        return []
+
+    out = []
+    for s in rx.walk(body):
+        for kind, lo, hi in s.exprs:
+            for name, a, b in rx.calls_in(toks, lo, hi):
+                if name not in names:
+                    continue
+                c = CCall(name, toks[a].start, toks[a].end, len(out))
+                pre, post = anchors(a + 2, b), []
+                for n2, a2, b2 in rx.calls_in(toks, lo, hi):
+                    if a2 < a and b2 > b and ACCESS.fullmatch(n2):
+                        post += anchors(a2, a2 + 3)
+                if kind != "cond" or s.kind == "if":
+                    cur = s
+                    while id(cur) in parent:
+                        p = parent[id(cur)]
+                        if p.kind == "compound":
+                            at = next(j for j, k in enumerate(p.kids) if k is cur)
+                            pre += [x for k in p.kids[:at] for x in always(k)]
+                            post += [x for k in p.kids[at + 1:] for x in always(k)]
+                        elif p.kind == "if" and cur is not None:
+                            _, clo, chi = p.exprs[0]
+                            pre += anchors(clo, chi)
+                        cur = p
+                # literal arguments
+                args, depth, start = [], 0, a + 2
+                for j in range(a + 2, b + 1):
+                    t = toks[j].text
+                    if t in "([" and j < b:
+                        depth += 1
+                    elif t in ")]" and j < b:
+                        depth -= 1
+                    if (t == "," and depth == 0) or j == b:
+                        args.append(toks[start:j])
+                        start = j + 1
+                for k, arg in enumerate(args[:4]):
+                    ts = [t.text for t in arg]
+                    while len(ts) > 2 and ts[0] == "(" and ")" in ts[1:-1] and \
+                            all(w in rx.TYPE_WORDS or w == "*" for w in ts[1:ts.index(")")]):
+                        ts = ts[ts.index(")") + 1:]
+                    neg = ts[:1] == ["-"]
+                    v = _num(ts[-1]) if len(ts) == 1 + neg else None
+                    if v is not None:
+                        c.lits[k] = (-v if neg else v) & 0xFFFFFFFF
+                c.after = max(pre, default=0)
+                c.before = min(post, default=1 << 32)
+                out.append(c)
+    out.sort(key=lambda c: c.start)
+    for n, c in enumerate(out):
+        c.n = n
+    return out
+
+
 class Site:
     def __init__(self, k, ins):
         self.k = k
@@ -340,14 +471,14 @@ class Analysis:
         by_k = {s.k: s for s in self.sites}
         graph = da.site_graph(fl, ks)
         self.graph = {(None if a is None else by_k[a]): [by_k[b] for b in sorted(v)] for a, v in graph.items()}
+        self.tags = []             # RA48: CCall per C call to an ambiguous callee
+        amb = set()
         for st, nxt in self.graph.items():
-            seen = {}
+            seen = set()
             for s in nxt:
                 if s.target in seen:
-                    where = "the entry" if st is None else f"0x{st.addr:08X}"
-                    self.errors.append(f"after {where} the next call to 0x{s.target:08X} may be "
-                                       f"0x{seen[s.target]:08X} or 0x{s.addr:08X}")
-                seen[s.target] = s.addr
+                    amb.add(s.target)
+                seen.add(s.target)
         # callee names and prototypes
         names_by_target = {}
         for name, proto in body.callees.items():
@@ -381,11 +512,56 @@ class Analysis:
             self.errors.append(f"{name}: passes the body's local array `{arr}` (a host object)")
         if self.errors:
             return
+        if amb:
+            self._tags(amb)
+            if self.errors:
+                return
         if any(s.hazard for s in self.sites):
             self._resumable(P)
             if self.errors:
                 return
         self._registers(P)
+
+    def _tags(self, amb):
+        """RA48: the sites each C call to an ambiguous callee can be (see
+        c_calls); refused where a state still leaves two."""
+        b = self.body
+        names = {n for n in b.callees if b.target_of(n) in amb}
+        try:
+            calls = c_calls(strip_comments(b.path.read_text(encoding="utf-8", errors="replace")),
+                            b.self_name, names)
+        except rx.Refused as e:
+            self.errors.append(f"ambiguous call sites and the C cannot be tagged: {e}")
+            return
+        for t in sorted(amb):
+            sites = sorted((s for s in self.sites if s.target == t), key=lambda s: s.addr)
+            cs = [c for c in calls if b.target_of(c.name) == t]
+            for c in cs:
+                c.cand = set()
+                for s in sites:
+                    if not (c.after <= s.addr + 4 and s.addr < c.before):
+                        continue
+                    bad = False
+                    for j, v in c.lits.items():
+                        r = self._resolve(da.at_call(self.fl, s.k, 4 + j))
+                        if r[0] == "const" and r[1] != v:
+                            bad = True
+                    if not bad:
+                        c.cand.add(s)
+                if not c.cand:
+                    self.errors.append(f"C call {c.n} ({c.name}) fits no jal to 0x{t:08X}")
+            if len(cs) == len(sites) and all(s in c.cand for c, s in zip(cs, sites)):
+                for c, s in zip(cs, sites):
+                    c.cand, c.by_order = {s}, True
+            for st, nxt in self.graph.items():
+                for c in cs:
+                    left = [s for s in nxt if s.target == t and s in c.cand]
+                    if len(left) > 1:
+                        where = "the entry" if st is None else f"0x{st.addr:08X}"
+                        self.errors.append(f"after {where} the next call to 0x{t:08X} from C call {c.n} "
+                                           f"may be " + " or ".join(f"0x{s.addr:08X}" for s in left))
+            self.tags += cs
+        self.tags.sort(key=lambda c: c.start)
 
     def _resumable(self, P):
         """RA43: plan the resume points (resume_xform.py) and place the
@@ -541,6 +717,9 @@ def report(paths):
                 regs = " ".join(f"{da.REG[r]}={fmt_reg(s.regs[r])}" for r in da.ARGS)
                 skip = "".join(f" (not compared: {da.REG[r]})" for r in da.ARGS if r not in s.cmp)
                 print(f"    0x{s.addr:08X} {s.name}: {regs}{skip}")
+            for c in a.tags:
+                sites = ", ".join(f"0x{s.addr:08X}" for s in sorted(c.cand, key=lambda s: s.addr))
+                print(f"    C call {c.n} {c.name} -> {sites}{' (source order)' if c.by_order else ''}")
             if a.v0:
                 print(f"    $v0 at return: {fmt_reg(a.v0)}")
             if a.plan:
@@ -689,14 +868,23 @@ def emit_body(a: Analysis, entry, resumes):
         for s in a.sites:
             if s.name not in names:
                 names.append(s.name)
+        tagged = {c.name for c in a.tags}
         for name in names:
             proto = b.callees[name]
             ps = proto.params
             plist = ", ".join(f"{p.c()} p{j}" for j, p in enumerate(ps)) or "void"
-            w(f"{proto.ret.c()} {body_fn}_{name}({plist})")
+            if name in tagged:
+                # RA48: one thunk per C call, with the sites it can be
+                w(f"static {proto.ret.c()} {body_fn}_{name}_at(uint64_t occ{', ' if ps else ''}"
+                  f"{', '.join(f'{p.c()} p{j}' for j, p in enumerate(ps))})")
+            else:
+                w(f"{proto.ret.c()} {body_fn}_{name}({plist})")
             w("{")
             w("    struct CPUState *cpu = ra_dbody_cpu();")
-            w(f"    const int s = ra_dbody_site(0x{b.target_of(name):08X}u);")
+            if name in tagged:
+                w(f"    const int s = ra_dbody_site_in(0x{b.target_of(name):08X}u, occ);")
+            else:
+                w(f"    const int s = ra_dbody_site(0x{b.target_of(name):08X}u);")
             for j, p in enumerate(ps[:4]):
                 w(f"    cpu->gpr[{4 + j}] = {p.to_reg(f'p{j}')};")
             for j, p in enumerate(ps[4:], start=4):
@@ -728,6 +916,13 @@ def emit_body(a: Analysis, entry, resumes):
                 w(f"    return ({proto.ret.c()}){call};")
             w("}")
             w("")
+            for c in (c for c in a.tags if c.name == name):
+                sites = ", ".join(f"[{idx[s]}] 0x{s.addr:08X}" for s in sorted(c.cand, key=lambda s: s.addr))
+                pass_ = ", ".join(f"p{j}" for j in range(len(ps)))
+                w(f"{proto.ret.c()} {body_fn}_{name}__c{c.n}({plist})  /* C call {c.n}: {sites} */")
+                w(f"{{ {'' if proto.ret.void else 'return '}{body_fn}_{name}_at(0x{mask(c.cand):X}ull"
+                  f"{', ' if ps else ''}{pass_}); }}")
+                w("")
     if a.plan:
         out.extend(emit_resumable_wrapper(a, t, body_fn))
         return out
@@ -843,36 +1038,75 @@ def n_(n):
     return f"[{n}]"
 
 
+def transformed(a: Analysis):
+    """A body compiled from a build-time copy: resume points (RA43) or C
+    call tags (RA48)."""
+    return bool(a.plan or a.tags)
+
+
 def source_path(e, a: Analysis):
-    """The source CMake compiles: the checkout's, or for a resumable body the
-    copy `thunk_gen.py transform` writes under RA_RESUME_DIR (RA43)."""
-    if a.plan:
+    """The source CMake compiles: the checkout's, or for a resumable or
+    tagged body the copy `thunk_gen.py transform` writes under RA_RESUME_DIR
+    (RA43, RA48)."""
+    if transformed(a):
         return f"${{RA_RESUME_DIR}}/{tag(a.body)}.c"
     return f"${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e['file']}"
 
 
+def tag_calls(text, a: Analysis):
+    """RA48: text with each tagged C call renamed func_X__c<n> and their
+    prototypes before the definition; also the new name of each renamed
+    call (by its old name, in source order)."""
+    b = a.body
+    calls = c_calls(text, b.self_name, {c.name for c in a.tags})
+    if [(c.name, c.n) for c in calls] != [(c.name, c.n) for c in a.tags]:
+        raise SystemExit(f"transform {b.path.name}: the C calls changed since the analysis")
+    for c in reversed(calls):
+        text = text[:c.start] + f"{c.name}__c{c.n}" + text[c.end:]
+    m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(b.self_name) + r"\s*\([^()]*\)\s*\{", text)
+    protos = []
+    for c in calls:
+        p = b.callees[c.name]
+        params = ", ".join(x.text for x in p.params) or "void"
+        protos.append(f"{p.ret.text} {c.name}__c{c.n}({params});   /* RA48 C call tag */\n")
+    i = m.start() + (1 if text[m.start()] == "\n" else 0)
+    return text[:i] + "".join(protos) + text[i:], [(c.name, f"{c.name}__c{c.n}") for c in calls]
+
+
 def transform(src: str, out: str) -> int:
-    """RA43: write the resumable copy of a body (src: its path under
-    src_nonmatching/) to out. Build-time only; the output is decomp code."""
+    """RA43 / RA48: write the copy of a resumable or tagged body (src: its
+    path under src_nonmatching/) to out. Build-time only; the output is
+    decomp code."""
     path = DECOMP / "src_nonmatching" / src
     a = Analysis(Body(path))
-    if not a.ok or not a.plan:
-        print(f"transform {src}: not a resumable body:", *a.errors, sep="\n    ")
+    if not a.ok or not transformed(a):
+        print(f"transform {src}: not a resumable or tagged body:", *a.errors, sep="\n    ")
         return 1
     b = a.body
     text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
-    names = {s.name for s in a.sites if s.resume}
-    ret_types, ret_kind = {}, {}
-    for n in names:
-        r = b.callees[n].ret
-        ret_types[n] = r.text
-        ret_kind[n] = "void" if r.void else "pointer" if r.pointer else "signed" if r.signed else "unsigned"
-    pl = rx.plan(text, b.self_name, names)
-    body = rx.rewrite(text, pl, ret_types, ret_kind)
-    i = pl.fn_start
-    body = body[:i] + "\n" + rx.PROTOS + body[i:]
+    renamed = []
+    if a.tags:
+        text, renamed = tag_calls(text, a)
+    body, what = text, []
+    if a.tags:
+        what.append("RA48 C call tags")
+    if a.plan:
+        what.insert(0, "RA43 resume points")
+        names = {s.name for s in a.sites if s.resume}
+        names |= {new for old, new in renamed if old in names}
+        ret_types, ret_kind = {}, {}
+        for n in names:
+            r = b.callees[n.split("__c")[0]].ret
+            ret_types[n] = r.text
+            ret_kind[n] = "void" if r.void else "pointer" if r.pointer else "signed" if r.signed else "unsigned"
+        pl = rx.plan(text, b.self_name, names)
+        if len(pl.points) != len([s for s in a.sites if s.resume]):
+            raise SystemExit(f"transform {src}: the resume points changed since the analysis")
+        body = rx.rewrite(text, pl, ret_types, ret_kind)
+        i = pl.fn_start
+        body = body[:i] + "\n" + rx.PROTOS + body[i:]
     hdr = (f"/* {tag(b)}: generated at build time by thunk_gen.py transform from\n"
-           f" * decomp/src_nonmatching/{src} (RA43 resume points). Not committed. */\n")
+           f" * decomp/src_nonmatching/{src} ({', '.join(what)}). Not committed. */\n")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(hdr + body, encoding="utf-8", newline="\n")
     return 0
@@ -884,6 +1118,8 @@ def renames(a: Analysis):
     out = [f"{b.self_name}=rad_{t}"]
     for name in b.callees:
         out.append(f"{name}=rad_{t}_{name}")
+    for c in a.tags:
+        out.append(f"{c.name}__c{c.n}=rad_{t}_{c.name}__c{c.n}")
     return out
 
 
@@ -935,9 +1171,10 @@ def generate(check):
     for e, a in results:
         m.append(f'    "{source_path(e, a)}"')
     m[-1] += ")"
-    # RA43: resumable bodies are compiled from a copy made at build time by
-    # `thunk_gen.py transform` (decomp code: never committed), "file|tag"
-    rs = [(e, a) for e, a in results if a.plan]
+    # RA43 / RA48: resumable and tagged bodies are compiled from a copy made
+    # at build time by `thunk_gen.py transform` (decomp code: never
+    # committed), "file|tag"
+    rs = [(e, a) for e, a in results if transformed(a)]
     if rs:
         m.append("set(RA_DECOMP_RESUME")
         for e, a in rs:

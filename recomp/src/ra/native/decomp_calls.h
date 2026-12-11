@@ -4,7 +4,9 @@
  * renames each callee to a generated thunk (decomp_calls.gen.c). A thunk
  *   1. finds its call site: the site graph lists, for the previous site (or
  *      the entry), the sites that can come next; the one with this callee's
- *      address is unique (thunk_gen.py rejects a body where it is not);
+ *      address is unique, or (RA48) unique among the sites this C call can
+ *      be: a callee with such a choice gets one thunk per C call
+ *      (thunk_gen.py rejects a body where neither tells);
  *   2. sets the argument registers: the C arguments, then what the original
  *      has at that site in registers the C call does not name (a constant or
  *      a load from a fixed address); registers carried unchanged from the
@@ -75,6 +77,8 @@ void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32
 void ra_dbody_leave(RaDCtx *c);
 struct CPUState *ra_dbody_cpu(void);
 int ra_dbody_site(uint32_t target);
+/* RA48 */
+int ra_dbody_site_in(uint32_t target, uint64_t occ);
 uint32_t ra_dbody_call(int site);
 /* RA43 */
 uint32_t ra_dbody_rcall(int site);

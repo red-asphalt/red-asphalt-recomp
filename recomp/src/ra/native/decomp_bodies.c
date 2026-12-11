@@ -180,6 +180,31 @@ int ra_dbody_site(uint32_t target)
     return -1;
 }
 
+/* RA48: as ra_dbody_site for a tagged C call: where the graph leaves more
+ * than one site to this callee, the one among the sites this C call can be
+ * (occ, bit per site index; thunk_gen.py refuses a body where that still
+ * leaves two). */
+int ra_dbody_site_in(uint32_t target, uint64_t occ)
+{
+    RaDCtx *c = s_ctx;
+    const RaDBody *b = c->body;
+    const uint64_t next = c->site < 0 ? b->first : b->sites[c->site].next;
+    uint64_t found = 0;
+    for (unsigned i = 0; i < b->n; i++)
+        if ((next >> i) & 1u && b->sites[i].target == target)
+            found |= 1ull << i;
+    if (found & (found - 1u))
+        found &= occ;
+    for (unsigned i = 0; i < b->n; i++) {
+        if ((found >> i) & 1u) {
+            c->site = (int)i;
+            return (int)i;
+        }
+    }
+    ra_psx_body_stop(c->site < 0 ? 0u : b->sites[c->site].ra - 8u, target, "call site");
+    return -1;
+}
+
 uint32_t ra_dbody_call(int site)
 {
     RaDCtx *c = s_ctx;

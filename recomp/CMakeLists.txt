@@ -95,9 +95,10 @@ if(RA_DECOMP_BODIES)
     # include the decomp's headers. A body missing from the checkout leaves
     # them all out.
     set(RA_DECOMP_LEAF_SRCS ${RA_DECOMP_BODY_SRCS})
-    # RA43: resumable bodies are compiled from a copy that
+    # RA43 / RA48: resumable and tagged bodies are compiled from a copy that
     # `thunk_gen.py transform` writes here at build time (decomp code, never
-    # committed): resume points after their calls that can switch threads.
+    # committed): resume points after their calls that can switch threads,
+    # and a name per C call where the site graph alone cannot tell the site.
     set(RA_RESUME_DIR "${CMAKE_CURRENT_BINARY_DIR}/ra_resume")
     include("${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_calls.gen.cmake")
     set(_ra_dcalls_ok ON)
@@ -137,7 +138,7 @@ if(RA_DECOMP_BODIES)
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
-            COMMENT "thunk_gen.py transform ${_ra_r_file} (RA43 resume points)"
+            COMMENT "thunk_gen.py transform ${_ra_r_file} (RA43 resume points, RA48 call tags)"
             VERBATIM)
     endforeach()
     if(_ra_dcalls_ok)
