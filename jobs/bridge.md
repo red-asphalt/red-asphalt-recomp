@@ -1037,7 +1037,7 @@ menu tour that stopped after the pin (not reproduced).
 
 ## RA47 - Bodies the tool accepts that were not wired (RA46 follow-up)
 
-Status: Review (2026-12-11).
+Status: Done (2026-12-11). User accepted.
 
 `thunk_gen.py report` accepted 45 bodies and 31 were wired (plus the four
 RA13 leaves). The other ten, and why:
@@ -1080,9 +1080,15 @@ Credits from the check runs (weighted `self_avg`): `80064C48` 550,
 None of the eight is resumable (no callee can switch threads), so AGENTS.md
 rule 4 does not apply.
 
+### Status (2026-12-11): Done
+
+User accepted. The eight are pinned (`thunk_gen.py accept`) and on by
+default in Modernized; the post-pin runs are under RA48. Not wired: main
+`0x8001A394` and race `0x8006F100` (no caller in the listings).
+
 ## RA48 - C call tags for ambiguous call sites (RA47 follow-up)
 
-Status: Review (2026-12-11).
+Status: Done (2026-12-11). User accepted.
 
 The most common refusal of `thunk_gen.py report` was "after X the next
 call to F may be A or B": eleven bodies. A thunk is shared by every C call
@@ -1123,7 +1129,7 @@ so a body without tags is unchanged.
 | race `0x80071280` | 2 calls to `0x800188A0`, by anchors (the arguments' loads) | wired; the new `--route pause` reaches it |
 | race `0x80076DC4` | 2 calls to `0x80013AD8`, by anchors | wired |
 | race `0x8007E05C` | 3 calls to `0x8007E3F0`, by anchors | wired |
-| race `0x8007DAF4` | 6 calls to `0x8007DDBC`, by order only (no access between them) | passes; no scenario reaches it (an overlay switched on from a race event case, not the radar): not wired |
+| race `0x8007DAF4` | 6 calls to `0x8007DDBC`, by order only (no access between them) | passes; no scenario reaches it (its overlay is switched on by `0x8007D998` only for a track whose header, `D_800566A0` + `0x16`, is negative; no `.TK` file on the disc has one): not wired |
 | main `0x800239EC`, menus `0x800624C4` | resolved | still refused: argument registers or `$v0` not reproducible |
 | menus `0x80063B04`, `0x800710F0`, models `0x80021CBC` | resolved | still refused: stack arguments in a resumable body, an unsupported prototype, a frame record in a resumable body |
 
@@ -1176,6 +1182,21 @@ a debug printf pointer (`0x8004E838`), the driver table (`[0x8004E834] +
 the game's DrawSync callback (`0x80036518`), each a call through a pointer
 set at run time. Wiring it needs a model of where those pointers come
 from, for one 84-byte body: left open.
+
+### Status (2026-12-11): Done
+
+User accepted. Race `0x80071280`, `0x80076DC4` and `0x8007E05C` are pinned
+with the eight RA47 bodies (`thunk_gen.py accept`; 44 wired, all on by
+default but main `0x800195B4` / `0x80019698` and menus `0x8006A728` /
+`0x8006C994`). Post-pin runs, defaults only:
+
+| Run | Result |
+| --- | --- |
+| checks off (DEMO0..2, race, menus, ending, ARENA, cards, pause) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped |
+| `RA_RESUME_FORCE=1` (DEMO0..2, pause) | DEMO0..2 in their recorded digests; pause finished; `80071280` forced and resumed 404 / 404 |
+
+Main `0x800239EC` and menus `0x800624C4` stay refused: their remaining
+reasons go through calls via function pointers in library code.
 
 ## RA14 - Impure port validation
 

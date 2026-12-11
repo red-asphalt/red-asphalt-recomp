@@ -279,13 +279,16 @@ RA46 race `0x8007A25C`, reached only in ARENA (`menu_tour.py --route
 arena`), and main `0x8001F948`, both accepted; RA47 race `0x80064C48`,
 the callee models `0x80060A88`, `0x80060BDC`, `0x80060CE0`, `0x8007E2F4`,
 `0x8007E3F0` and menus `0x800761C8` / `0x800762C0` (the memory card block
-grid, `menu_tour.py --route cards`), opt-in until accepted; RA48, by C
-call tags: menus `0x8006A728`, `0x8006C994`, race `0x80071280` (the race
-pause menu's VOLUME page, `menu_tour.py --route pause`), `0x80076DC4` and
-`0x8007E05C`, opt-in until accepted; `0x8006A728` switches guest threads
-inside every call the scenarios make, which drops its check (RA43), so it
-has no checked call yet; no scenario reaches `0x8006C994`'s resume point). Race `0x8007DAF4` passes with tags but no
-scenario reaches it. Main
+grid, `menu_tour.py --route cards`), all accepted; RA48, by C call tags:
+menus `0x8006A728`, `0x8006C994`, race `0x80071280` (the race pause
+menu's VOLUME page, `menu_tour.py --route pause`), `0x80076DC4` and
+`0x8007E05C`, the three race bodies accepted, the two menus bodies opt-in:
+`0x8006A728` switches guest threads inside every call the scenarios make,
+which drops its check (RA43), so it has no checked call yet; no scenario
+reaches `0x8006C994`'s resume point). Race `0x8007DAF4` passes with tags
+but cannot run with the shipped tracks: its overlay is switched on only for
+a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
+file has one. Main
 `0x8001A394` and race `0x8006F100` pass the tool but nothing in the
 listings calls or names them, so no scenario can reach them. Checked
 results are in

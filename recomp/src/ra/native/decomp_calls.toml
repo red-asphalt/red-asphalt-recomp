@@ -42,16 +42,17 @@
 # callee models 0x80060A88, 0x80060BDC, 0x80060CE0, 0x8007E2F4, 0x8007E3F0
 # (new in the decomp since the last wiring) and menus 0x800761C8 /
 # 0x800762C0 (the memory card block grid: menu_tour.py --route cards) in,
-# opt-in until accepted; credits from the RA47 checks. Main 0x8001A394 and
+# all eight accepted; credits from the RA47 checks. Main 0x8001A394 and
 # race 0x8006F100 pass the tool but nothing calls or names them (no jal,
 # address load or data word in the listings): not wired. RA48 (C call tags
 # where the site graph leaves two sites to one callee): menus 0x8006A728,
 # 0x8006C994, race 0x80071280 (the race pause menu's VOLUME page:
-# menu_tour.py --route pause), 0x80076DC4 and 0x8007E05C in, opt-in until
-# accepted; credits from the RA48 checks (0x8006A728 none: every call the
-# scenarios make switches threads while the original runs, which drops the
-# check; 0x8006C994's resume point is not reached). Race 0x8007DAF4 passes
-# with tags; no scenario reaches it: not wired.
+# menu_tour.py --route pause), 0x80076DC4 and 0x8007E05C in; the three race
+# bodies accepted, the two menus bodies opt-in; credits from the RA48 checks
+# (0x8006A728 none: every call the scenarios make switches threads while the
+# original runs, which drops the check; 0x8006C994's resume point is not
+# reached). Race 0x8007DAF4 passes with tags but cannot run with the shipped
+# tracks (no track header asks for its overlay): not wired.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -182,11 +183,13 @@ credit = 53
 file = "menus/menus_800761C8.c"
 name = "DecompMenus800761C8"
 credit = 75
+accepted = "AB24AEB83E5BE350"
 
 [[body]]
 file = "menus/menus_800762C0.c"
 name = "DecompMenus800762C0"
 credit = 74
+accepted = "B0C842A099DC9E6F"
 
 # ---- race ---------------------------------------------------------------------
 [[body]]
@@ -229,6 +232,7 @@ accepted = "75C4513BE9CDF93D"
 file = "race/race_80064C48.c"
 name = "DecompRace80064C48"
 credit = 550
+accepted = "82456F43291C3DC2"
 
 [[body]]
 file = "race/race_8006A348.c"
@@ -240,6 +244,7 @@ accepted = "906A94D8C549CE0F"
 file = "race/race_80071280.c"
 name = "DecompRace80071280"
 credit = 167
+accepted = "8F04F735E168F42A"
 
 [[body]]
 file = "race/race_80072FEC.c"
@@ -257,6 +262,7 @@ accepted = "ABCE4D3FFA4B6117"
 file = "race/race_80076DC4.c"
 name = "DecompRace80076DC4"
 credit = 143
+accepted = "4739F10B1C4709A6"
 
 [[body]]
 file = "race/race_80077C40.c"
@@ -274,6 +280,7 @@ accepted = "8007E972A8716DC6"
 file = "race/race_8007E05C.c"
 name = "DecompRace8007E05C"
 credit = 82
+accepted = "EAAE51D8A3FF4F5C"
 
 [[body]]
 file = "race/race_80081588.c"
@@ -286,26 +293,31 @@ accepted = "FFCA700940BBFA87"
 file = "models/race_80060A88.c"
 name = "DecompRace80060A88"
 credit = 64
+accepted = "4B02A2E422FE6B8E"
 
 [[body]]
 file = "models/race_80060BDC.c"
 name = "DecompRace80060BDC"
 credit = 129
+accepted = "418CC7515AABEAEF"
 
 [[body]]
 file = "models/race_80060CE0.c"
 name = "DecompRace80060CE0"
 credit = 128
+accepted = "F29A48E5D9C2A144"
 
 [[body]]
 file = "models/race_8007E2F4.c"
 name = "DecompRace8007E2F4"
 credit = 214
+accepted = "6518D3580A1E2244"
 
 [[body]]
 file = "models/race_8007E3F0.c"
 name = "DecompRace8007E3F0"
 credit = 39
+accepted = "6D6594337991E7DA"
 
 # ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
 # Not generated: their ports.def lines are kept by hand. Listed for their
