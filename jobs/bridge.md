@@ -1427,7 +1427,7 @@ Host tests 5 / 5.
 
 ## RA52 - $v0 through callbacks and DMA in the callee checks (RA51 follow-up)
 
-Status: Review (2026-12-12).
+Status: Done (2026-12-13). User accepted.
 
 Main `0x800239EC` and menus `0x800624C4` were refused only for `$v0` at
 their return: each is `void`, its `$v0` is whatever its last callee left,
@@ -1518,7 +1518,7 @@ points (77,265), 0 dropped.
 
 ## RA53 - Button handler tables (RA52 follow-up)
 
-Status: Review (2026-12-12).
+Status: Done (2026-12-13). User accepted.
 
 Menus `0x800624C4` (the EQUIPMENT screen's Cross handler) was the last body
 RA52 left refused: `calls_of` reached the button dispatcher `0x80072E4C`,
