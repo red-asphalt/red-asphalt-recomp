@@ -57,7 +57,7 @@
 # GPU library are followed; reached by menu_tour.py --route ending2) in,
 # opt-in: its frame wait switches threads inside every call. RA51: checks
 # survive such a switch; 0x8006A728 and 0x80070ADC checked on every call
-# (measured credits 599 and 556), not accepted yet.
+# (credits 599 and 556 from those checks), both accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -177,7 +177,8 @@ accepted = "8DF1A8A0C75B4539"
 [[body]]
 file = "menus/menus_8006A728.c"
 name = "DecompMenus8006A728"
-credit = 0
+credit = 599
+accepted = "93CCE8965704C737"
 
 [[body]]
 file = "menus/menus_8006C994.c"
@@ -187,7 +188,8 @@ credit = 53
 [[body]]
 file = "menus/menus_80070ADC.c"
 name = "DecompMenus80070ADC"
-credit = 0
+credit = 556
+accepted = "D89260439F2C59FC"
 
 [[body]]
 file = "menus/menus_800761C8.c"

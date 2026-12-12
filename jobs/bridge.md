@@ -1406,9 +1406,22 @@ Both bodies now meet the AGENTS.md acceptance rules (measured credits:
 `8006A728` has few calls (three per menus tour). Host tests 5 / 5, tool
 tests 53, the framework's `test_func_override.c` (built alone) passes.
 
+### Pinned (2026-12-12)
+
+Both bodies pinned on the owner's decision (`thunk_gen.py accept`,
+credits `8006A728` 599 and `80070ADC` 556) and on by default in
+Modernized; 45 wired, all on by default but main `0x800195B4` /
+`0x80019698` and menus `0x8006C994`. Post-pin runs, defaults only:
+
+| Run | Result |
+| --- | --- |
+| checks off (DEMO0..2, race, menus, ending, ending2, ARENA, cards, pause) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped; `80070ADC` 229 calls (real resumes 229 at each of two points), `8006A728` 3 (3 at one) |
+| `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus) | DEMO0..2 in their recorded digests; both routes finished; `80070ADC` forced and resumed 236 / 236 at each of six points, `8006A728` 21 / 21 over five |
+
+Host tests 5 / 5.
+
 ### Open
 
-- Pin both bodies (`thunk_gen.py accept`) and run the post-pin set.
 - Main `0x800239EC` and menus `0x800624C4`: `$v0` at the return, called
   through the libetc VSync handlers and the menus screen table.
 
