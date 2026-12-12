@@ -44,8 +44,13 @@
  * the interrupts it takes are part of its recorded effect. The native port
  * takes no guest cycles, so an interrupt inside the original's own code
  * would otherwise show up as a divergence.
- * A DMA transfer that writes RAM during the original's own code is not
- * applied here (unlike diffcheck.c); a divergence reports it as `dma`.
+ * A DMA transfer that writes RAM during the original's own code is a
+ * device write the native port cannot make (RA52; as in diffcheck.c): the
+ * record keeps the bytes a channel moving into RAM changed within its
+ * transfer range, per stretch of the original's own code (before each
+ * call and after the last), and the replay applies them at the same
+ * boundary wherever the port left the byte as it was, counted in
+ * check_dma_bytes. A divergence still reports the channels that moved.
  *
  * Thread switches (RA51): a callee that switches guest threads (the
  * framework's scheduler saves the thread in its TCB and long-jumps to the
@@ -94,6 +99,7 @@ typedef struct {
     uint32_t own_off, own_len;           /* RAM changed by the original's own code since
                                             the previous call (or S): in s_pool */
     uint32_t delta_off, delta_len;       /* in s_pool: runs of {u32 off, u32 len, bytes} */
+    uint32_t dma_off, dma_len;           /* RA52: DMA writes in the stretch before the call */
     uint32_t gpr[32], hi, lo;
     uint32_t gte_data[32], gte_ctrl[32];
     uint32_t cycles;
@@ -122,9 +128,12 @@ static int      s_hold;
 static uint32_t s_ie;
 static uint64_t s_callee_irqs;
 /* RA42: DMA channels that moved during the original's own code (not a
-   callee); reported with a divergence, not applied (see ra_dma_apply). */
+   callee), reported with a divergence; RA52: their writes into RAM are
+   recorded (put_dma) and applied to the port's side (apply_dma). */
 static RADmaMark s_dma_seg;
 static uint32_t s_dma_own;
+static uint32_t s_tail_dma_off, s_tail_dma_len;  /* after the last call */
+static uint64_t s_dma_applied;
 
 /* REPLAY result: first lockstep failure. */
 static int         s_fail_call = -1;
@@ -239,6 +248,51 @@ static void apply_runs(uint32_t off, uint32_t len, uint8_t *ram, uint8_t *scr)
     }
 }
 
+/* RA52: the bytes DMA channels moving into RAM changed since mark m: runs
+ * of `now` that differ from `prev` within each such channel's transfer range
+ * (the words between its address at m and now, as ra_dma_apply). A channel
+ * reading from RAM (CHCR bit 0) writes nothing there. */
+static void put_dma(const RADmaMark *m, const uint8_t *prev, const uint8_t *now)
+{
+    RADmaMark cur;
+    ra_dma_mark(&cur);
+    for (int ch = 0; ch < 7; ch++) {
+        const uint32_t a = m->madr[ch] & (RA_RAM_SIZE - 4u);
+        const uint32_t b = cur.madr[ch] & (RA_RAM_SIZE - 4u);
+        if (a == b || ((m->chcr[ch] & 1u) && (cur.chcr[ch] & 1u))) continue;
+        const uint32_t lo = a < b ? a : b + 4u, hi = a < b ? b : a + 4u;
+        if (hi - lo > 0x10000u || hi > RA_RAM_SIZE) continue;  /* not one run's worth: compared */
+        for (uint32_t i = lo; i < hi && !s_overflow;) {
+            if (prev[i] == now[i]) { i++; continue; }
+            uint32_t j = i;
+            while (j < hi && prev[j] != now[j]) j++;
+            const uint32_t len = j - i;
+            pool_put(&i, 4);
+            pool_put(&len, 4);
+            pool_put(now + i, len);
+            i = j;
+        }
+    }
+}
+
+/* RA52: REPLAY: the recorded DMA writes of a stretch into the port's RAM
+ * wherever the port left the byte as the original had it at the stretch's
+ * start (prev). */
+static void apply_dma(uint32_t off, uint32_t len, const uint8_t *prev)
+{
+    for (uint32_t p = off; p < off + len;) {
+        uint32_t o, n;
+        memcpy(&o, s_pool + p, 4);
+        memcpy(&n, s_pool + p + 4, 4);
+        for (uint32_t i = 0; i < n; i++)
+            if (g_psx_ram[o + i] == prev[o + i] && g_psx_ram[o + i] != s_pool[p + 8 + i]) {
+                g_psx_ram[o + i] = s_pool[p + 8 + i];
+                s_dma_applied++;
+            }
+        p += 8 + n;
+    }
+}
+
 static int callee_back(struct CPUState *cpu);
 static int original_back(struct CPUState *cpu);
 
@@ -296,6 +350,9 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     r->site_ra = cpu->gpr[31];
     for (int i = 0; i < 4; i++) r->a[i] = cpu->gpr[4 + i];
     r->sp = cpu->gpr[29];
+    r->dma_off = s_pool_used;
+    put_dma(&s_dma_seg, s_cur, g_psx_ram);
+    r->dma_len = s_pool_used - r->dma_off;
     r->own_off = s_pool_used;
     put_delta(s_cur, g_psx_ram, RA_RAM_SIZE, 0u);
     r->own_len = s_pool_used - r->own_off;
@@ -466,6 +523,9 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
              ((cmp_mask & 4u) && r->a[2] != cpu->gpr[6]) || ((cmp_mask & 8u) && r->a[3] != cpu->gpr[7]))
         fail(k, "call arguments", target);
     else if (r->sp != cpu->gpr[29]) fail(k, "call $sp", cpu->gpr[29]);
+    /* RA52: device writes of the stretch before this call (s_cur is the
+       original's RAM at its start). */
+    apply_dma(r->dma_off, r->dma_len, s_cur);
     /* s_cur becomes the original's RAM at this call (RA45). */
     apply_runs(r->own_off, r->own_len, s_cur, NULL);
     /* Negative control for the rebuilt RAM: a wrong byte before the last
@@ -592,6 +652,9 @@ static void finish(struct CPUState *cpu)
     if (spent > st->orig_cycles_max) st->orig_cycles_max = spent;
     st->orig_cycles_samples++;
     st->handled++;
+    s_tail_dma_off = s_pool_used;
+    if (!s_overflow) put_dma(&s_dma_seg, s_cur, g_psx_ram);
+    s_tail_dma_len = s_pool_used - s_tail_dma_off;
     if (s_overflow) {                      /* too many calls or effects: not compared */
         st->check_skipped++;
         return;
@@ -612,9 +675,12 @@ static void finish(struct CPUState *cpu)
     s_npending = 0;
     s_fail_call = -1;
     s_fail_what = NULL;
+    s_dma_applied = 0;
     s_mode = MODE_REPLAY;
     const int handled = port->fn(cpu);
     s_mode = MODE_OFF;
+    if (handled) apply_dma(s_tail_dma_off, s_tail_dma_len, s_cur);
+    st->check_dma_bytes += s_dma_applied;
     if (s_fault == 1 && handled) cpu->gpr[(port->flags & RA_PORT_V0_DEAD) ? 16 : 2] ^= 1u;
     if (handled && s_next < s_ncalls) fail(s_next, "missing call", s_rec[s_next].target);
 

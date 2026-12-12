@@ -57,7 +57,10 @@
 # GPU library are followed; reached by menu_tour.py --route ending2) in,
 # opt-in: its frame wait switches threads inside every call. RA51: checks
 # survive such a switch; 0x8006A728 and 0x80070ADC checked on every call
-# (credits 599 and 556 from those checks), both accepted.
+# (credits 599 and 556 from those checks), both accepted. RA52: main
+# 0x800239EC (the VSync callback; its $v0 is dead at the one call that can
+# reach it, the libetc VSync handler's 0x80032278) in, opt-in until accepted;
+# checked on every call (measured credit 120).
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -101,6 +104,11 @@ file = "main/main_80023264.c"
 name = "DecompMain80023264"
 credit = 16
 accepted = "53BF8BBA4E0CAA2C"
+
+[[body]]
+file = "main/main_800239EC.c"
+name = "DecompMain800239EC"
+credit = 0
 
 [[body]]
 file = "main/main_80023EE0.c"

@@ -69,6 +69,7 @@ void ra_dma_mark(RADmaMark *m)
     for (int i = 0; i < 7; i++) {
         m->madr[i] = s.channels[i].madr;
         m->remaining[i] = s.channels[i].remaining_words;
+        m->chcr[i] = s.channels[i].chcr;
     }
 }
 

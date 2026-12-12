@@ -1348,7 +1348,7 @@ decomp listings); build host tests 5 / 5.
 - A check that survives a thread switch inside the call (both
   `0x80070ADC` and `0x8006A728` need it): RA51.
 - Main `0x800239EC` and menus `0x800624C4`: `$v0` at the return, called
-  through the libetc VSync handlers and the menus screen table.
+  through the libetc VSync handlers and the menus screen table: RA52.
 
 ## RA51 - Checks across a guest thread switch (RA50 follow-up)
 
@@ -1423,7 +1423,88 @@ Host tests 5 / 5.
 ### Open
 
 - Main `0x800239EC` and menus `0x800624C4`: `$v0` at the return, called
-  through the libetc VSync handlers and the menus screen table.
+  through the libetc VSync handlers and the menus screen table: RA52.
+
+## RA52 - $v0 through callbacks and DMA in the callee checks (RA51 follow-up)
+
+Status: Review (2026-12-12).
+
+Main `0x800239EC` and menus `0x800624C4` were refused only for `$v0` at
+their return: each is `void`, its `$v0` is whatever its last callee left,
+and each is called through a pointer, so the callers that might read it
+were not known.
+
+### Change
+
+- `decomp_asm.Program.calls_of(F)`: the `jalr` sites that can call F
+  through its address. The address is followed forward from where it is
+  formed (an `addiu %lo`, a data word): through register copies and
+  additions, arguments a callee reads (a `jalr`'s targets from
+  `jalr_targets`), registers a call leaves as they were, stack slots,
+  results returned to callers (callers through a pointer by the same
+  search) and stores into data objects. A value is the address itself or
+  a pointer into a data object at a known or unknown offset; an object
+  that may hold one makes the code naming it and the data words holding
+  its address sources too. Comparisons, bit operations, shifts and
+  set-on-less end a path. Refused: a jump through the value, a store whose
+  object is not found, an argument a BIOS function reads, one given to a
+  `jalr` whose targets are not known. Assumed: an access through a pointer
+  formed from a label stays inside that object (its `dlabel` block, or up
+  to the next named address); `$v1` never holds a result that is an
+  address; a BIOS call returns its result in `$v0`.
+- `v0_dead_after_calls` (and `thunk_gen.v0_dead`): a function whose
+  address is taken counts as `$v0`-dead when every `jal` to it and every
+  site from `calls_of` writes `$v0` before reading it.
+
+```mermaid
+flowchart LR
+  A["0x800231EC: addiu $a0, func_800239EC"] --> B["VSyncCallback 0x80031A88"]
+  B -->|"jalr, table entry +0x14"| C["setter 0x800322A8"]
+  C -->|"sw into D_8004DC08[i]"| D["8 callback slots"]
+  D -->|"lw, jalr 0x80032278"| E["libetc VSync handler: $v0 not read"]
+  C -->|"returns the old callback"| B
+```
+
+- The setter's result (the previous callback) is followed too, to the
+  callers that keep and restore it; `calls_of(0x800322A8)` gives its two
+  callers through the libetc table (`0x80031AA4`, `0x80031AD4`), not the
+  table's other entries (offsets are kept).
+- Checker (`callrec.c`): a DMA channel moving into RAM while the
+  original's own code runs writes RAM the port cannot. The record keeps
+  those bytes per stretch of the original's own code (before each call,
+  after the last) and the replay applies them where the port left the
+  byte unchanged, counted in `check_dma_bytes` (as the pure check does
+  since RA42). `RADmaMark` keeps each channel's CHCR (direction).
+- `thunk_gen.py report`: 52 -> 53 of 80 (only `0x800239EC` changes; the
+  wired bodies' outputs unchanged). `0x800239EC` wired opt-in
+  (`DecompMain800239EC`, resumable at its two `func_80024FD0` calls).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1`, before the DMA change (DEMO0, race, menus) | 500 of 38,919 calls diverged: 128-byte blocks at `0x8008Dx78` in the RAM at a call, every one with `dma` 0x02 (channel 1, MDEC out) |
+| the same after it | 38,344 / 38,344 checked and matched; `check_dma_bytes` 14,251 (DEMO0), 16,535 (race) |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (race) | 8,799 / 8,799 and 9,063 / 9,063 diverged (caught) |
+| all ports, the first 4,096 calls of each then every 50th (DEMO0, pause, ending2) | 1,060,695 checks over up to 44 ports, 0 diverged, 0 abandoned; DEMO0 in its recorded digest; `80070ADC` 46 / 46 across a switch |
+| `RA_RESUME_FORCE=1` (DEMO0..2, menus) | DEMO0..2 in their recorded digests; menus finished; every call forced and resumed at both points (58,501), 0 dropped |
+| checks off (DEMO0..2, race, menus, ending, ending2, ARENA, cards, pause) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped; `800239EC` 115,024 calls |
+
+Credit from the checks: 120 cycles (weighted `self_avg`). Tool tests 58
+(five new: a callback slot, a caller that reads `$v0`, a refusal through
+the BIOS, a pointer table at a fixed offset, the VSync callback itself).
+
+### Open
+
+- Menus `0x800624C4` (the shop's confirm handler, data word `0x80077848`
+  in the button table `D_8007781C`): `calls_of` reaches the button
+  dispatcher `0x80072E4C` through the screen table `D_80077944`, where its
+  call `0x80072F0C` does not read `$v0` afterwards, but the table pointer
+  it holds in `$a2` is still live at that `jalr`, whose targets are not
+  known. Needs the targets of `0x80072F0C`: the handlers of every button
+  table a caller of `0x80072E4C` can pass (0, `D_80078884`, an entry of
+  `D_80077944`), with a stride for the (mask, handler) records.
+- Pin `0x800239EC` (`thunk_gen.py accept`) and run the post-pin set.
 
 ## RA14 - Impure port validation
 

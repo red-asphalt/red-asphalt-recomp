@@ -353,6 +353,95 @@ class Pointers(unittest.TestCase):
         self.assertEqual(P.callee_live(self.H), {A1})
 
 
+class Callbacks(unittest.TestCase):
+    """RA52: where a function's address goes (calls_of): a callback slot,
+    a pointer table at a fixed offset, and the cases it refuses."""
+    F, S, K, C, D, X = 0x80010000, 0x80010100, 0x80010200, 0x80010300, 0x80010400, 0x80010500
+    SLOT, PTR, TAB = 0x80010800, 0x80010810, 0x80010820
+    program = Synthetic.program
+
+    def data(self, P, blocks):
+        """dlabel blocks {start: [operand, ...]}, each with its enddlabel."""
+        out = []
+        for a, ops in sorted(blocks.items()):
+            out.append(f"dlabel D_{a:08X}")
+            for k, op in enumerate(ops):
+                v = int(op.split("_")[-1], 16) if "_" in op else int(op, 0)
+                le = "".join(f"{(v >> s) & 0xFF:02X}" for s in (0, 8, 16, 24))
+                out.append(f"    /* 0 {a + 4 * k:08X} {le} */ .word {op}")
+            out.append(f"enddlabel D_{a:08X}")
+        (P._root / "u" / "data.s").write_text("\n".join(out) + "\n", encoding="utf-8")
+
+    def register(self, sym):
+        """K: pass F's address to S."""
+        return [(lui(A0, 0x8001), "lui", f"$a0, %hi(func_{self.F:08X})"), jal(self.S),
+                (addiu(A0, A0, self.F & 0xFFFF), "addiu", f"$a0, $a0, %lo(func_{self.F:08X})"), JR_RA, NOP]
+
+    def dispatch(self, sym, off, after):
+        """Load D_sym (and the word at off through it), call it, then after."""
+        body = [(lui(V0, 0x8001), "lui", f"$v0, %hi(D_{sym:08X})"),
+                lw(V0, V0, sym & 0xFFFF, f"$v0, %lo(D_{sym:08X})($v0)")]
+        if off is not None:
+            body.append(lw(V0, V0, off, f"$v0, 0x{off:X}($v0)"))
+        return body + [NOP, jalr(V0), NOP, after, JR_RA, NOP]
+
+    def slot_program(self, after, setter=None):
+        P = self.program({
+            self.F: [JR_RA, NOP],
+            self.S: setter or [(lui(1, 0x8001), "lui", f"$at, %hi(D_{self.SLOT:08X})"),
+                               sw(A0, 1, self.SLOT & 0xFFFF, f"$a0, %lo(D_{self.SLOT:08X})($at)"), JR_RA, NOP],
+            self.K: self.register(self.SLOT),
+            self.C: self.dispatch(self.SLOT, None, after),
+        })
+        self.data(P, {self.SLOT: ["0x00000000"]})
+        return P
+
+    def test_callback_slot(self):
+        # F is passed to a setter that keeps it in a slot; the dispatcher
+        # calls the slot and writes $v0 before reading it
+        P = self.slot_program(addiu(V0, ZERO, 0))
+        sites = P.calls_of(self.F)
+        self.assertEqual([fl.ins[j].addr for _, fl, j in sites], [self.C + 12])
+        self.assertTrue(P.v0_dead_after_calls(self.F))
+
+    def test_callback_slot_caller_reads_v0(self):
+        P = self.slot_program(addu(A0, V0, ZERO))
+        self.assertFalse(P.v0_dead_after_calls(self.F))
+
+    def test_refused_when_given_to_the_bios(self):
+        # the setter hands the address to a BIOS function (B0:08 OpenEvent):
+        # what calls it then is not shown
+        T1, T2 = 9, 10
+        stub = [addiu(T2, ZERO, 0xB0), (T2 << 21) | 8, addiu(T1, ZERO, 0x08)]
+        P = self.program({
+            self.F: [JR_RA, NOP],
+            self.S: [jal(self.X), NOP, JR_RA, NOP],
+            self.X: stub,
+            self.K: self.register(None),
+        })
+        self.assertIsNone(P.calls_of(self.F))
+        self.assertIn("BIOS", P.calls_why)
+        self.assertFalse(P.v0_dead_after_calls(self.F))
+
+    def test_pointer_table_offset(self):
+        # D_PTR holds the table's address and is never written; S stores F
+        # at +4 through it. Only the call through +4 can reach F: the call
+        # through +0 reads $v0 afterwards and does not count
+        P = self.program({
+            self.F: [JR_RA, NOP],
+            self.S: [(lui(V1, 0x8001), "lui", f"$v1, %hi(D_{self.PTR:08X})"),
+                     lw(V1, V1, self.PTR & 0xFFFF, f"$v1, %lo(D_{self.PTR:08X})($v1)"), NOP,
+                     sw(A0, V1, 4, "$a0, 0x4($v1)"), JR_RA, NOP],
+            self.K: self.register(None),
+            self.C: self.dispatch(self.PTR, 0, addu(A0, V0, ZERO)),
+            self.D: self.dispatch(self.PTR, 4, addiu(V0, ZERO, 0)),
+        })
+        self.data(P, {self.PTR: [f"D_{self.TAB:08X}"], self.TAB: ["0x00000000", "0x00000000"]})
+        sites = P.calls_of(self.F)
+        self.assertEqual([fl.ins[j].addr for _, fl, j in sites], [self.D + 16])
+        self.assertTrue(P.v0_dead_after_calls(self.F))
+
+
 class CSide(unittest.TestCase):
     def body(self, text):
         d = Path(tempfile.mkdtemp())
@@ -540,6 +629,20 @@ class Decomp(unittest.TestCase):
         self.assertEqual(P.callee_live(0x800282BC), {A0})               # B0:10 ChangeThread
         self.assertEqual(P.callee_live(0x80025248), set())
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_8001F948.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.v0, ("dead",))
+
+    def test_vsync_callback(self):
+        # RA52: main 0x800239EC is registered with VSyncCallback 0x80031A88,
+        # which hands it to the libetc setter 0x800322A8 (the table entry
+        # +0x14); the setter keeps it in the slots D_8004DC08 that the VSync
+        # handler calls at 0x80032278, which does not read $v0 afterwards.
+        # The setter's result (the previous callback) is followed to its
+        # callers too.
+        P = tg.program("menus")
+        self.assertEqual([fl.ins[j].addr for _, fl, j in P.calls_of(0x800239EC)], [0x80032278])
+        self.assertEqual(sorted(fl.ins[j].addr for _, fl, j in P.calls_of(0x800322A8)), [0x80031AA4, 0x80031AD4])
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_800239EC.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.v0, ("dead",))
 

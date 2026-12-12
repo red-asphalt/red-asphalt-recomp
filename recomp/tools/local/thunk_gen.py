@@ -269,20 +269,16 @@ CALLERS = {"main": ["main", "menus"], "race": ["race"], "menus": ["menus"]}
 
 def v0_dead(b):
     """True when no caller in any program that can reach the body reads its
-    $v0 (decomp_asm.Program.v0_dead_after_calls over each of them; a program
-    with no call to it is no evidence either way, but at least one call must
-    exist and nothing may name the function otherwise)."""
+    $v0 (decomp_asm.Program.v0_dead_after_calls over each of them: its jal
+    callers and, when its address is taken, the jalr sites its address can
+    reach, RA52; a program with no reference to it is no evidence either
+    way, but at least one must have a caller)."""
     data, found = data_words(), False
     for u in CALLERS[b.unit]:
-        P = program(u)
-        jals, other = P.references(b.addr)
-        if other or f"func_{b.addr:08X}" in data:
+        r = program(u).v0_dead_after_calls(b.addr, data)
+        if r is False:
             return False
-        if not jals:
-            continue
-        if not P.v0_dead_after_calls(b.addr, data):
-            return False
-        found = True
+        found |= r is True
     return found
 
 

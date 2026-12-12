@@ -184,10 +184,25 @@ address and word, symbol names in the operands). For a body it works out:
   a later call that reads it; otherwise the body is rejected.
 - `$v0` of a void body: reproduced the same way, or, where it cannot be,
   proven dead: every `jal` to the function is followed by code that writes
-  `$v0` before reading it, and no other instruction or data word names the
-  function. A main function's callers are searched in main and in both
-  overlays (race and menus share an address range, so they are separate
-  listings; RA44). The port is then `RA_PORT_V0_DEAD` and the checks skip `$v0`.
+  `$v0` before reading it, and so is every `jalr` its address can reach. A
+  main function's callers are searched in main and in both overlays (race
+  and menus share an address range, so they are separate listings; RA44).
+  RA52 (`calls_of`): a function whose address is taken (an address load or
+  a data word) is followed forward from each place that forms its address:
+  through register copies and additions, call arguments the callee reads
+  (a `jalr`'s targets from `jalr_targets`), stack slots, results returned
+  to callers (also to callers through a pointer, by the same search), and
+  stores into data objects. A value is the address itself or a pointer into
+  a data object at a known or unknown offset; an object that may hold one
+  of them makes the code naming it and the data words holding its address
+  sources too. Comparisons end a path, and so do bit operations (a call
+  target is formed only by loads and additions). It refuses a jump through
+  the value, a store whose object is not found, an argument a BIOS function
+  reads, or one given to a `jalr` whose targets are not known. Assumed: an
+  access through a pointer formed from a label stays inside that object
+  (its `dlabel` block, or up to the next named address); `$v1` never holds
+  a result that is an address; a BIOS call returns its result in `$v0`.
+  The port is then `RA_PORT_V0_DEAD` and the checks skip `$v0`.
 - Pointers: a callee's pointer parameter gets the exact guest address back
   (`PSX_PTR` ring); a pointer result becomes a host pointer the body turns
   back with `PSX_RESULT_ADDR`; a `float` travels as its bit pattern.
@@ -302,7 +317,9 @@ inside every call the scenarios make, so it had no checked call until RA51
 (which keeps a check open across a switch) and is accepted since; RA50
 menus `0x80070ADC`, the item screen of the third difficulty's ending
 (`menu_tour.py --route ending2`): its frame wait switches guest threads
-inside every call, so it too is checked and accepted since RA51). Race `0x8007DAF4` passes with tags
+inside every call, so it too is checked and accepted since RA51); RA52 main
+`0x800239EC`, the VSync callback (its `$v0` is dead at the one call that can
+reach it, the libetc VSync handler's `0x80032278`), opt-in. Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
 file has one. Main

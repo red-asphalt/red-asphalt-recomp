@@ -137,9 +137,18 @@ sequenceDiagram
   for the rest of the call and restored at the end. Interrupts a callee
   takes are part of its recorded effect. If the record overflows, the
   game's IEc is given back at once (that check is not compared anyway).
+- DMA (RA52): a DMA channel moving into RAM (CHCR bit 0 clear) while the
+  original's own code runs writes RAM the native port cannot. The record
+  keeps the bytes each such channel changed within its transfer range for
+  every stretch of the original's own code (before each call and after
+  the last), and the replay applies them at the same boundary wherever the
+  port left the byte as the original had it at the stretch's start;
+  counted in `check_dma_bytes`, as in the pure check. Found with main
+  `0x800239EC`, the VSync callback, which runs while channel 1 (MDEC out)
+  writes 128-byte blocks to RAM: 500 of 38,919 checked calls diverged
+  there before (`dma` 0x02 in every one), none after.
 - Limits: arguments beyond `$a3` on the stack are compared only through
-  `ra_call_arg_span`; a DMA transfer that writes RAM during the original's
-  own code is reported (`dma`) but not applied as in the pure check. A port reached
+  `ra_call_arg_span`. A port reached
   inside a callee that another check is recording runs as the original and
   is not counted for that call: BodyLerp is called from inside the car
   update that CarMoveStep calls, so with both on it is checked only

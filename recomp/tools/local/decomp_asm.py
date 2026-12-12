@@ -14,6 +14,7 @@ The listings (decomp/asm/<unit>/**/*.s) give every instruction as
                         definition in the body, or carried unchanged from the
                         entry or from the previous call's return
 """
+import bisect
 import re
 from pathlib import Path
 
@@ -1212,6 +1213,423 @@ class Program:
         self._th[target] = r
         return r
 
+    # ---- RA52: where a function's address goes ---------------------------
+    def _names(self):
+        """Every code reference to a label by the address it names (symbol
+        plus offset): {address: [instruction]}; and the sorted region starts
+        (dlabels and every named address)."""
+        if not hasattr(self, "_nm"):
+            self._scan()
+            self._nm = {}
+            for i in self.insns().values():
+                if i.op in (2, 3):
+                    continue
+                for m in re.finditer(r"(?:func|D)_([0-9A-F]{8})(?:\s*\+\s*(0x[0-9A-Fa-f]+|\d+))?", i.ops):
+                    a = (int(m.group(1), 16) + (int(m.group(2), 0) if m.group(2) else 0)) & 0xFFFFFFFF
+                    self._nm.setdefault(a, []).append(i)
+            starts = set(self._dlabels) | set(self._nm) | set(self._held)
+            self._starts = sorted(starts)
+        return self._nm
+
+    def _blocks(self):
+        """The listed data objects: sorted (start, end) of each dlabel ...
+        enddlabel block (end past its last data line)."""
+        if not hasattr(self, "_blk"):
+            size = {".word": 4, ".short": 2, ".byte": 1}
+            out = []
+            line = re.compile(r"^\s*/\*\s*[0-9A-F]+ ([0-9A-F]{8})(?: [0-9A-F]+)? \*/\s*(\.[a-z]+)\s*(.*)$")
+            for u in self._units:
+                for f in sorted((self._root / u).rglob("*.s")):
+                    start = last = None
+                    for ln in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                        m = re.match(r"^\s*dlabel D_([0-9A-F]{8})", ln)
+                        if m:
+                            start, last = int(m.group(1), 16), None
+                            continue
+                        if ln.lstrip().startswith("enddlabel"):
+                            if start is not None and last is not None:
+                                out.append((start, last))
+                            start = None
+                            continue
+                        m = line.match(ln)
+                        if m and start is not None:
+                            a = int(m.group(1), 16)
+                            n = size.get(m.group(2), len(m.group(3)) if m.group(2) == ".asciz" else 4)
+                            last = max(last or 0, a + n)
+            self._blk = sorted(out)
+        return self._blk
+
+    def region(self, a):
+        """The data object holding address a (RA52): its dlabel block, else
+        from the nearest named address at or below a up to the next one. An
+        access through a pointer formed from a label is taken to stay inside
+        that object."""
+        self._names()
+        blk = self._blocks()
+        k = bisect.bisect_right(blk, (a, 0xFFFFFFFF)) - 1
+        if k >= 0 and blk[k][0] <= a < blk[k][1]:
+            return blk[k]
+        s = self._starts
+        j = bisect.bisect_right(s, a) - 1
+        lo = s[j] if j >= 0 else a
+        hi = s[j + 1] if j + 1 < len(s) else lo + 4
+        for b0, b1 in blk[max(k, 0):k + 2]:
+            if lo < b0 < hi:
+                hi = b0
+            if lo < b1 <= a:
+                lo = b1
+        return (lo, hi)
+
+    def _sym_at(self, i):
+        """(object, offset) a load, store or address load names (%lo /
+        %gp_rel of a label plus its offset), else None."""
+        m = SYM.search(self.insns().get(i.addr, i).ops)
+        if not m:
+            m2 = re.search(r"%lo\(func_([0-9A-F]{8})\)", self.insns().get(i.addr, i).ops)
+            if not m2:
+                return None
+            a = int(m2.group(1), 16)
+        else:
+            a = (int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0)) & 0xFFFFFFFF
+        reg = self.region(a)
+        return reg, a - reg[0]
+
+    def _base_ptrs(self, fl, j, r, imm, depth=6):
+        """(object, offset or None) pairs a store's base register r can point
+        to at index j, plus imm: a label's address (an addiu %lo) or the
+        data word of a pointer variable nothing writes, through additions (a
+        constant keeps the offset, a register makes it unknown). Empty when
+        none is found."""
+        out, seen, todo = set(), set(), [(j, r, imm, depth)]
+        while todo:
+            k, rr, acc, d = todo.pop()
+            if (k, rr, acc) in seen or d < 0:
+                continue
+            seen.add((k, rr, acc))
+            for kind, x in origins(fl, k, rr):
+                if kind != "def":
+                    continue
+                i = self.insns().get(fl.ins[x].addr, fl.ins[x])   # with operands
+                sym = self._sym_at(i)
+                if i.op == 9 and sym and "%lo(" in i.ops:
+                    (lo, hi), off = sym
+                    out.add(((lo, hi), None if acc is None else off + acc))
+                elif i.op == 0x23 and sym and SYM.search(i.ops) and not SYM.search(i.ops).group(4) \
+                        and _plain_load(fl, x):
+                    g = sym[0][0] + sym[1]      # a pointer variable never written:
+                    w = self.word_at(g)         # the object its data word names
+                    if w and not self._stores_naming(g) and not self.escapes(g):
+                        reg = self.region(w)
+                        out.add((reg, None if acc is None else w - reg[0] + acc))
+                elif i.op == 9:
+                    v = i.word & 0xFFFF
+                    v -= 0x10000 if v & 0x8000 else 0
+                    todo.append((x, i.rs, None if acc is None else acc + v, d - 1))
+                elif i.op == 0 and i.funct in (0x21, 0x23, 0x25):
+                    if 0 in (i.rs, i.rt):
+                        todo.append((x, i.rs or i.rt, acc, d - 1))
+                    else:
+                        todo.append((x, i.rs, None, d - 1))
+                        todo.append((x, i.rt, None, d - 1))
+        return out
+
+    def calls_of(self, target):
+        """RA52: the jalr sites (function start, flow, index) that can call
+        function `target` through its address, or None when that is not
+        shown (calls_why says why). The address is followed forward from
+        each place that forms it (an addiu %lo, a data word): through
+        register copies and additions, arguments a callee reads (a jalr's
+        targets from jalr_targets), registers a call leaves as they were,
+        stack slots, results returned to callers (callers through a pointer
+        by the same search), and stores into data objects. A value is the
+        address itself or a pointer into a data object at a known or unknown
+        offset; an object that may hold one of them makes every load naming
+        it, every address of it and every data word holding that address a
+        source too. Comparisons end a path, and so do bit operations,
+        shifts and set-on-less (a call target is formed only by loads and
+        additions). Not shown: a jump through it or a tail jump to it, a
+        store through it or one whose object is not found, an argument a
+        BIOS function reads (other than VALUE_BIOS) or one given to a jalr
+        whose targets are not known, a coprocessor move, a return to a
+        caller through a pointer that is not shown. Assumed: an access
+        through a pointer formed from a label stays inside that object
+        (region); $v1 never holds a result that is an address; a BIOS call
+        returns its result in $v0."""
+        if not hasattr(self, "_co"):
+            self._co = {}
+        if target in self._co:
+            return self._co[target]
+        self._co[target] = None
+        self.calls_why = None
+        try:
+            r = self._calls_of(target)
+        except KeyError as e:
+            r, self.calls_why = None, str(e.args[0]) if e.args else "no listing"
+        self._co[target] = r
+        return r
+
+    def _no(self, why):
+        self.calls_why = why
+        return None
+
+    def _calls_of(self, target):
+        """calls_of's walk. A value is a set of atoms: FN (may be the
+        target's address) or ("p", object, offset or None), a pointer into a
+        data object; held[object][offset or None] is what the object's
+        words may hold."""
+        FN = ("fn",)
+        names = self._names()
+        if any(i.op == 2 and branch_target(i) == target for i in self.insns().values()):
+            return self._no("a tail jump to it")
+        taint = {}                              # (f, reg) -> {token: atoms}
+        flows, came = {}, {}
+        self.calls_path = came
+        self._paths = getattr(self, "_paths", {})
+        self._paths[target] = came
+        held, watched, slots, sites = {}, {}, {}, set()
+        dirty = []
+        cur = [None]
+
+        def touch(f):
+            if f not in flows:
+                flows[f] = self.flow(f)
+            dirty.append(f)
+
+        def add(f, r, tok, atoms):
+            if r == 0 or not atoms:
+                return
+            s = taint.setdefault((f, r), {})
+            old = s.get(tok, frozenset())
+            new = old | atoms
+            if new != old:
+                s[tok] = new
+                came.setdefault((f, r, tok), cur[0])
+                touch(f)
+
+        def ptr(reg, off):
+            lo, hi = reg
+            if off is not None and not 0 <= off < hi - lo:
+                off = None                      # past the object: an index
+            return ("p", reg, off)
+
+        def lookup(reg, off):
+            h = held.get(reg, {})
+            if off is not None and not 0 <= off < reg[1] - reg[0]:
+                off = None
+            if off is None:
+                return frozenset().union(*h.values()) if h else frozenset()
+            return h.get(off, frozenset()) | h.get(None, frozenset())
+
+        def hold(reg, off, atoms):
+            if not atoms:
+                return
+            h = held.setdefault(reg, {})
+            if off is not None and not 0 <= off < reg[1] - reg[0]:
+                off = None
+            old = h.get(off, frozenset())
+            if old | atoms == old:
+                return
+            h[off] = old | atoms
+            watch(reg)
+            for f in watched[reg]:
+                touch(f)
+
+        def watch(reg):
+            """Something may sit in this object: the code naming it and the
+            data words holding its addresses are followed."""
+            if reg in watched:
+                return
+            watched[reg] = set()
+            lo, hi = reg
+            for a in [a for a in names if lo <= a < hi]:
+                for i in names[a]:
+                    if not self.reachable(i.addr):
+                        continue
+                    if not (i.op == 9 or i.op == 15 or 0x20 <= i.op <= 0x26 or i.op in STORES):
+                        raise KeyError(f"0x{i.addr:08X} names 0x{a:08X} other than by an address or access")
+                    if i.op != 15:
+                        f = self.func_start(i.addr)
+                        watched[reg].add(f)
+                        touch(f)
+            for a in [a for a in self._held if lo <= a < hi]:
+                for h in self._held[a]:
+                    hr = self.region(h)
+                    hold(hr, h - hr[0], frozenset({ptr(reg, a - lo)}))
+
+        for i in names.get(target, []):         # the target's own address
+            if i.op == 15 or not self.reachable(i.addr):
+                continue
+            if i.op != 9:
+                return self._no(f"0x{i.addr:08X} forms its address other than by an addiu")
+            touch(self.func_start(i.addr))
+        for h in self._held.get(target, ()):
+            hr = self.region(h)
+            hold(hr, h - hr[0], frozenset({FN}))
+
+        def value(f, o, r):
+            toks = taint.get((f, r))
+            if not toks:
+                return frozenset()
+            return frozenset().union(*(toks[x] for x in o if x in toks)) if o & toks.keys() else frozenset()
+
+        def at(f, fl, k, r):
+            return value(f, call_origins(fl, k, r), r)
+
+        def at_call_(f, fl, c, r):
+            _, d = uses_defs(fl.ins[c + 1])
+            return value(f, {("def", c + 1)} if r in d else call_origins(fl, c, r), r)
+
+        def imm(i):
+            v = i.word & 0xFFFF
+            return v - 0x10000 if v & 0x8000 else v
+
+        done = {}
+        while dirty:
+            f = dirty.pop()
+            fl = flows[f]
+            state = (frozenset((r, frozenset(v.items())) for (g, r), v in taint.items() if g == f),
+                     frozenset((reg, frozenset(h.items())) for reg, h in held.items()),
+                     frozenset(slots.items()))
+            if done.get(f) == state:
+                continue
+            done[f] = state
+            ins = fl.ins
+            for k, i in enumerate(ins):
+                cur[0] = (f, i.addr)
+                op = i.op
+                sym = self._sym_at(i) if (op == 9 or 0x20 <= op <= 0x26) else None
+                if sym and op == 9 and "%lo(" in self.insns().get(i.addr, i).ops:
+                    (reg, off) = sym
+                    if reg[0] + off == target:
+                        add(f, i.rt, ("def", k), frozenset({FN}))
+                    elif reg in watched:
+                        add(f, i.rt, ("def", k), frozenset({ptr(reg, off)}))
+                if sym and 0x20 <= op <= 0x26 and sym[0] in held and SYM.search(self.insns().get(i.addr, i).ops):
+                    reg, off = sym
+                    add(f, i.rt, ("def", k), lookup(reg, off if _plain_load(fl, k) else None))
+                if 0x20 <= op <= 0x26 and i.rs == 29 and (f, imm(i)) in slots:
+                    add(f, i.rt, ("def", k), slots[(f, imm(i))])
+                reads = uses_defs(i)[0] - {0}
+                val = {r: at(f, fl, k, r) for r in reads}
+                val = {r: v for r, v in val.items() if v}
+                if not val:
+                    continue
+                if op == 0 and i.funct == 9:            # jalr
+                    if FN in val.get(i.rs, ()):
+                        sites.add((f, k))
+                    continue
+                if op == 0 and i.funct == 8:            # jr
+                    if FN in val.get(i.rs, ()):
+                        return self._no(f"0x{i.addr:08X}: a jump through it")
+                    continue
+                if op in (1, 4, 5, 6, 7):               # a comparison
+                    continue
+                if op in STORES:
+                    v = val.get(i.rt, frozenset()) if i.rt != i.rs or op == 0x2B else frozenset()
+                    if not v:
+                        continue
+                    if i.rs == 29:
+                        old = slots.get((f, imm(i)), frozenset())
+                        if old | v != old:
+                            slots[(f, imm(i))] = old | v
+                            touch(f)
+                        continue
+                    s2 = self._sym_at(i)
+                    if s2 and SYM.search(self.insns().get(i.addr, i).ops):
+                        bases = {(s2[0], s2[1] if _plain_load(fl, k) or i.rs == 28 else None)}
+                    else:
+                        bv = val.get(i.rs, frozenset())
+                        if FN in bv:
+                            return self._no(f"0x{i.addr:08X}: a store through it")
+                        bases = {(a[1], None if a[2] is None else a[2] + imm(i)) for a in bv}
+                        if not bases:
+                            bases = self._base_ptrs(fl, k, i.rs, imm(i))
+                    if not bases:
+                        return self._no(f"0x{i.addr:08X}: stored where no object is found")
+                    for reg, off in bases:
+                        hold(reg, off, v)
+                    continue
+                if 0x20 <= op <= 0x26:                  # a load through a pointer
+                    for a in val.get(i.rs, ()):
+                        if a != FN:
+                            add(f, i.rt, ("def", k), lookup(a[1], None if a[2] is None else a[2] + imm(i)))
+                    continue
+                d = uses_defs(i)[1]
+                if op == 9 or (op == 13 and imm(i) == 0):      # addiu / a copy by ori
+                    c = imm(i) if op == 9 else 0
+                    out = frozenset(a if a == FN else ptr(a[1], None if a[2] is None else a[2] + c)
+                                    for a in val.get(i.rs, ()))
+                    for r in d:
+                        add(f, r, ("def", k), out)
+                    continue
+                if op == 0 and i.funct in (0x21, 0x23, 0x25) and (i.funct != 0x25 or 0 in (i.rs, i.rt)):
+                    if 0 in (i.rs, i.rt):
+                        out = val.get(i.rs or i.rt, frozenset())
+                    else:                               # pointer plus an index
+                        out = frozenset(a if a == FN else ptr(a[1], None)
+                                        for r in (i.rs, i.rt) for a in val.get(r, ()))
+                    for r in d:
+                        add(f, r, ("def", k), out)
+                    continue
+                if 16 <= op <= 19:
+                    return self._no(f"0x{i.addr:08X}: a coprocessor move")
+                # a bit operation, shift, set-on-less, multiply / divide: not an address
+            for c, i in enumerate(ins):                 # calls
+                cur[0] = (f, i.addr)
+                jr = i.op == 0 and i.funct == 9
+                if not (is_jal(i) or jr) or c + 1 >= len(ins):
+                    continue
+                args = {r: at_call_(f, fl, c, r) for r in ARGS}
+                args = {r: v for r, v in args.items() if v}
+                if jr:
+                    ts = self.jalr_targets(fl, c)
+                    if ts is None and args:
+                        return self._no(f"0x{i.addr:08X}: passed to a call whose targets are not known")
+                    kills = self.jalr_writes(fl, c)
+                else:
+                    ts = (branch_target(i),)
+                    kills = self.callee_writes(ts[0])
+                    if self.bios_stub(ts[0]) is not None:
+                        kills = kills | {2}     # the BIOS function's result
+                for r, v in args.items():
+                    for x in ts:
+                        if x in PRINTF or r not in self.callee_live(x):
+                            continue            # printed, or not read: left as it was
+                        stub = self.bios_stub(x)
+                        if stub is not None:
+                            if stub not in VALUE_BIOS:
+                                return self._no(f"0x{i.addr:08X}: passed to BIOS function {stub[0]:02X}:{stub[1]:02X}")
+                            continue
+                        if not self.known(x):
+                            return self._no(f"0x{i.addr:08X}: passed to unlisted code")
+                        flows.setdefault(x, self.flow(x))
+                        add(x, r, ("entry", None), v)
+                for r in SAVED | (ALL_TRACKED - kills):
+                    add(f, r, ("call", c), at_call_(f, fl, c, r))  # left as it was
+            for r in (2,):                              # a result for the callers ($v1 only
+                                                        # holds a 64-bit result's high half)
+                if not taint.get((f, r)):
+                    continue
+                for x in fl.exits:
+                    _, d = uses_defs(ins[x])
+                    v = value(f, {("def", x)} if r in d else call_origins(fl, x, r), r)
+                    if not v:
+                        continue
+                    for s0 in _pieces(fl, x):           # the function that returns here
+                        pa = ins[s0].addr
+                        cur[0] = (f, pa)
+                        for a, k in self.references(pa)[0]:
+                            add(a, 2, ("call", k), v)
+                        if self.escapes(pa):
+                            more = self.calls_of(pa)
+                            if more is None:
+                                return self._no(f"0x{pa:08X} returns it and is called through a pointer "
+                                                f"not shown ({self.calls_why})")
+                            for a, fl2, j in more:
+                                flows.setdefault(a, fl2)
+                                add(a, 2, ("call", j), v)
+        return [(f, flows[f], k) for f, k in sorted(sites)]
+
     def references(self, target):
         """(callers' jal indices as (function, index), other references):
         every jal to target, and the count of any other instruction naming
@@ -1228,14 +1646,33 @@ class Program:
 
     def v0_dead_after_calls(self, target, data_text=""):
         """True when no caller can read the function's $v0: every jal to it
-        is followed by code that writes $v0 before reading it, and nothing
-        else names the function (no tail jump, address load or data word)."""
+        is followed by code that writes $v0 before reading it, and so is
+        every jalr that can call it when its address is taken (calls_of,
+        RA52); False when that is not shown; None when nothing in this
+        program names the function."""
         jals, other = self.references(target)
-        if other or f"func_{target:08X}" in data_text or not jals:
+        self._scan()
+        name = f"func_{target:08X}"
+        held = bool(self._held.get(target))
+        if not jals and not other and not held:
+            return False if name in data_text else None
+        sites = []
+        if other or held or name in data_text:
+            if name in data_text and not held:
+                return False            # held in data this program does not list
+            sites = self.calls_of(target)
+            if sites is None:
+                return False
+        if not jals and not sites:
             return False
         for a, k in jals:
             live = self.liveness(a)
             after = live[k + 2] if k + 2 < len(live) else frozenset()
+            if 2 in after:
+                return False
+        for a, fl, j in sites:
+            live = self.liveness(a)
+            after = live[j + 2] if j + 2 < len(live) else frozenset()
             if 2 in after:
                 return False
         return True
@@ -1346,6 +1783,47 @@ def origins(fl: Flow, at, r):
                 out.add(("def", p))
                 continue
             work.append(p)
+    return out
+
+
+def call_origins(fl: Flow, at, r):
+    """origins, with a jalr's return ending a path as ('call', jalr index)
+    as a jal's does (RA52)."""
+    out, seen, work = set(), set(), [at]
+    while work:
+        k = work.pop()
+        if k == 0:
+            out.add(("entry", None))
+        for p in fl.preds[k]:
+            if p in seen:
+                continue
+            seen.add(p)
+            if p > 0 and p + 1 == k and (is_jal(fl.ins[p - 1]) or
+                                         (fl.ins[p - 1].op == 0 and fl.ins[p - 1].funct == 9)):
+                out.add(("call", p - 1))
+                continue
+            _, d = uses_defs(fl.ins[p])
+            if r in d:
+                out.add(("def", p))
+                continue
+            work.append(p)
+    return out
+
+
+def _pieces(fl: Flow, x):
+    """The entries (index 0, or an index nothing branches or falls into:
+    a library function listed inside another's glabel) from which index x
+    is reached (RA52)."""
+    out = []
+    for s in [0] + [k for k in range(1, len(fl.ins)) if not fl.preds[k]]:
+        seen, work = {s}, [s]
+        while work:
+            for n in fl.succ[work.pop()]:
+                if n not in seen:
+                    seen.add(n)
+                    work.append(n)
+        if x in seen:
+            out.append(s)
     return out
 
 

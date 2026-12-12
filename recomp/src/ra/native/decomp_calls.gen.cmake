@@ -11,6 +11,7 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_8001F948.c"
     "${RA_RESUME_DIR}/main_8001FE40.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023264.c"
+    "${RA_RESUME_DIR}/main_800239EC.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023EE0.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80018B58.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80018BC8.c"
@@ -52,6 +53,7 @@ set(RA_DECOMP_CALL_SRCS
 set(RA_DECOMP_RESUME
     "main/main_80019950.c|main_80019950"
     "main/main_8001FE40.c|main_8001FE40"
+    "main/main_800239EC.c|main_800239EC"
     "models/main_8001947C.c|main_8001947C"
     "models/main_800194C8.c|main_800194C8"
     "models/main_800195B4.c|main_800195B4"
@@ -125,6 +127,8 @@ set_source_files_properties("${RA_RESUME_DIR}/main_8001FE40.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FE40=rad_main_8001FE40;func_80025200=rad_main_8001FE40_func_80025200;func_800407AC=rad_main_8001FE40_func_800407AC;func_80025248=rad_main_8001FE40_func_80025248")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023264.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023264=rad_main_80023264")
+set_source_files_properties("${RA_RESUME_DIR}/main_800239EC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800239EC=rad_main_800239EC;func_800251DC=rad_main_800239EC_func_800251DC;func_8001F9F0=rad_main_800239EC_func_8001F9F0;func_80023DF8=rad_main_800239EC_func_80023DF8;func_800271C0=rad_main_800239EC_func_800271C0;func_80024FD0=rad_main_800239EC_func_80024FD0;func_800251F0=rad_main_800239EC_func_800251F0;func_80024FD0__c0=rad_main_800239EC_func_80024FD0__c0;func_80024FD0__c1=rad_main_800239EC_func_80024FD0__c1")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023EE0.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023EE0=rad_main_80023EE0;func_80028A08_guest=rad_main_80023EE0_func_80028A08_guest;func_8002C79C=rad_main_80023EE0_func_8002C79C")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80018B58.c"

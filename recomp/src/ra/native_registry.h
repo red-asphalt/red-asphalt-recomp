@@ -132,7 +132,7 @@ RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *s
 uint64_t ra_irqs_taken(void);
 /* RA42: snapshot of the DMA channels' progress, and the channels that moved
    since a snapshot (bit n = channel n). */
-typedef struct RADmaMark { uint32_t madr[7], remaining[7]; } RADmaMark;
+typedef struct RADmaMark { uint32_t madr[7], remaining[7], chcr[7]; } RADmaMark;
 void     ra_dma_mark(RADmaMark *m);
 uint32_t ra_dma_moved(const RADmaMark *m);
 /* RA42: the words DMA channels wrote into RAM since mark m (each channel's
