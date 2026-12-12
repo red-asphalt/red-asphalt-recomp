@@ -47,6 +47,23 @@
  * A DMA transfer that writes RAM during the original's own code is not
  * applied here (unlike diffcheck.c); a divergence reports it as `dma`.
  *
+ * Thread switches (RA51): a callee that switches guest threads (the
+ * framework's scheduler saves the thread in its TCB and long-jumps to the
+ * scheduler loop, dropping every host frame, this file's included) does not
+ * end the check. The record stays open with the callee pending, and a
+ * framework watch (func_override_watch) is set on its return address: when
+ * the thread comes back there through the dispatcher with the caller's $sp,
+ * the callee's record is closed as usual. Its effect is everything that
+ * changed meanwhile, the other threads' work included, which the replay
+ * applies as it applies any callee's. The original's remaining code then
+ * runs from the dispatcher, recording its calls as before, and a watch on
+ * the entry $ra closes the check when it returns there: the replay and the
+ * compare run in that watch, and the dispatcher continues with the
+ * original's state. While a callee is switched out, other threads' calls run
+ * their originals unrecorded and no other check starts. A switch in the
+ * original's own code, or a callee away for more than RA_CALLREC_MAX_ESCAPES
+ * scheduler escapes, abandons the check (counted, not compared).
+ *
  * Limits (documented in documentation/05-native-ports-and-validation.md):
  * stack arguments beyond $a3 are compared only through ra_call_arg_span.
  */
@@ -66,6 +83,7 @@
 #define RA_CALLREC_MAX_CALLS 1024
 #define RA_CALLREC_MAX_SPANS 4
 #define RA_CALLREC_POOL      (8u << 20)   /* bytes of recorded changes per check */
+#define RA_CALLREC_MAX_ESCAPES 256u       /* RA51: scheduler escapes a switched-out callee may take */
 
 typedef struct {
     uint32_t addr, len;
@@ -140,19 +158,37 @@ void ra_callrec_init(void)
 /* RA43: a guest thread switch while the original was recorded long-jumped
  * to the scheduler past ra_callrec_run, so its mode, depth and interrupt
  * hold were never reset; the original's code continues in its own frames.
- * Seen at the next entry: drop the check and count it for that port. */
+ * RA51: a switch inside a recorded callee keeps the check (see the header);
+ * one in the original's own code, or a callee away too long, is seen at the
+ * next entry: drop the check and count it for that port. */
 extern uint64_t g_sched_escape_seq;   /* psxrecomp runtime traps.c */
 static uint64_t s_run_escape;
 static RANativeStats *s_run_stats;
+/* RA51: the open check, kept here rather than on the host stack. */
+static const RANativePort *s_run_port;
+static CPUState s_before;                 /* the CPU at entry (state S) */
+static uint64_t s_run_c0, s_run_irq0;
+static int      s_pend = -1;              /* the recorded callee in flight */
+static uint64_t s_pend_c0, s_pend_irq0;
+static int      s_detached;               /* a callee switched threads: ra_callrec_run's frame is gone */
+
+static void abandon(void)
+{
+    s_mode = MODE_OFF;
+    s_depth = 0;
+    s_hold = 0;
+    s_pend = -1;
+    s_detached = 0;
+    func_override_watch(0u, NULL);
+    if (s_run_stats) s_run_stats->check_abandoned++;
+    s_run_stats = NULL;
+}
 
 static void escape_check(void)
 {
     if (s_mode == MODE_OFF || g_sched_escape_seq == s_run_escape) return;
-    s_mode = MODE_OFF;
-    s_depth = 0;
-    s_hold = 0;
-    if (s_run_stats) s_run_stats->check_abandoned++;
-    s_run_stats = NULL;
+    if (s_pend >= 0 && g_sched_escape_seq - s_run_escape <= RA_CALLREC_MAX_ESCAPES) return;
+    abandon();
 }
 
 int ra_callrec_recording(void) { escape_check(); return s_mode == MODE_RECORD; }
@@ -203,12 +239,45 @@ static void apply_runs(uint32_t off, uint32_t len, uint8_t *ram, uint8_t *scr)
     }
 }
 
+static int callee_back(struct CPUState *cpu);
+static int original_back(struct CPUState *cpu);
+
+/* Close the record of the callee in flight: on its return, or (RA51) when
+ * its thread comes back to the call site after a switch. */
+static void callee_done(struct CPUState *cpu)
+{
+    CallRec *r = &s_rec[s_pend];
+    s_pend = -1;
+    s_depth--;
+    s_callee_irqs += ra_irqs_taken() - s_pend_irq0;
+    ra_dma_mark(&s_dma_seg);
+    if (s_hold) {
+        s_ie = cpu->cop0[RA_COP0_SR] & 1u;
+        cpu->cop0[RA_COP0_SR] &= ~1u;
+    }
+    r->cycles = (uint32_t)(psx_cycle_count - s_pend_c0);
+    r->delta_off = s_pool_used;
+    put_delta(s_cur, g_psx_ram, RA_RAM_SIZE, 0u);
+    put_delta(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE, 0x80000000u);
+    r->delta_len = s_pool_used - r->delta_off;
+    if (!s_overflow) apply_runs(r->delta_off, r->delta_len, s_cur, NULL);
+    memcpy(r->gpr, cpu->gpr, sizeof r->gpr);
+    r->hi = cpu->hi;
+    r->lo = cpu->lo;
+    memcpy(r->gte_data, cpu->gte_data, sizeof r->gte_data);
+    memcpy(r->gte_ctrl, cpu->gte_ctrl, sizeof r->gte_ctrl);
+    /* After a switch the original's own return comes through the dispatcher. */
+    if (s_detached) func_override_watch(s_before.gpr[31], original_back);
+    else func_override_watch(0u, NULL);
+}
+
 /* Called for a callee reached while the original runs: from the callee
  * trampolines below, and from ra_native_enter for callees that are native
  * ports themselves. Returns 1 when it ran (and recorded) the callee's
  * original, 0 to let the dispatcher run it unrecorded (nested calls). */
 int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
 {
+    escape_check();
     if (s_mode != MODE_RECORD || s_depth > 0) return 0;
     if (s_ncalls >= RA_CALLREC_MAX_CALLS || s_overflow) {
         s_overflow = 1;
@@ -232,31 +301,29 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     r->own_len = s_pool_used - r->own_off;
     if (!s_overflow) apply_runs(r->own_off, r->own_len, s_cur, NULL);
     memcpy(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE);
-    const uint64_t c0 = psx_cycle_count;
+    s_pend = s_ncalls - 1;
+    s_pend_c0 = psx_cycle_count;
     if (s_hold) cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | s_ie;
-    const uint64_t irq0 = ra_irqs_taken();
+    s_pend_irq0 = ra_irqs_taken();
     s_dma_own |= ra_dma_moved(&s_dma_seg);
     s_depth++;
+    /* RA51: fires only if a switch drops this frame (a normal return to the
+       site ends in the dispatcher's call frame, not at a dispatch). */
+    func_override_watch(r->site_ra, callee_back);
     func_override_call_original(cpu);
-    s_depth--;
-    s_callee_irqs += ra_irqs_taken() - irq0;
-    ra_dma_mark(&s_dma_seg);
-    if (s_hold) {
-        s_ie = cpu->cop0[RA_COP0_SR] & 1u;
-        cpu->cop0[RA_COP0_SR] &= ~1u;
-    }
-    r->cycles = (uint32_t)(psx_cycle_count - c0);
-    r->delta_off = s_pool_used;
-    put_delta(s_cur, g_psx_ram, RA_RAM_SIZE, 0u);
-    put_delta(r->scr, g_psx_scratchpad, RA_SCRATCH_SIZE, 0x80000000u);
-    r->delta_len = s_pool_used - r->delta_off;
-    if (!s_overflow) apply_runs(r->delta_off, r->delta_len, s_cur, NULL);
-    memcpy(r->gpr, cpu->gpr, sizeof r->gpr);
-    r->hi = cpu->hi;
-    r->lo = cpu->lo;
-    memcpy(r->gte_data, cpu->gte_data, sizeof r->gte_data);
-    memcpy(r->gte_ctrl, cpu->gte_ctrl, sizeof r->gte_ctrl);
+    callee_done(cpu);
     return 1;
+}
+
+/* RA51: the watch on a switched-out callee's return address. */
+static int callee_back(struct CPUState *cpu)
+{
+    escape_check();
+    if (s_mode != MODE_RECORD || s_pend < 0 || cpu->gpr[29] != s_rec[s_pend].sp) return 0;
+    s_detached = 1;
+    s_run_escape = g_sched_escape_seq;
+    callee_done(cpu);
+    return 0;       /* the original's code continues at the site */
 }
 
 /* ---- callees that are not ports: one guarded trampoline each ---------- */
@@ -452,6 +519,8 @@ static uint32_t other_diff_skip(const uint8_t *x, const uint8_t *y, uint32_t siz
     return c;
 }
 
+static void finish(struct CPUState *cpu);
+
 int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu)
 {
     escape_check();
@@ -460,7 +529,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
         st->declined++;
         return 0;
     }
-    CPUState before = *cpu;
+    s_before = *cpu;
     memcpy(s_ram_s, g_psx_ram, RA_RAM_SIZE);
     memcpy(s_scr_s, g_psx_scratchpad, RA_SCRATCH_SIZE);
     memcpy(s_cur, s_ram_s, RA_RAM_SIZE);
@@ -469,26 +538,52 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     s_mode = MODE_RECORD;
     s_run_escape = g_sched_escape_seq;
     s_run_stats = st;
+    s_run_port = port;
     s_depth = 0;
+    s_pend = -1;
+    s_detached = 0;
     s_ncalls = 0;
     s_overflow = 0;
     s_pool_used = 0;
-    const uint64_t c0 = psx_cycle_count;
+    s_run_c0 = psx_cycle_count;
     s_ie = cpu->cop0[RA_COP0_SR] & 1u;
     cpu->cop0[RA_COP0_SR] &= ~1u;
     s_hold = 1;
     s_callee_irqs = 0;
     s_dma_own = 0;
     ra_dma_mark(&s_dma_seg);
-    const uint64_t irq0 = ra_irqs_taken();
+    s_run_irq0 = ra_irqs_taken();
     func_override_call_original(cpu);
+    if (s_mode == MODE_RECORD && !s_detached) finish(cpu);
+    return 1;
+}
+
+/* RA51: the watch on the entry $ra once a callee switched threads. */
+static int original_back(struct CPUState *cpu)
+{
+    escape_check();
+    if (s_mode != MODE_RECORD || !s_detached || s_pend >= 0 || cpu->gpr[29] != s_before.gpr[29]) return 0;
+    func_override_watch(0u, NULL);
+    finish(cpu);
+    return 0;       /* the dispatcher continues with the original's state */
+}
+
+/* The original returned (state O): replay the port and compare. */
+static void finish(struct CPUState *cpu)
+{
+    const RANativePort *port = s_run_port;
+    RANativeStats *st = s_run_stats;
+    const CPUState before = s_before;
     s_dma_own |= ra_dma_moved(&s_dma_seg);
     /* Interrupts taken in the original's own code (none while held). */
-    const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0 - s_callee_irqs);
+    const uint32_t irqs = (uint32_t)(ra_irqs_taken() - s_run_irq0 - s_callee_irqs);
     if (s_hold) cpu->cop0[RA_COP0_SR] = (cpu->cop0[RA_COP0_SR] & ~1u) | s_ie;
     s_hold = 0;
-    const uint32_t spent = (uint32_t)(psx_cycle_count - c0);
+    const uint32_t spent = (uint32_t)(psx_cycle_count - s_run_c0);
     s_mode = MODE_OFF;
+    s_run_stats = NULL;
+    if (s_detached) st->check_switched++;
+    s_detached = 0;
     uint32_t callee_cycles = 0;
     for (int i = 0; i < s_ncalls; i++) callee_cycles += s_rec[i].cycles;
     st->orig_cycles_total += spent;
@@ -499,7 +594,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     st->handled++;
     if (s_overflow) {                      /* too many calls or effects: not compared */
         st->check_skipped++;
-        return 1;
+        return;
     }
     st->calls_recorded += (uint64_t)s_ncalls;
     CPUState orig = *cpu;
@@ -590,5 +685,4 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     memcpy(g_psx_ram, s_ram_o, RA_RAM_SIZE);
     memcpy(g_psx_scratchpad, s_scr_o, RA_SCRATCH_SIZE);
     *cpu = orig;
-    return 1;
 }

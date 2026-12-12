@@ -86,6 +86,8 @@ typedef struct RANativeStats {
     uint64_t calls_recorded;     /* RA_PORT_CALLS: guest calls compared */
     uint64_t check_abandoned;    /* RA43: a guest thread switch in the original's
                                     run dropped the check (the original continues) */
+    uint64_t check_switched;     /* RA51: checks whose original's callee switched
+                                    guest threads, finished after it came back */
     uint64_t check_dma_bytes;    /* RA42: bytes a DMA channel wrote during the
                                     original's run, given to the native side too */
     uint64_t orig_cycles_total, orig_cycles_samples;

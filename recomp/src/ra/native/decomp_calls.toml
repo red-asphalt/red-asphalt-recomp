@@ -49,14 +49,15 @@
 # 0x8006C994, race 0x80071280 (the race pause menu's VOLUME page:
 # menu_tour.py --route pause), 0x80076DC4 and 0x8007E05C in; the three race
 # bodies accepted, the two menus bodies opt-in; credits from the RA48 checks
-# (0x8006A728 none: every call the scenarios make switches threads while the
-# original runs, which drops the check; 0x8006C994's resume point is not
+# (0x8006A728 none then: every call the scenarios make switches threads while
+# the original runs, which dropped the check until RA51; 0x8006C994's resume point is not
 # reached). Race 0x8007DAF4 passes with tags but cannot run with the shipped
 # tracks (no track header asks for its overlay): not wired. RA50: menus
 # 0x80070ADC (accepted by the tool once calls through function pointers in the
 # GPU library are followed; reached by menu_tour.py --route ending2) in,
-# opt-in: its frame wait switches threads inside every call, which drops the
-# check, so it has no checked call (as 0x8006A728).
+# opt-in: its frame wait switches threads inside every call. RA51: checks
+# survive such a switch; 0x8006A728 and 0x80070ADC checked on every call
+# (measured credits 599 and 556), not accepted yet.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]

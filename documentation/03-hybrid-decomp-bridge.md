@@ -297,12 +297,12 @@ grid, `menu_tour.py --route cards`), all accepted; RA48, by C call tags:
 menus `0x8006A728`, `0x8006C994`, race `0x80071280` (the race pause
 menu's VOLUME page, `menu_tour.py --route pause`), `0x80076DC4` and
 `0x8007E05C`, the three race bodies accepted, the two menus bodies opt-in:
-`0x8006A728` switches guest threads inside every call the scenarios make,
-which drops its check (RA43), so it has no checked call yet; no scenario
+`0x8006A728` switches guest threads inside every call the scenarios make
+(checked since RA51, which keeps a check open across a switch); no scenario
 reaches `0x8006C994`'s resume point; RA50 menus `0x80070ADC`, the item
 screen of the third difficulty's ending (`menu_tour.py --route ending2`),
-opt-in: its frame wait switches guest threads inside every call, so like
-`0x8006A728` it has no checked call). Race `0x8007DAF4` passes with tags
+opt-in: its frame wait switches guest threads inside every call, so it too
+is checked since RA51). Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
 file has one. Main

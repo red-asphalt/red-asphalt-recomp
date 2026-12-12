@@ -245,8 +245,22 @@ RA43: a thread switch can also happen while a check records the original
 (its callees run for real). The long jump skips the checker's own
 cleanup; the next entry notices the scheduler escape, resets the checker
 and counts `check_abandoned` for that port. The original's code goes on
-as usual. A resumable body's resume path is therefore never seen by a
-check; its test is `RA_RESUME_FORCE=1`, which sends every call that can
+as usual. RA51: a switch inside a recorded callee no longer drops the
+check. The record stays open with that callee pending, and a framework
+watch (`func_override_watch`, framework patch) on the callee's return
+address closes its record when the thread comes back there through the
+dispatcher with the caller's `$sp`; the callee's effect is everything that
+changed meanwhile, the other threads' work included. The original's
+remaining code then runs from the dispatcher, and a watch on the entry
+`$ra` runs the replay and the compare when it returns. Such checks are
+counted as `check_switched` (also in `checked`). While a callee is
+switched out, other threads' calls run their originals and start no
+check. A switch in the original's own code, or a callee away for more
+than 256 scheduler escapes, still abandons the check. The recorded cycles
+of a switched check include the other threads' time.
+A resumable body's resume path is still never seen by a
+check (the replay applies the callee's effect without switching); its
+test is `RA_RESUME_FORCE=1`, which sends every call that can
 switch through that path in a normal run (03-hybrid-decomp-bridge.md
 "Resumable bodies"); the demos must still end in their recorded digests.
 A body flagged `RA_PORT_HOME` keeps part of its record in the argument

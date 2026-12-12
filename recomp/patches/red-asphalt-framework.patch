@@ -117,10 +117,10 @@ index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab4589470699
  /* Register the game's text range for one-shot game-start detection.
   * First dispatch into [lo, hi) calls cdrom_notify_game_started(). */
 diff --git a/runtime/include/func_override.h b/runtime/include/func_override.h
-index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..6d03827e24d58fcef2d2608793446dee6e9012e1 100644
+index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..422bd0488a4f24cc2d711ea0f705001f7f076555 100644
 --- a/runtime/include/func_override.h
 +++ b/runtime/include/func_override.h
-@@ -202,6 +202,13 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
+@@ -202,6 +202,24 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
   * calls. Save/load and rewind must defer until this returns to zero. */
  int func_override_active(void);
  
@@ -130,6 +130,17 @@ index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..6d03827e24d58fcef2d2608793446dee
 + * loop calls this on landing; without it func_override_active() stayed
 + * nonzero for the rest of the session and save/load waited forever. */
 +void func_override_scheduler_escape_reset(void);
++
++/* One watched address, consulted before the overrides at every dispatch:
++ * fn runs when the dispatcher reaches addr, and returns as an override does
++ * (nonzero = handled, the guest resumes at $ra; 0 = the overrides and the
++ * original run as if there were no watch). A call that returns to its call
++ * site in its caller's host frame is not dispatched there, so a watch on a
++ * return address fires only when the guest gets back to it through the
++ * dispatcher: after a guest thread switch dropped the host frames, a save
++ * state restore or a wild return. The watch stays until replaced or cleared
++ * (fn NULL); a scheduler escape keeps it. Installs the hook if needed. */
++void func_override_watch(uint32_t addr, FuncOverrideFn fn);
 +
  /* Install the dispatcher hook. Call once at startup AFTER registering (the
   * mod runtime calls it again after arming package-gated overrides — safe).
@@ -345,10 +356,10 @@ index 6aca77e14e0a37fc5a63e96ce7f5cb8d5f1c0503..b5e89aba07a8306a4d0595a8b9cae49c
       * entry point. Apply the validated plan before the first guest instruction. */
      mod_runtime_on_dispatch(target);
 diff --git a/runtime/src/func_override.c b/runtime/src/func_override.c
-index 97985f6b83d53d9785aca49040c9682423d2a98f..1ada2c1205293faf8effe83a02bdc1b1566d7fd6 100644
+index 97985f6b83d53d9785aca49040c9682423d2a98f..4de7e026cf12b682682f228b699599982a68c3e2 100644
 --- a/runtime/src/func_override.c
 +++ b/runtime/src/func_override.c
-@@ -145,6 +145,12 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
+@@ -145,12 +145,23 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
  
  int func_override_active(void) { return s_active_phys != 0; }
  
@@ -358,9 +369,36 @@ index 97985f6b83d53d9785aca49040c9682423d2a98f..1ada2c1205293faf8effe83a02bdc1b1
 +    s_bypass_phys = 0;
 +}
 +
++/* The one watched address (func_override_watch). */
++static uint32_t       s_watch_phys = 0;
++static FuncOverrideFn s_watch_fn = NULL;
++
  /* The hook. Runs on EVERY dispatch, so the common path — nothing registered
   * for this address — must stay cheap. A linear scan over a handful of
   * entries beats a hash for realistic counts and keeps the code honest;
+  * revisit if a game ever registers hundreds. */
+ static int hook(CPUState *cpu, uint32_t phys)
+ {
++    if (s_watch_fn && phys == s_watch_phys && s_watch_fn(cpu)) return 1;
+     for (int i = 0; i < s_count; i++) {
+         Entry *e = &s_entries[i];
+         if (e->phys != phys) continue;
+@@ -234,7 +245,14 @@ void func_override_install(void)
+     /* Leave the hook NULL when empty: dispatch then matches a build without
+      * the tier exactly, which keeps "overrides cost nothing" literally
+      * true. */
+-    g_psx_func_override_hook = (s_count > 0) ? hook : NULL;
++    g_psx_func_override_hook = (s_count > 0 || s_watch_fn) ? hook : NULL;
++}
++
++void func_override_watch(uint32_t addr, FuncOverrideFn fn)
++{
++    s_watch_phys = normalise(addr);
++    s_watch_fn = fn;
++    if (fn && !g_psx_func_override_hook) func_override_install();
+ }
+ 
+ int func_override_reset_package_armed(void)
 diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c
 index bb2dc73d66cd3ac708eb18432289f21a64e5ed69..125e5581ebbdc3fb2d90963e26b6de2638248213 100644
 --- a/runtime/src/gpu.c
@@ -764,6 +802,64 @@ index 0000000000000000000000000000000000000000..937ea32be0624794c1826b8dcc008f0c
 +    puts("cdrom movie pacing: ok");
 +    return 0;
 +}
+diff --git a/runtime/tests/test_func_override.c b/runtime/tests/test_func_override.c
+index 3ad9a6a35a98728885bb885a967e1484c5efdd91..f3c25172839f398775f2b4d9c46d453e257f82ae 100644
+--- a/runtime/tests/test_func_override.c
++++ b/runtime/tests/test_func_override.c
+@@ -495,6 +495,45 @@ static void test_credit_policy(void)
+     CHECK(seenself, "get_ex must report FO_CREDIT_SELF");
+ }
+ 
++static int s_watch_calls;
++static int s_watch_handles;
++
++static int watch_fn(CPUState *cpu)
++{
++    (void)cpu;
++    s_watch_calls++;
++    return s_watch_handles;
++}
++
++static void test_watch(void)
++{
++    /* The one watched address is consulted before the overrides; a decline
++     * falls through to them; it stays until cleared, an escape reset keeps
++     * it. */
++    CPUState cpu;
++    memset(&cpu, 0, sizeof(cpu));
++    reset_all();
++    s_watch_calls = 0;
++    s_watch_handles = 0;
++
++    const uint32_t addr = 0x80004800u;
++    CHECK(func_override_add("t.watched", addr, impl_handles, 0) == FO_OK, "add watched");
++    func_override_install();
++    func_override_watch(addr, watch_fn);
++    CHECK(consult(&cpu, addr) == 1, "a declining watch leaves the override");
++    CHECK(s_watch_calls == 1 && s_impl_calls == 1, "watch then override, got %d %d",
++          s_watch_calls, s_impl_calls);
++    s_watch_handles = 1;
++    CHECK(consult(&cpu, 0x00004800u) == 1, "a handling watch handles (any segment)");
++    CHECK(s_watch_calls == 2 && s_impl_calls == 1, "the override is not consulted");
++    CHECK(consult(&cpu, 0x80004804u) == 0 && s_watch_calls == 2, "other addresses do not fire");
++    func_override_scheduler_escape_reset();
++    CHECK(consult(&cpu, addr) == 1 && s_watch_calls == 3, "an escape keeps the watch");
++    func_override_watch(0u, NULL);
++    s_watch_handles = 0;
++    CHECK(consult(&cpu, addr) == 1 && s_watch_calls == 3 && s_impl_calls == 2, "cleared");
++}
++
+ int main(void)
+ {
+     test_install_is_null_until_registered();
+@@ -508,6 +547,7 @@ int main(void)
+     test_package_reset_drops_only_package_entries();
+     test_get_ex_bounded_id_copy();
+     test_credit_policy();
++    test_watch();
+ 
+     if (g_fail) {
+         printf("func_override: FAILURES\n");
 diff --git a/runtime/tests/test_ws_reveal_edge.c b/runtime/tests/test_ws_reveal_edge.c
 index b265e5cf212c376265933ce4b4554e75bce34703..6523bda8bae31f91c132cabff68b38e7fcfba43f 100644
 --- a/runtime/tests/test_ws_reveal_edge.c

@@ -225,13 +225,15 @@ void ra_native_write_report(void)
             ", \"declined\": %" PRIu64 ", \"checked\": %" PRIu64 ", \"check_match\": %" PRIu64
             ", \"check_diverged\": %" PRIu64 ", \"check_declined\": %" PRIu64
             ", \"check_skipped\": %" PRIu64 ", \"calls_recorded\": %" PRIu64
-            ", \"check_abandoned\": %" PRIu64 ", \"check_dma_bytes\": %" PRIu64
+            ", \"check_abandoned\": %" PRIu64 ", \"check_switched\": %" PRIu64
+            ", \"check_dma_bytes\": %" PRIu64
             ", \"original_cycles\": {\"samples\": %" PRIu64 ", \"min\": %u, \"avg\": %.1f, \"max\": %u"
             ", \"self_avg\": %.1f}}%s\n",
             p->unit, (unsigned)p->address, p->name, p->decomp_source,
             s_enabled[i] ? "true" : "false", (unsigned)p->credit, s->calls, s->handled,
             s->declined, s->checked, s->check_match, s->check_diverged, s->check_declined,
-            s->check_skipped, s->calls_recorded, s->check_abandoned, s->check_dma_bytes,
+            s->check_skipped, s->calls_recorded, s->check_abandoned, s->check_switched,
+            s->check_dma_bytes,
             s->orig_cycles_samples, (unsigned)(s->orig_cycles_samples ? s->orig_cycles_min : 0u),
             avg, (unsigned)s->orig_cycles_max, self, i + 1 < RA_PORT_COUNT ? "," : "");
     }

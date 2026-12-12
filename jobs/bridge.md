@@ -1346,7 +1346,69 @@ decomp listings); build host tests 5 / 5.
 ### Open
 
 - A check that survives a thread switch inside the call (both
-  `0x80070ADC` and `0x8006A728` need it).
+  `0x80070ADC` and `0x8006A728` need it): RA51.
+- Main `0x800239EC` and menus `0x800624C4`: `$v0` at the return, called
+  through the libetc VSync handlers and the menus screen table.
+
+## RA51 - Checks across a guest thread switch (RA50 follow-up)
+
+Status: Review (2026-12-11).
+
+A check was dropped when the guest thread switched while the original was
+recorded (RA43): the framework's scheduler long-jumps past the checker's
+host frame, and the thread later comes back through the dispatcher. Menus
+`0x80070ADC` and `0x8006A728` switch in every call (their frame wait), so
+neither ever had a checked call.
+
+### Change
+
+- `callrec.c` keeps the open check in static state instead of on the host
+  stack, and closes it from two watched addresses:
+
+```mermaid
+flowchart TD
+  A[record the original] --> B[recorded callee]
+  B -->|returns| C[close the callee's record]
+  B -->|switches threads: host frames dropped| D[other threads run]
+  D -->|thread back at the call site, same $sp| C
+  C --> E[the original's code goes on]
+  E -->|next call| B
+  E -->|returns to the entry $ra| F[replay the port, compare, restore]
+```
+
+- The callee's effect is everything that changed until the thread came
+  back, the other threads' work included; the replay applies it as any
+  callee's effect. Interrupts taken meanwhile count as the callee's.
+- While the callee is switched out, other threads' calls run their
+  originals and start no check.
+- A switch in the original's own code, or a callee away for more than 256
+  scheduler escapes, still abandons the check (`check_abandoned`).
+- New count `check_switched` in `ra_native_report.json`: checks that
+  crossed a switch and were compared.
+- Framework patch: `func_override_watch(addr, fn)`, one watched address
+  consulted before the overrides at every dispatch. A normal return to a
+  call site is not dispatched, so a watch on a return address fires only
+  when the guest gets there through the dispatcher. It is never set unless
+  a check is recording. Tested in `test_func_override.c`.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (ending2: `80070ADC`; menus: `8006A728`) | 61 / 61 and 3 / 3 calls checked and matched, all across a switch; 0 abandoned |
+| the same with `RA_NATIVE_CHECK_FAULT=1` | 62 / 62 and 3 / 3 diverged (caught) |
+| all ports, the first 4,096 calls of each then every 50th (DEMO0, pause) | 656,760 checks over up to 43 ports, 0 diverged, 0 abandoned; DEMO0 in its recorded digest |
+| both bodies + defaults, checks off (DEMO0..2, race, menus, ending, ending2, ARENA, cards, pause) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped; `80070ADC` 251 calls, `8006A728` 3 |
+| the same with `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus) | DEMO0..2 in their recorded digests; both routes finished; every call at a resume point that did not really switch was forced and resumed (`80070ADC` 242 at each of six points, `8006A728` 21 over five); the real switches resumed at the others (242 at each of two, 3 at one) |
+
+Both bodies now meet the AGENTS.md acceptance rules (measured credits:
+`80070ADC` 556, `8006A728` 599 cycles); they stay opt-in until accepted.
+`8006A728` has few calls (three per menus tour). Host tests 5 / 5, tool
+tests 53, the framework's `test_func_override.c` (built alone) passes.
+
+### Open
+
+- Pin both bodies (`thunk_gen.py accept`) and run the post-pin set.
 - Main `0x800239EC` and menus `0x800624C4`: `$v0` at the return, called
   through the libetc VSync handlers and the menus screen table.
 
