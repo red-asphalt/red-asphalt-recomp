@@ -1200,7 +1200,7 @@ reasons go through calls via function pointers in library code (RA49).
 
 ## RA49 - Calls through function pointers in the register analysis (RA48 follow-up)
 
-Status: Review (2026-12-11).
+Status: Done (2026-12-12). User accepted.
 
 `decomp_asm.py` counted every `jalr` as a call to an unknown function:
 it reads every argument register and `$v0` and writes nothing. That
@@ -1272,7 +1272,7 @@ variable.
 
 ## RA50 - The GPU command queue and menus 0x80070ADC (RA49 follow-up)
 
-Status: Review (2026-12-11).
+Status: Done (2026-12-12). User accepted.
 
 RA49 left menus `0x80070ADC` blocked by one call through a pointer: the
 libgpu command executor `0x80036264` runs queued commands with
@@ -1352,7 +1352,7 @@ decomp listings); build host tests 5 / 5.
 
 ## RA51 - Checks across a guest thread switch (RA50 follow-up)
 
-Status: Review (2026-12-11).
+Status: Done (2026-12-12). User accepted.
 
 A check was dropped when the guest thread switched while the original was
 recorded (RA43): the framework's scheduler long-jumps past the checker's
