@@ -319,7 +319,8 @@ menus `0x80070ADC`, the item screen of the third difficulty's ending
 (`menu_tour.py --route ending2`): its frame wait switches guest threads
 inside every call, so it too is checked and accepted since RA51); RA52 main
 `0x800239EC`, the VSync callback (its `$v0` is dead at the one call that can
-reach it, the libetc VSync handler's `0x80032278`), opt-in. Race `0x8007DAF4` passes with tags
+reach it, the libetc VSync handler's `0x80032278`), checked on every call
+and accepted. Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
 file has one. Main

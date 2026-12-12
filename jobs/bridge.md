@@ -1504,7 +1504,17 @@ the BIOS, a pointer table at a fixed offset, the VSync callback itself).
   known. Needs the targets of `0x80072F0C`: the handlers of every button
   table a caller of `0x80072E4C` can pass (0, `D_80078884`, an entry of
   `D_80077944`), with a stride for the (mask, handler) records.
-- Pin `0x800239EC` (`thunk_gen.py accept`) and run the post-pin set.
+- Pin `0x800239EC` and run the post-pin set: done, see below.
+
+### Accepted (2026-12-12)
+
+`DecompMain800239EC` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 120 from the checks; on by default in Modernized.
+Post-pin runs, defaults only: DEMO0..2 in their recorded digests; race,
+menus, ending, ending2, ARENA, cards and pause finished; 0 declined,
+0 dropped; `800239EC` 114,825 calls. `RA_RESUME_FORCE=1` (DEMO0..2,
+ending2, menus): digests kept, every call forced and resumed at both
+points (77,265), 0 dropped.
 
 ## RA14 - Impure port validation
 

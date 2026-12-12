@@ -59,8 +59,8 @@
 # survive such a switch; 0x8006A728 and 0x80070ADC checked on every call
 # (credits 599 and 556 from those checks), both accepted. RA52: main
 # 0x800239EC (the VSync callback; its $v0 is dead at the one call that can
-# reach it, the libetc VSync handler's 0x80032278) in, opt-in until accepted;
-# checked on every call (measured credit 120).
+# reach it, the libetc VSync handler's 0x80032278) in; checked on every call
+# (credit 120 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -108,7 +108,8 @@ accepted = "53BF8BBA4E0CAA2C"
 [[body]]
 file = "main/main_800239EC.c"
 name = "DecompMain800239EC"
-credit = 0
+credit = 120
+accepted = "AA9AF33B859DF02E"
 
 [[body]]
 file = "main/main_80023EE0.c"

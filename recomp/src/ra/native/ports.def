@@ -126,7 +126,7 @@ RA_PORT(ra_dbody_main_80023264, 0x80023264u, "main", "DecompMain80023264",
         "decomp/src_nonmatching/main/main_80023264.c", 16u, RA_PORT_PURE, 0x8u,
         0x3C048009u, 0x84843F08u)
 RA_PORT(ra_dbody_main_800239EC, 0x800239ECu, "main", "DecompMain800239EC",
-        "decomp/src_nonmatching/main/main_800239EC.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x18u,
+        "decomp/src_nonmatching/main/main_800239EC.c", 120u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x18u,
         0x27BDFFE8u, 0xAFBF0010u)
 RA_PORT(ra_dbody_main_80023EE0, 0x80023EE0u, "main", "DecompFileFind",
         "decomp/src_nonmatching/main/main_80023EE0.c", 290u, RA_PORT_CALLS, 0x40u,
