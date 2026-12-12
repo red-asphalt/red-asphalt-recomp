@@ -223,6 +223,25 @@ class Synthetic(unittest.TestCase):
         self.assertFalse(P.v0_dead_after_calls(self.F))
         self.assertFalse(P.v0_dead_after_calls(self.F, data_text=f".word func_{self.F:08X}"))
 
+    def test_v0_returned_to_a_caller(self):
+        # RA54: G returns what F left in $v0, so G's callers decide
+        H = 0x80010200
+        tail = [jal(self.F), NOP, JR_RA, NOP]
+        P = self.program({
+            self.F: [addiu(V0, ZERO, 3), JR_RA, NOP],
+            self.G: tail,
+            H: [jal(self.G), NOP, addu(A0, V0, ZERO), JR_RA, NOP],         # reads it
+        })
+        self.assertFalse(P.v0_dead_after_calls(self.F))
+        self.assertFalse(P.v0_dead_after_calls(self.F, outer=lambda a: False))
+        self.assertTrue(P.v0_dead_after_calls(self.F, outer=lambda a: True))
+        P = self.program({
+            self.F: [addiu(V0, ZERO, 3), JR_RA, NOP],
+            self.G: tail,
+            H: [jal(self.G), NOP, addiu(V0, ZERO, 0), JR_RA, NOP],         # writes it first
+        })
+        self.assertTrue(P.v0_dead_after_calls(self.F))
+
 
 def lw(rt, base, imm, ops=""):
     return ((0x23 << 26) | (base << 21) | (rt << 16) | (imm & 0xFFFF), "lw", ops)
@@ -501,6 +520,38 @@ class Callbacks(unittest.TestCase):
         self.assertIsNone(P.calls_of(self.F))
         self.assertIn("no object", P.calls_why)
 
+    def test_record_field(self):
+        # RA54: a pointer plus an index that is a multiple of the record size
+        # (8) stays on its field: F sits at +4 of each record, so a call
+        # through +0 is not one of F's, a call through +4 is
+        def prog(field):
+            P = self.program({
+                self.F: [JR_RA, NOP],
+                self.X: [JR_RA, NOP],
+                self.K: [((A0 << 16) | (V0 << 11) | (3 << 6), "sll", "$v0, $a0, 3"),
+                         (lui(V1, 0x8001), "lui", f"$v1, %hi(D_{self.TAB:08X})"),
+                         (addiu(V1, V1, self.TAB & 0xFFFF), "addiu", f"$v1, $v1, %lo(D_{self.TAB:08X})"),
+                         addu(V0, V0, V1), lw(V0, V0, field, f"$v0, 0x{field:X}($v0)"), NOP,
+                         jalr(V0), NOP, JR_RA, NOP],
+            })
+            self.data(P, {self.TAB: [f"func_{self.X:08X}", f"func_{self.F:08X}"] * 2})
+            return P
+        self.assertEqual(prog(0).calls_of(self.F), [])
+        self.assertEqual([(f, fl.ins[j].addr) for f, fl, j in prog(4).calls_of(self.F)],
+                         [(self.K, self.K + 0x18)])
+
+    def test_offset_classes(self):
+        # RA54: an offset is exact, unknown (None) or a class modulo m
+        self.assertEqual(da._off_index(0x18, 0x14), (0x14, 4))
+        self.assertEqual(da._off_index((0x14, 4), 0xC), (4, 0))
+        self.assertIsNone(da._off_index(8, 1))
+        self.assertEqual(da._off_index(8, 0), 8)
+        self.assertEqual(da._off_add((0x14, 4), 0x10), (0x14, 0))
+        self.assertTrue(da._off_meets(0x68, (0x14, 4)))
+        self.assertFalse(da._off_meets(0x68, (0x14, 8)))
+        self.assertTrue(da._off_meets((0xC, 8), (4, 0)))
+        self.assertFalse(da._off_meets((0xC, 8), (8, 1)))
+
     def test_short_words(self):
         # RA54: a word written as two .short lines (low half first)
         text = ("    /* 0 80010820 */ .short 0x0000\n    /* 0 80010822 */ .short 0x8001\n"
@@ -735,15 +786,36 @@ class Decomp(unittest.TestCase):
     def test_descriptor_words_in_halves(self):
         # RA54: the race spawn descriptors write their function words as two
         # .short lines; race 0x80061E54 and 0x800622F4 are held there (field
-        # +4 of descriptors 1 and 5 of D_8008659C), and the walk now stops at
-        # the store of field +8 into the allocated object (0x80061434)
+        # +4 of descriptors 1 and 5 of D_8008659C). Field +4 is called only at
+        # 0x80061490 (the setter's last call, whose caller 0x80061210 writes
+        # $v0 at once); field +8, stored in the object, is another field
         P = tg.program("race")
         P._scan()
         self.assertEqual(P._held[0x80061E54], {0x800865B4})
         self.assertEqual(P._held[0x800622F4], {0x80086604})
         self.assertEqual(P.word_at(0x80086604), 0x800622F4)
-        self.assertIsNone(P.calls_of(0x800622F4))
-        self.assertIn("0x80061434", P.calls_why)
+        for t in (0x80061E54, 0x800622F4):
+            sites = P.calls_of(t)
+            self.assertEqual([(f, fl.ins[j].addr) for f, fl, j in sites], [(0x80061384, 0x80061490)], hex(t))
+            self.assertTrue(tg.v0_dead(tg.Body(DECOMP / "src_nonmatching" / "race" / f"race_{t:08X}.c")), hex(t))
+
+    def test_descriptor_objects(self):
+        # RA54: the declared objects have the shape OBJECTS says: types 0-9
+        # in 0x14-byte records from D_8008659C, types 10-36 in 12-byte ones
+        # from D_800865E4, each with an init function at +4 and an update
+        # function at +8; nothing past the last record has one
+        P = tg.program("race")
+        fn = set(P.funcs)
+        for label, (lo, hi), size, first in ((0x8008659C, (0x8008659C, 0x80086664), 0x14, 0),
+                                             (0x800865E4, (0x8008665C, 0x800867A0), 0xC, 10)):
+            self.assertEqual(da.OBJECTS[label], (lo, hi))
+            self.assertEqual(label + first * size, lo)
+            n = 10 if size == 0x14 else (hi - lo) // size
+            self.assertEqual(lo + n * size, hi)
+            for k in range(n):
+                self.assertIn(P.word_at(lo + k * size + 4), fn, hex(lo + k * size))
+                self.assertIn(P.word_at(lo + k * size + 8), fn, hex(lo + k * size))
+        self.assertFalse(P.word_at(0x800867A0 + 4) in fn and P.word_at(0x800867A0 + 8) in fn)
 
     def test_gpu_queue_and_the_item_screen(self):
         # RA49 / RA50: the libgpu driver table entry +8 (the enqueue

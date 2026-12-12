@@ -1595,52 +1595,84 @@ kept, every resume site of every port came back, 0 declined;
 
 ## RA54 - Race spawn descriptors: $v0 of their init functions (RA53 follow-up)
 
-Status: In progress (2026-12-12).
+Status: Review (2026-12-13).
 
 `thunk_gen.py report` after RA53: 54 of 80 wired; of the 26 refused, 12
 have no modeled memory (decomp side), and the largest group the tools can
 take is three race bodies refused only for `$v0` at their return
 (`0x80060938`, `0x80061E54`, `0x800622F4`).
 
+Acceptance: `0x80061E54` and `0x800622F4` accepted by the tool through a
+sound model of the table that holds them, with every rule of AGENTS.md for
+decomp body ports met.
+
 ### Findings
 
 - `0x80060938` has no reference in the listings and no call in any
   coverage run: nothing to gain.
 - `0x80061E54` and `0x800622F4` are init functions of the race spawn
-  descriptors: field +4 of descriptors 1 and 5 of `D_8008659C` (ten
-  descriptors of 0x14 bytes, indexed by type below 10 at `0x800613B8`).
-  The listing writes their function words as two `.short` lines each, so
-  the tools did not see the addresses at all (no reference: the `$v0`
-  check refused them, which was safe, but the other analyses took them
-  for functions whose address is never taken).
-- The setter `0x80061384` calls field +4 at once (`jalr 0x80061490`; its
-  `$v0` is then written by its caller at `0x8006134C`) and stores field
-  +8 into the object `func_80027144` allocates (`sw 0x18($a3)` at
-  `0x80061434`), which the object update calls later.
-- The listing's `dlabel D_800865E4` splits `D_8008659C` after its fourth
-  descriptor; descriptor 5 is read through `D_8008659C`. The `calls_of`
-  assumption that an access through a label stays inside its `dlabel`
-  block does not hold for this table.
+  descriptors (field +4 of types 1 and 5). Types 0-9 index ten 0x14-byte
+  records from `D_8008659C`; types 10-36 index 12-byte records from
+  `D_800865E4`, which is type 0's place in that layout, so type 10's record
+  is at `0x8008665C` (its first 8 bytes are the last 8 of type 9's).
+  Each record has an init function at +4 and an update function at +8
+  (type 1's is `0x80062078`, the wired `DecompFxPartsUpdate`).
+- The listing writes the function words as two `.short` lines each, so
+  the tools did not see the addresses at all (the `$v0` check refused the
+  two, which was safe, but the other analyses took them for functions
+  whose address is never taken).
+- The setter `0x80061384` calls field +4 at once (`jalr 0x80061490`, its
+  last call: the init function's `$v0` is the setter's result, and its
+  only caller `0x80061210` writes `$v0` at `0x8006134C`) and stores field
+  +8 into the object `func_80027144` allocates (`sw` at `0x80061434`).
+- The listing's `dlabel D_800865E4` splits type 3's record; type 5's is
+  read through `D_8008659C` across the split.
+- Found on the way: `v0_dead_after_calls` took `$v0` as dead at a
+  caller's return, so a call whose `$v0` the caller returns as its own
+  result was not followed to the caller's callers. No accepted body
+  depended on it (report unchanged by the fix).
 
-### Change so far
+### Change
 
 - `decomp_asm.short_words`: a word written as two `.short` lines (low half
   at a word-aligned address). `Program._scan` records a function held this
   way, `word_at` reads it, and `thunk_gen.data_words` lists it.
 - `calls_of`: only word loads and stores (`lwl` / `lw` / `lwr`, `swl` /
-  `sw` / `swr`) move an address; a byte or halfword cannot hold one (one
-  formed from halves needs a shift or an or, which already ends a path).
-- Report unchanged (one refusal's first reason now reads differently);
-  generated outputs unchanged. Tool tests 64 (three new).
-- Now refused at `0x80061434`: stored where no object is found.
+  `sw` / `swr`) move an address; a byte or halfword cannot hold one.
+- Offsets into an object are exact, unknown, or a class modulo m: a
+  pointer plus an index that is a multiple of m keeps its offset modulo m.
+  The factor comes from the index's definitions (constants, shifts, and
+  additions or subtractions of one value defined once per call); a base
+  and its index are paired branch by branch (the index's definitions on
+  the paths from the base's), since the setter takes `D_8008659C` with
+  20 x type on one branch and `D_800865E4` with 12 x type on the other. A
+  load through field +8 then does not read what field +4 holds.
+- `OBJECTS`: data objects the `dlabel`s split, by the label code forms
+  pointers from (`D_8008659C` -> its ten records, `D_800865E4` -> types
+  10-36, the label before its object). An address inside two declared
+  objects (the 8 shared bytes) is held in both. A test checks the shape:
+  every record has functions at +4 and +8, and the word past the last does
+  not.
+- `v0_dead_after_calls`: where the call's `$v0` can reach the caller's own
+  return (liveness with `$v0` live there), the caller's callers are asked
+  the same way; `thunk_gen.v0_dead` asks every program that can call that
+  caller (a race caller of a main function included). A function nothing
+  names has no reader.
+- Report 54 -> 56 of 80 (only `0x80061E54` and `0x800622F4` changed).
+  Tool tests 68 (four new: the tail case, a record field, offset classes,
+  the descriptor shape).
+- Wired opt-in: `DecompRace80061E54` (5 call sites, not resumable) and
+  `DecompRace800622F4` (pure).
 
-### Open
+### Results
 
-- A model of the descriptors: `D_8008659C` as ten 0x14-byte entries
-  (across the `D_800865E4` split); field +4 called at `0x80061490`;
-  field +8 stored to the object's +0x18 and the `jalr` sites of the
-  object update that call it. With it, `0x80061E54` / `0x800622F4` can
-  be checked for `$v0` at those sites.
+| Run | Result |
+| --- | --- |
+| both, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race) | `80061E54` 306 / 306 matched, `800622F4` 732 / 732; demo digests kept; self_avg 323 and 600 |
+| fault controls 1 and 3 (DEMO0) | every check diverged (98 / 98, 238 / 238) |
+| `all` plus both, `RA_NATIVE_CHECK=50` (DEMO0, scripted race) | 44 ports, 257,739 checks, 0 diverged, 0 abandoned; DEMO0 digest kept. The two were not reached: their caller `80061210` (420 calls) is inside the first 4096 checked calls, and a port being recorded runs its callees as the originals |
+| `all` plus both, `RA_RESUME_FORCE=1` (DEMO0..2) | digests kept, 0 declined, 0 dropped; the two run inside the native `80061210` (252 and 459 calls) |
+| `all` plus both, checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip) | digests kept; every route finished; 0 declined, 0 dropped |
 
 ## RA14 - Impure port validation
 

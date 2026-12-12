@@ -15,6 +15,7 @@ The listings (decomp/asm/<unit>/**/*.s) give every instruction as
                         entry or from the previous call's return
 """
 import bisect
+import math
 import re
 from pathlib import Path
 
@@ -88,6 +89,17 @@ STORES = (0x28, 0x29, 0x2A, 0x2B, 0x2E)
 # halves would take a shift or an or, which ends a path in calls_of)
 WORD_LOADS = (0x22, 0x23, 0x26)
 WORD_STORES = (0x2A, 0x2B, 0x2E)
+# RA54: data objects the listing's dlabels split, by the label code forms
+# pointers from: label -> (start, end). A pointer formed from the label is
+# into that object even when the label lies outside it (a base for indexes
+# that start past zero); an address inside a declared object belongs to it
+# (one inside two of them to both). The race spawn descriptors: types 0-9
+# index ten 0x14-byte records from D_8008659C (0x800613B8; the listing's
+# D_800865E4 splits them), types 10-36 index 12-byte records from
+# D_800865E4, type 10's at 0x8008665C (its first 8 bytes are the last 8 of
+# type 9's). Each record holds an init function at +4 and an update
+# function at +8 (the tests check the shape).
+OBJECTS = {0x8008659C: (0x8008659C, 0x80086664), 0x800865E4: (0x8008665C, 0x800867A0)}
 
 
 def format_args(s: str) -> int:
@@ -1224,11 +1236,13 @@ class Program:
         self._writes[target] = r
         return r
 
-    def liveness(self, a, _stack=None):
+    def liveness(self, a, _stack=None, ret=frozenset()):
         """Tracked registers live before each instruction of function a. A
         call reads what its callee reads and kills what its callee writes on
         every path (callee_writes); a register the callee may leave as it
-        found it stays live through the call."""
+        found it stays live through the call. `ret`: the registers live at
+        the return (RA54: {$v0} asks whether a value reaches it; a jump out
+        of the function, which may leave them, keeps them live too)."""
         stack = _stack if _stack is not None else (a,)
         fl = self.flow(a)
         ins = fl.ins
@@ -1242,13 +1256,13 @@ class Program:
                 if k in unknown:
                     out = ALL_TRACKED
                 elif k in exits:
-                    out = frozenset()
+                    out = ret
                 else:
                     out = frozenset()
                     for s in fl.succ[k]:
                         out |= live[s]
                     if fl.outside[k] is not None:
-                        out |= self.callee_live(fl.outside[k], stack)
+                        out |= self.callee_live(fl.outside[k], stack) | ret
                     c = fl.call_before(k)
                     if c is not None:
                         t = branch_target(ins[c])
@@ -1418,7 +1432,10 @@ class Program:
         """The data object holding address a (RA52): its dlabel block, else
         from the nearest named address at or below a up to the next one. An
         access through a pointer formed from a label is taken to stay inside
-        that object."""
+        that object. A declared object (OBJECTS) holding a comes first."""
+        for lo, hi in OBJECTS.values():
+            if lo <= a < hi:
+                return (lo, hi)
         self._names()
         blk = self._blocks()
         k = bisect.bisect_right(blk, (a, 0xFFFFFFFF)) - 1
@@ -1435,6 +1452,12 @@ class Program:
                 lo = b1
         return (lo, hi)
 
+    def objects_at(self, a):
+        """Every object holding address a: the declared ones (OBJECTS) that
+        do, else region(a)."""
+        out = [o for o in OBJECTS.values() if o[0] <= a < o[1]]
+        return out or [self.region(a)]
+
     def _sym_at(self, i):
         """(object, offset) a load, store or address load names (%lo /
         %gp_rel of a label plus its offset), else None."""
@@ -1446,6 +1469,9 @@ class Program:
             a = int(m2.group(1), 16)
         else:
             a = (int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0)) & 0xFFFFFFFF
+            if int(m.group(3), 16) in OBJECTS:          # RA54: the label's own object
+                reg = OBJECTS[int(m.group(3), 16)]
+                return reg, a - reg[0]
         reg = self.region(a)
         return reg, a - reg[0]
 
@@ -1563,23 +1589,23 @@ class Program:
 
         def ptr(reg, off):
             lo, hi = reg
-            if off is not None and not 0 <= off < hi - lo:
+            if isinstance(off, int) and not _object_low(reg) <= off < hi - lo:
                 off = None                      # past the object: an index
             return ("p", reg, off)
 
         def lookup(reg, off):
             h = held.get(reg, {})
-            if off is not None and not 0 <= off < reg[1] - reg[0]:
+            if isinstance(off, int) and not 0 <= off < reg[1] - reg[0]:
                 off = None
             if off is None:
                 return frozenset().union(*h.values()) if h else frozenset()
-            return h.get(off, frozenset()) | h.get(None, frozenset())
+            return frozenset().union(*(v for o, v in h.items() if _off_meets(o, off)))
 
         def hold(reg, off, atoms):
             if not atoms:
                 return
             h = held.setdefault(reg, {})
-            if off is not None and not 0 <= off < reg[1] - reg[0]:
+            if isinstance(off, int) and not 0 <= off < reg[1] - reg[0]:
                 off = None
             old = h.get(off, frozenset())
             if old | atoms == old:
@@ -1596,7 +1622,7 @@ class Program:
                 return
             watched[reg] = set()
             lo, hi = reg
-            for a in [a for a in names if lo <= a < hi]:
+            for a in [a for a in names if lo <= a < hi or OBJECTS.get(a) == reg]:
                 for i in names[a]:
                     if not self.reachable(i.addr):
                         continue
@@ -1608,8 +1634,8 @@ class Program:
                         touch(f)
             for a in [a for a in self._held if lo <= a < hi]:
                 for h in self._held[a]:
-                    hr = self.region(h)
-                    hold(hr, h - hr[0], frozenset({ptr(reg, a - lo)}))
+                    for hr in self.objects_at(h):
+                        hold(hr, h - hr[0], frozenset({ptr(reg, a - lo)}))
 
         for i in names.get(target, []):         # the target's own address
             if i.op == 15 or not self.reachable(i.addr):
@@ -1618,8 +1644,8 @@ class Program:
                 return self._no(f"0x{i.addr:08X} forms its address other than by an addiu")
             touch(self.func_start(i.addr))
         for h in self._held.get(target, ()):
-            hr = self.region(h)
-            hold(hr, h - hr[0], frozenset({FN}))
+            for hr in self.objects_at(h):
+                hold(hr, h - hr[0], frozenset({FN}))
 
         def value(f, o, r):
             toks = taint.get((f, r))
@@ -1697,7 +1723,7 @@ class Program:
                         bv = val.get(i.rs, frozenset())
                         if FN in bv:
                             return self._no(f"0x{i.addr:08X}: a store through it")
-                        bases = {(a[1], None if a[2] is None else a[2] + imm(i)) for a in bv}
+                        bases = {(a[1], _off_add(a[2], imm(i))) for a in bv}
                         if not bases:
                             bases = self._base_ptrs(fl, k, i.rs, imm(i))
                     if not bases:
@@ -1710,12 +1736,12 @@ class Program:
                         continue                        # RA54: a byte or halfword is no address
                     for a in val.get(i.rs, ()):
                         if a != FN:
-                            add(f, i.rt, ("def", k), lookup(a[1], None if a[2] is None else a[2] + imm(i)))
+                            add(f, i.rt, ("def", k), lookup(a[1], _off_add(a[2], imm(i))))
                     continue
                 d = uses_defs(i)[1]
                 if op == 9 or (op == 13 and imm(i) == 0):      # addiu / a copy by ori
                     c = imm(i) if op == 9 else 0
-                    out = frozenset(a if a == FN else ptr(a[1], None if a[2] is None else a[2] + c)
+                    out = frozenset(a if a == FN else ptr(a[1], _off_add(a[2], c))
                                     for a in val.get(i.rs, ()))
                     for r in d:
                         add(f, r, ("def", k), out)
@@ -1723,9 +1749,14 @@ class Program:
                 if op == 0 and i.funct in (0x21, 0x23, 0x25) and (i.funct != 0x25 or 0 in (i.rs, i.rt)):
                     if 0 in (i.rs, i.rt):
                         out = val.get(i.rs or i.rt, frozenset())
-                    else:                               # pointer plus an index
-                        out = frozenset(a if a == FN else ptr(a[1], None)
-                                        for r in (i.rs, i.rt) for a in val.get(r, ()))
+                    else:                               # pointer plus an index: the offset
+                        out = set()                     # stays in its class modulo the index's
+                        for r, x in ((i.rs, i.rt), (i.rt, i.rs)):   # factor (RA54), paired
+                            toks = taint.get((f, r), {})            # path by path
+                            for tok in call_origins(fl, k, r) & toks.keys():
+                                sc = self._scale_on(fl, k, x, tok) if i.funct != 0x23 or r == i.rs else 1
+                                out |= {a if a == FN else ptr(a[1], _off_index(a[2], sc)) for a in toks[tok]}
+                        out = frozenset(out)
                     for r in d:
                         add(f, r, ("def", k), out)
                     continue
@@ -1788,6 +1819,93 @@ class Program:
                                 add(a, 2, ("call", j), v)
         return [(f, flows[f], k) for f, k in sorted(sites)]
 
+    def _scale_on(self, fl, k, x, tok):
+        """RA54: a factor of index register x where index k adds it to a
+        pointer that came from origin tok (x's origins on the paths through
+        tok's definition, so each branch pairs its own base and index): 0
+        when x is zero, 1 when nothing is known."""
+        if x == 0:
+            return 0
+        o = self._origins_from(fl, tok[1], k, x) if tok[0] == "def" else call_origins(fl, k, x)
+        return self._lin_set(fl, o, x, 8)[1]
+
+    @staticmethod
+    def _origins_from(fl, d, k, r):
+        """call_origins of r at index k over the paths from index d: the
+        search goes back only through instructions reached from d, and
+        past d takes r's origins before d."""
+        reach, work = set(), [d]
+        while work:
+            for n in fl.succ[work.pop()]:
+                if n not in reach:
+                    reach.add(n)
+                    work.append(n)
+        out, seen, work = set(), set(), [k]
+        while work:
+            q = work.pop()
+            for p in fl.preds[q]:
+                if p in seen or (p != d and p not in reach):
+                    continue
+                seen.add(p)
+                if p > 0 and p + 1 == q and (is_jal(fl.ins[p - 1]) or
+                                             (fl.ins[p - 1].op == 0 and fl.ins[p - 1].funct == 9)):
+                    out.add(("call", p - 1))
+                    continue
+                if r in uses_defs(fl.ins[p])[1]:
+                    out.add(("def", p))
+                    continue
+                if p == d:
+                    out |= call_origins(fl, d, r)
+                    continue
+                work.append(p)
+        return out
+
+    def _lin_set(self, fl, o, r, depth):
+        """(var, c) for register r with origins o: its value is c times the
+        value var (one origin's value, the same wherever it is read), or a
+        multiple of c when var is None (c 0: zero)."""
+        if len(o) != 1:
+            return (None, math.gcd(*[self._lin(fl, x, r, depth)[1] for x in o])) if o else (None, 1)
+        return self._lin(fl, next(iter(o)), r, depth)
+
+    def _lin(self, fl, o, r, depth):
+        if depth <= 0:
+            return (None, 1)
+        kind, p = o
+        if kind == "def":
+            i = fl.ins[p]
+            c0 = _int_const(i)
+            if c0 is not None:
+                return (None, abs(c0))
+            if i.op == 0 and i.funct == 0:                      # sll
+                v, c = self._lin_set(fl, call_origins(fl, p, i.rt), i.rt, depth - 1)
+                return (v, c << ((i.word >> 6) & 31))
+            if i.op == 0 and i.funct in (0x21, 0x23):           # addu / subu
+                if 0 in (i.rs, i.rt):
+                    x = i.rs or i.rt
+                    return self._lin_set(fl, call_origins(fl, p, x), x, depth - 1)
+                v1, c1 = self._lin_set(fl, call_origins(fl, p, i.rs), i.rs, depth - 1)
+                v2, c2 = self._lin_set(fl, call_origins(fl, p, i.rt), i.rt, depth - 1)
+                if v1 is not None and v1 == v2:
+                    return (v1, abs(c1 + c2 if i.funct == 0x21 else c1 - c2))
+                return (None, math.gcd(c1, c2))
+        if kind == "entry" or not self._on_cycle(fl, p):
+            return ((o, r), 1)              # one value per call of the function
+        return (None, 1)
+
+    @staticmethod
+    def _on_cycle(fl, p):
+        """True when index p can run again before the function returns."""
+        seen, work = set(), list(fl.succ[p])
+        while work:
+            n = work.pop()
+            if n == p:
+                return True
+            if n not in seen:
+                seen.add(n)
+                work.extend(fl.succ[n])
+        return False
+
     def references(self, target):
         """(callers' jal indices as (function, index), other references):
         every jal to target, and the count of any other instruction naming
@@ -1802,7 +1920,7 @@ class Program:
                     other += 1
         return jals, other
 
-    def v0_dead_after_calls(self, target, data_text=""):
+    def v0_dead_after_calls(self, target, data_text="", outer=None, _seen=()):
         """True when no caller can read the function's $v0: every jal to it
         is followed by code that writes $v0 before reading it, and so is
         every jalr that can call it when its address is taken (calls_of,
@@ -1823,17 +1941,65 @@ class Program:
                 return False
         if not jals and not sites:
             return False
-        for a, k in jals:
+        for a, k in [(a, k) for a, k in jals] + [(a, j) for a, _, j in sites]:
             live = self.liveness(a)
             after = live[k + 2] if k + 2 < len(live) else frozenset()
             if 2 in after:
                 return False
-        for a, fl, j in sites:
-            live = self.liveness(a)
-            after = live[j + 2] if j + 2 < len(live) else frozenset()
-            if 2 in after:
-                return False
+            ret = self.liveness(a, ret=frozenset({2}))
+            if k + 2 >= len(ret) or 2 in ret[k + 2]:
+                # RA54: the value may reach the caller's own return, so the
+                # caller's callers must not read it either: `outer` gives
+                # that verdict for a (thunk_gen asks every program that can
+                # call it), else this program is asked; None (nothing names
+                # a) is no reader
+                if a in _seen + (target,):
+                    return False
+                v = outer(a) if outer else self.v0_dead_after_calls(a, data_text, None, _seen + (target,))
+                if v is False:
+                    return False
         return True
+
+
+# ---- RA54: offsets into an object ------------------------------------------
+# An offset is an int, None (unknown) or (m, r): any offset congruent to r
+# modulo m (a pointer plus an index that is a multiple of m).
+def _object_low(reg):
+    """The lowest offset a pointer into object reg may start at: negative
+    when a declared label lies before its object (OBJECTS)."""
+    return min([0] + [lab - reg[0] for lab, o in OBJECTS.items() if o == reg])
+
+
+def _off_add(off, c):
+    """off plus a constant c."""
+    if off is None:
+        return None
+    if isinstance(off, int):
+        return off + c
+    return (off[0], (off[1] + c) % off[0])
+
+
+def _off_index(off, sc):
+    """off plus an index that is a multiple of sc (0: the index is zero; 1:
+    nothing known)."""
+    if sc == 0 or off is None:
+        return off
+    m, r = (sc, off % sc) if isinstance(off, int) else (math.gcd(off[0], sc), off[1] % math.gcd(off[0], sc))
+    return (m, r) if m > 1 else None
+
+
+def _off_meets(a, b):
+    """True when offsets a and b (b not None) may be the same word."""
+    if a is None:
+        return True
+    if isinstance(a, int) and isinstance(b, int):
+        return a == b
+    if isinstance(a, int):
+        return a % b[0] == b[1]
+    if isinstance(b, int):
+        return b % a[0] == a[1]
+    g = math.gcd(a[0], b[0])
+    return a[1] % g == b[1] % g
 
 
 # ---- a body's call sites ----------------------------------------------------

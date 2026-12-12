@@ -279,12 +279,26 @@ def v0_dead(b):
     callers and, when its address is taken, the jalr sites its address can
     reach, RA52; a program with no reference to it is no evidence either
     way, but at least one must have a caller)."""
-    data, found = data_words(), False
-    for u in CALLERS[b.unit]:
-        r = program(u).v0_dead_after_calls(b.addr, data)
+    return _v0_dead_fn(b.unit, b.addr, ()) is True
+
+
+def _v0_dead_fn(unit, addr, seen):
+    """v0_dead for function addr of unit: True, False, or None when no
+    program names it. Where a caller returns the value as its own result,
+    that caller's callers are asked the same way (RA54)."""
+    data, found = data_words(), None
+    for u in CALLERS[unit]:
+        P = program(u)
+
+        def outer(a, P=P):
+            if a in seen + (addr,):
+                return False
+            return _v0_dead_fn(P.unit_of[a], a, seen + (addr,))
+        r = P.v0_dead_after_calls(addr, data, outer)
         if r is False:
             return False
-        found |= r is True
+        if r is True:
+            found = True
     return found
 
 

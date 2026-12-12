@@ -65,6 +65,9 @@
 # button dispatcher's 0x80072F0C, whose targets KEY_TABLES gives; $v0 dead
 # there; reached by menu_tour.py --route equip) in; checked on every call
 # (credit 83 from those checks), accepted.
+# RA54: race 0x80061E54 and 0x800622F4 (spawn descriptor init functions, held
+# in D_8008659C as .short halves; called only at the setter's 0x80061490,
+# whose $v0 its caller 0x80061210 writes) in, opt-in until accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -242,10 +245,20 @@ credit = 90
 accepted = "BCEA76250AF984B9"
 
 [[body]]
+file = "race/race_80061E54.c"
+name = "DecompRace80061E54"
+credit = 0
+
+[[body]]
 file = "race/race_80062078.c"
 name = "DecompFxPartsUpdate"
 credit = 198
 accepted = "FC7264A019AA7059"
+
+[[body]]
+file = "race/race_800622F4.c"
+name = "DecompRace800622F4"
+credit = 0
 
 [[body]]
 file = "race/race_8006442C.c"

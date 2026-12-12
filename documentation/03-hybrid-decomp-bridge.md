@@ -210,6 +210,14 @@ address and word, symbol names in the operands). For a body it works out:
   access through a pointer formed from a label stays inside that object
   (its `dlabel` block, or up to the next named address); `$v1` never holds
   a result that is an address; a BIOS call returns its result in `$v0`.
+  RA54: a function word the listing writes as two `.short` lines is read
+  as one; only word loads and stores move an address; a pointer plus an
+  index that is a multiple of m (shifts, additions and subtractions of one
+  value, paired with its base branch by branch) keeps its offset modulo m,
+  so a call through one field of a record table does not reach the
+  functions held in another field; objects the `dlabel`s split are declared
+  (`OBJECTS`: the race spawn descriptors). Where a call's `$v0` can reach
+  the caller's own return, the caller's callers are asked the same way.
   The port is then `RA_PORT_V0_DEAD` and the checks skip `$v0`.
 - Pointers: a callee's pointer parameter gets the exact guest address back
   (`PSX_PTR` ring); a pointer result becomes a host pointer the body turns
@@ -332,7 +340,10 @@ inside every call, so it too is checked and accepted since RA51); RA52 main
 reach it, the libetc VSync handler's `0x80032278`), checked on every call
 and accepted; RA53 menus `0x800624C4`, the EQUIPMENT screen's Cross handler
 (called by the button dispatcher's `0x80072F0C`, whose targets `KEY_TABLES`
-gives; `menu_tour.py --route equip`), checked on every call and accepted.
+gives; `menu_tour.py --route equip`), checked on every call and accepted;
+RA54 race `0x80061E54` and `0x800622F4`, the init functions of race spawn
+descriptors 1 and 5 (called only at the setter's `0x80061490`, whose `$v0`
+its caller writes), opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
