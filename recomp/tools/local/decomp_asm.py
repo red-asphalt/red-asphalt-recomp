@@ -83,6 +83,11 @@ KEY_TABLES = {0x80072F0C: (0x80072E4C, 6, 8, 4), 0x80072FB0: (0x80072E4C, 7, 8, 
 SAVED = frozenset({16, 17, 18, 19, 20, 21, 22, 23, 30})
 CALLER_SAVED = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25})
 STORES = (0x28, 0x29, 0x2A, 0x2B, 0x2E)
+# RA54: the loads and stores that can move a whole address (lwl / lw / lwr,
+# swl / sw / swr); a byte or halfword cannot hold one (an address formed from
+# halves would take a shift or an or, which ends a path in calls_of)
+WORD_LOADS = (0x22, 0x23, 0x26)
+WORD_STORES = (0x2A, 0x2B, 0x2E)
 
 
 def format_args(s: str) -> int:
@@ -123,6 +128,17 @@ class Insn:
 
 def listing_word(h: str) -> int:
     return int(h[6:8] + h[4:6] + h[2:4] + h[0:2], 16)
+
+
+SHORT = re.compile(r"^\s*/\*\s*[0-9A-F]+ ([0-9A-F]{8}) \*/\s*\.short\s+(0x[0-9A-Fa-f]+|\d+)\s*$", re.M)
+
+
+def short_words(text):
+    """RA54: the words a listing writes as two `.short` lines (low half at a
+    word-aligned address, high half after it): [(address, word)]."""
+    half = {int(m.group(1), 16): int(m.group(2), 0) & 0xFFFF for m in SHORT.finditer(text)}
+    return [(a, v | half[a + 2] << 16) for a, v in sorted(half.items())
+            if a % 4 == 0 and a + 2 in half]
 
 
 def load_unit(asm_root: Path, unit: str):
@@ -310,8 +326,11 @@ class Program:
             self._words = {}
             for u in self._units:
                 for f in sorted((self._root / u).rglob("*.s")):
-                    for m in INSN.finditer(f.read_text(encoding="utf-8", errors="replace")):
+                    text = f.read_text(encoding="utf-8", errors="replace")
+                    for m in INSN.finditer(text):
                         self._words.setdefault(int(m.group(1), 16), listing_word(m.group(2)))
+                    for h, w in short_words(text):    # RA54
+                        self._words.setdefault(h, w)
         return self._words.get(addr)
 
     # ---- RA49: calls through a pointer ------------------------------------
@@ -382,6 +401,10 @@ class Program:
                                          text):
                         self._named.add(int(m.group(2), 16))
                         self._held.setdefault(int(m.group(2), 16), set()).add(int(m.group(1), 16))
+                    for h, w in short_words(text):    # RA54: a function's address as two halves
+                        if w in self.funcs:
+                            self._named.add(w)
+                            self._held.setdefault(w, set()).add(h)
 
     def referenced(self, a):
         """True when anything in the listings can reach function a: a jal,
@@ -1636,10 +1659,10 @@ class Program:
                         add(f, i.rt, ("def", k), frozenset({FN}))
                     elif reg in watched:
                         add(f, i.rt, ("def", k), frozenset({ptr(reg, off)}))
-                if sym and 0x20 <= op <= 0x26 and sym[0] in held and SYM.search(self.insns().get(i.addr, i).ops):
+                if sym and op in WORD_LOADS and sym[0] in held and SYM.search(self.insns().get(i.addr, i).ops):
                     reg, off = sym
                     add(f, i.rt, ("def", k), lookup(reg, off if _plain_load(fl, k) else None))
-                if 0x20 <= op <= 0x26 and i.rs == 29 and (f, imm(i)) in slots:
+                if op in WORD_LOADS and i.rs == 29 and (f, imm(i)) in slots:
                     add(f, i.rt, ("def", k), slots[(f, imm(i))])
                 reads = uses_defs(i)[0] - {0}
                 val = {r: at(f, fl, k, r) for r in reads}
@@ -1657,7 +1680,8 @@ class Program:
                 if op in (1, 4, 5, 6, 7):               # a comparison
                     continue
                 if op in STORES:
-                    v = val.get(i.rt, frozenset()) if i.rt != i.rs or op == 0x2B else frozenset()
+                    v = val.get(i.rt, frozenset()) if (i.rt != i.rs or op == 0x2B) and op in WORD_STORES \
+                        else frozenset()        # RA54: a byte or halfword holds no address
                     if not v:
                         continue
                     if i.rs == 29:
@@ -1682,6 +1706,8 @@ class Program:
                         hold(reg, off, v)
                     continue
                 if 0x20 <= op <= 0x26:                  # a load through a pointer
+                    if op not in WORD_LOADS:
+                        continue                        # RA54: a byte or halfword is no address
                     for a in val.get(i.rs, ()):
                         if a != FN:
                             add(f, i.rt, ("def", k), lookup(a[1], None if a[2] is None else a[2] + imm(i)))

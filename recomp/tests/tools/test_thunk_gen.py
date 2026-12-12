@@ -483,6 +483,30 @@ class Callbacks(unittest.TestCase):
                                  written=True)
             self.assertIsNone(self.key_targets(P))
 
+    def test_halfword_holds_no_address(self):
+        # RA54: a halfword read from the table that holds F and stored where
+        # no object is found carries no address; a word would be refused
+        def prog(load, store):
+            P = self.program({
+                self.F: [JR_RA, NOP],
+                self.K: [(lui(V1, 0x8001), "lui", f"$v1, %hi(D_{self.TAB:08X})"),
+                         (addiu(V1, V1, self.TAB & 0xFFFF), "addiu", f"$v1, $v1, %lo(D_{self.TAB:08X})"),
+                         ((load << 26) | (V1 << 21) | (A0 << 16), "l", "$a0, 0x0($v1)"), NOP,
+                         ((store << 26) | (A1 << 21) | (A0 << 16), "s", "$a0, 0x0($a1)"), JR_RA, NOP],
+            })
+            self.data(P, {self.TAB: [f"func_{self.F:08X}"]})
+            return P
+        self.assertEqual(prog(0x25, 0x29).calls_of(self.F), [])     # lhu / sh
+        P = prog(0x23, 0x2B)                                        # lw / sw
+        self.assertIsNone(P.calls_of(self.F))
+        self.assertIn("no object", P.calls_why)
+
+    def test_short_words(self):
+        # RA54: a word written as two .short lines (low half first)
+        text = ("    /* 0 80010820 */ .short 0x0000\n    /* 0 80010822 */ .short 0x8001\n"
+                "    /* 0 80010826 */ .short 0x1234\n")
+        self.assertEqual(da.short_words(text), [(0x80010820, 0x80010000)])
+
 
 class CSide(unittest.TestCase):
     def body(self, text):
@@ -707,6 +731,19 @@ class Decomp(unittest.TestCase):
         # one call site each): six resume points over three sites
         self.assertEqual(sum(s.resume for s in a.sites), 3)
         self.assertEqual(len(a.plan.points), 6)
+
+    def test_descriptor_words_in_halves(self):
+        # RA54: the race spawn descriptors write their function words as two
+        # .short lines; race 0x80061E54 and 0x800622F4 are held there (field
+        # +4 of descriptors 1 and 5 of D_8008659C), and the walk now stops at
+        # the store of field +8 into the allocated object (0x80061434)
+        P = tg.program("race")
+        P._scan()
+        self.assertEqual(P._held[0x80061E54], {0x800865B4})
+        self.assertEqual(P._held[0x800622F4], {0x80086604})
+        self.assertEqual(P.word_at(0x80086604), 0x800622F4)
+        self.assertIsNone(P.calls_of(0x800622F4))
+        self.assertIn("0x80061434", P.calls_why)
 
     def test_gpu_queue_and_the_item_screen(self):
         # RA49 / RA50: the libgpu driver table entry +8 (the enqueue

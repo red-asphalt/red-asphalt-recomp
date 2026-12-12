@@ -1593,6 +1593,55 @@ menus, ending, ending2, ARENA, cards, pause and equip finished; 0 declined,
 kept, every resume site of every port came back, 0 declined;
 `800624C4` 6 real resumes at each of its three sites.
 
+## RA54 - Race spawn descriptors: $v0 of their init functions (RA53 follow-up)
+
+Status: In progress (2026-12-12).
+
+`thunk_gen.py report` after RA53: 54 of 80 wired; of the 26 refused, 12
+have no modeled memory (decomp side), and the largest group the tools can
+take is three race bodies refused only for `$v0` at their return
+(`0x80060938`, `0x80061E54`, `0x800622F4`).
+
+### Findings
+
+- `0x80060938` has no reference in the listings and no call in any
+  coverage run: nothing to gain.
+- `0x80061E54` and `0x800622F4` are init functions of the race spawn
+  descriptors: field +4 of descriptors 1 and 5 of `D_8008659C` (ten
+  descriptors of 0x14 bytes, indexed by type below 10 at `0x800613B8`).
+  The listing writes their function words as two `.short` lines each, so
+  the tools did not see the addresses at all (no reference: the `$v0`
+  check refused them, which was safe, but the other analyses took them
+  for functions whose address is never taken).
+- The setter `0x80061384` calls field +4 at once (`jalr 0x80061490`; its
+  `$v0` is then written by its caller at `0x8006134C`) and stores field
+  +8 into the object `func_80027144` allocates (`sw 0x18($a3)` at
+  `0x80061434`), which the object update calls later.
+- The listing's `dlabel D_800865E4` splits `D_8008659C` after its fourth
+  descriptor; descriptor 5 is read through `D_8008659C`. The `calls_of`
+  assumption that an access through a label stays inside its `dlabel`
+  block does not hold for this table.
+
+### Change so far
+
+- `decomp_asm.short_words`: a word written as two `.short` lines (low half
+  at a word-aligned address). `Program._scan` records a function held this
+  way, `word_at` reads it, and `thunk_gen.data_words` lists it.
+- `calls_of`: only word loads and stores (`lwl` / `lw` / `lwr`, `swl` /
+  `sw` / `swr`) move an address; a byte or halfword cannot hold one (one
+  formed from halves needs a shift or an or, which already ends a path).
+- Report unchanged (one refusal's first reason now reads differently);
+  generated outputs unchanged. Tool tests 64 (three new).
+- Now refused at `0x80061434`: stored where no object is found.
+
+### Open
+
+- A model of the descriptors: `D_8008659C` as ten 0x14-byte entries
+  (across the `D_800865E4` split); field +4 called at `0x80061490`;
+  field +8 stored to the object's +0x18 and the `jalr` sites of the
+  object update that call it. With it, `0x80061E54` / `0x800622F4` can
+  be checked for `$v0` at those sites.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

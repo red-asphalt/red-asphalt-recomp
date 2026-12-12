@@ -242,13 +242,19 @@ _data = []
 
 
 def data_words():
-    """Every `.word` line of the listings naming a function (addresses in data)."""
+    """Every `.word` line of the listings naming a function (addresses in data),
+    and every pair of `.short` lines that forms one (RA54)."""
     if not _data:
-        lines = []
+        lines, texts = [], []
         for f in (DECOMP / "asm").rglob("*.s"):
-            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+            text = f.read_text(encoding="utf-8", errors="replace")
+            texts.append(text)
+            for line in text.splitlines():
                 if ".word" in line and "func_" in line:
                     lines.append(line)
+        funcs = {int(x, 16) for t in texts for x in re.findall(r"^\s*glabel func_([0-9A-F]{8})", t, re.M)}
+        for t in texts:                 # RA54: a function's address as two .short halves
+            lines += [f"/* {h:08X} */ .word func_{w:08X}" for h, w in da.short_words(t) if w in funcs]
         _data.append("\n".join(lines))
     return _data[0]
 
