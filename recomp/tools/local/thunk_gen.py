@@ -1096,7 +1096,9 @@ def transform(src: str, out: str) -> int:
             ret_types[n] = r.text
             ret_kind[n] = "void" if r.void else "pointer" if r.pointer else "signed" if r.signed else "unsigned"
         pl = rx.plan(text, b.self_name, names)
-        if len(pl.points) != len([s for s in a.sites if s.resume]):
+        # a call site can have more than one C call (RA53: the same calls on
+        # two paths); the record names the C point, so each resumes its own
+        if len(pl.points) != len(a.plan.points):
             raise SystemExit(f"transform {src}: the resume points changed since the analysis")
         body = rx.rewrite(text, pl, ret_types, ret_kind)
         i = pl.fn_start

@@ -39,6 +39,9 @@ Routes:
           MUSIC / SOUND FX; race 0x80071280; RA48), each line selected and
           its level moved down and back up, Cross back to the menu, Start
           to race on.
+  equip   a career, the EQUIPMENT screen (each Cross is menus 0x800624C4;
+          RA53): ARMOR levels 2 and 3 bought, ARMOR and ENGINE level 4
+          refused (no cash left), CANCEL, ARMOR level 2 again, MAIN.
 
 Races are shortened: the player's laps to go is held at 1 and the lap time
 limit kept from running out, so the first crossing of the line ends the
@@ -77,6 +80,7 @@ P7_CURSOR, P7_LABELS = 0x80056414, 0x80056418
 CARD_MODE = 0x80056100             # MENUS card screen: 4 the list, 1 the block grid, 3 naming
 CARD_ROW, CARD_COL = 0x80056120, 0x8005611C
 PAUSE_PAGE, PAUSE_SEL = 0x80056494, 0x80056498   # RACE pause menu: page (7 the items, 2 VOLUME), selection
+SHOP_STATE, MENU_MODE = 0x80054AB8, 0x80054AAC   # MENUS EQUIPMENT screen state, menu mode
 # Title code for the TOTAL CHAOS screen: hold L2 + R2 and press these.
 P7_CODE = ("down", "right", "down", "right", "circle", "circle", "circle")
 
@@ -569,6 +573,43 @@ class Tour:
         self.wait(300)
         self.shot("pause-end")
 
+    def route_equip(self):
+        self.boot_to_title()
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.career_quick()
+        for _ in range(3):                   # Left panel: -> CARS -> OPTIONS -> EQUIPMENT
+            self.press("left", after=90)
+        self.shot("equipment-panel")
+        self.press("cross", after=150)
+        self.shot("equipment")               # ARMOR, the cursor on MAIN (state 0x17)
+        self.shop_note("equipment")
+        # Cross is menus 0x800624C4 on every step below (RA53): buy ARMOR
+        # levels 2 and 3 (the cash runs out), ARMOR level 4 and ENGINE level 4
+        # refused, CANCEL (ARMOR and the cash come back), ARMOR level 2
+        # bought again, MAIN (back to the panel).
+        for name, key, want in (("armor-2", "up", 0x22), ("armor-3", "up", 0x24), ("armor-4", "up", 0x26),
+                                ("engine-4", "up", 0x26), ("cancel", "left", 0x16),
+                                ("armor-2-again", "up", 0x22), ("main", None, 0x17)):
+            if name == "engine-4":
+                self.press("right", after=60)    # the next category
+            for _ in range(6):
+                if self.rd32(SHOP_STATE) == want or key is None:
+                    break
+                self.press(key, after=60)
+            self.shop_note(f"{name} (want 0x{want:X})")
+            self.shot(f"equipment-{name}")
+            self.press("cross", after=150)
+            self.shop_note(f"{name} cross")
+            self.shot(f"equipment-{name}-cross")
+        self.wait(120)
+        self.shot("equipment-end")           # back on the panel
+
+    def shop_note(self, what):
+        self.writes.append({"frame": self.frame(), "note": f"{what}: state 0x{self.rd32(SHOP_STATE):X} "
+                            f"mode {self.rd32(MENU_MODE)}"})
+
     def career_quick(self):
         self.press("cross", after=150)       # car shop
         self.press("left", after=60)         # BUY
@@ -582,7 +623,7 @@ class Tour:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--route", choices=("menus", "ending", "ending2", "arena", "cards", "pause"), default="menus")
+    ap.add_argument("--route", choices=("menus", "ending", "ending2", "arena", "cards", "pause", "equip"), default="menus")
     ap.add_argument("--vanilla", action="store_true")
     ap.add_argument("--out", type=Path, default=BUILD / "menu_tour")
     args = ap.parse_args()

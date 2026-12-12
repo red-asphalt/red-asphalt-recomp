@@ -12,6 +12,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 RECOMP = Path(__file__).resolve().parents[2]
@@ -441,6 +442,47 @@ class Callbacks(unittest.TestCase):
         self.assertEqual([fl.ins[j].addr for _, fl, j in sites], [self.D + 16])
         self.assertTrue(P.v0_dead_after_calls(self.F))
 
+    def key_program(self, table, written=False):
+        """D walks the key / handler table its $a2 gives (declared as a
+        KEY_TABLES walk) and calls a handler; K passes D_TAB to D."""
+        funcs = {
+            self.F: [JR_RA, NOP],
+            self.D: [lw(V1, A2, 4, "$v1, 0x4($a2)"), NOP, jalr(V1), NOP, addiu(V0, ZERO, 0), JR_RA, NOP],
+            self.K: [(lui(A2, 0x8001), "lui", f"$a2, %hi(D_{self.TAB:08X})"), jal(self.D),
+                     (addiu(A2, A2, self.TAB & 0xFFFF), "addiu", f"$a2, $a2, %lo(D_{self.TAB:08X})"),
+                     JR_RA, NOP],
+        }
+        if written:
+            funcs[self.S] = [(lui(1, 0x8001), "lui", f"$at, %hi(D_{self.TAB:08X} + 0x4)"),
+                             sw(ZERO, 1, (self.TAB + 4) & 0xFFFF, f"$zero, %lo(D_{self.TAB:08X} + 0x4)($at)"),
+                             JR_RA, NOP]
+        P = self.program(funcs)
+        self.data(P, {self.TAB: table})
+        return P
+
+    def key_targets(self, P):
+        fl = P.flow(self.D)
+        return P.jalr_targets(fl, 2)
+
+    def test_key_table(self):
+        # the walk's handlers are the table's, up to its zero key; F is
+        # called only there and $v0 is written after
+        with mock.patch.dict(da.KEY_TABLES, {self.D + 8: (self.D, A2, 8, 4)}):
+            P = self.key_program(["0x00000001", f"func_{self.F:08X}", "0x00000000", "0x00000000"])
+            self.assertEqual(self.key_targets(P), {self.F})
+            self.assertEqual([fl.ins[j].addr for _, fl, j in P.calls_of(self.F)], [self.D + 8])
+            self.assertTrue(P.v0_dead_after_calls(self.F))
+
+    def test_key_table_refused(self):
+        # no zero key inside the table, or a store into it: not shown
+        with mock.patch.dict(da.KEY_TABLES, {self.D + 8: (self.D, A2, 8, 4)}):
+            P = self.key_program(["0x00000001", f"func_{self.F:08X}"])
+            self.assertIsNone(self.key_targets(P))
+            self.assertIsNone(P.calls_of(self.F))
+            P = self.key_program(["0x00000001", f"func_{self.F:08X}", "0x00000000", "0x00000000"],
+                                 written=True)
+            self.assertIsNone(self.key_targets(P))
+
 
 class CSide(unittest.TestCase):
     def body(self, text):
@@ -645,6 +687,26 @@ class Decomp(unittest.TestCase):
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_800239EC.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.v0, ("dead",))
+
+    def test_button_handler(self):
+        # RA52: menus 0x800624C4 is a handler in the key / handler table
+        # D_8007781C, one of the tables in D_80077944 that 0x80060480 passes
+        # to the button dispatcher 0x80072E4C as $a2; the dispatcher calls
+        # its handlers at 0x80072F0C and writes $v0 before reading it
+        P = tg.program("menus")
+        fl = P.flow(0x80072E4C)
+        j = next(k for k, x in enumerate(fl.ins) if x.addr == 0x80072F0C)
+        ts = P.jalr_targets(fl, j)
+        self.assertEqual(len(ts), 46)
+        self.assertIn(0x800624C4, ts)
+        self.assertEqual([fl.ins[j].addr for _, fl, j in P.calls_of(0x800624C4)], [0x80072F0C])
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_800624C4.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.v0, ("dead",))
+        # its three refresh calls are written twice in the C (two paths to
+        # one call site each): six resume points over three sites
+        self.assertEqual(sum(s.resume for s in a.sites), 3)
+        self.assertEqual(len(a.plan.points), 6)
 
     def test_gpu_queue_and_the_item_screen(self):
         # RA49 / RA50: the libgpu driver table entry +8 (the enqueue

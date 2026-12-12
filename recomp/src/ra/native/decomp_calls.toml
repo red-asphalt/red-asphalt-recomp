@@ -61,6 +61,10 @@
 # 0x800239EC (the VSync callback; its $v0 is dead at the one call that can
 # reach it, the libetc VSync handler's 0x80032278) in; checked on every call
 # (credit 120 from those checks), accepted.
+# RA53: menus 0x800624C4 (the EQUIPMENT screen's Cross handler, called by the
+# button dispatcher's 0x80072F0C, whose targets KEY_TABLES gives; $v0 dead
+# there; reached by menu_tour.py --route equip) in, opt-in until accepted;
+# checked on every call (measured credit 83).
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -177,6 +181,11 @@ credit = 29
 accepted = "F349C51745FB0A11"
 
 # ---- menus --------------------------------------------------------------------
+[[body]]
+file = "menus/menus_800624C4.c"
+name = "DecompMenus800624C4"
+credit = 0
+
 [[body]]
 file = "menus/menus_80063628.c"
 name = "DecompMenus80063628"

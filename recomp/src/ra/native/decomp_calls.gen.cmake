@@ -23,6 +23,7 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001AD28.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001AFB0.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B444.c"
+    "${RA_RESUME_DIR}/menus_800624C4.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/menus/menus_80063628.c"
     "${RA_RESUME_DIR}/menus_8006A728.c"
     "${RA_RESUME_DIR}/menus_8006C994.c"
@@ -58,6 +59,7 @@ set(RA_DECOMP_RESUME
     "models/main_800194C8.c|main_800194C8"
     "models/main_800195B4.c|main_800195B4"
     "models/main_80019698.c|main_80019698"
+    "menus/menus_800624C4.c|menus_800624C4"
     "menus/menus_8006A728.c|menus_8006A728"
     "menus/menus_8006C994.c|menus_8006C994"
     "menus/menus_80070ADC.c|menus_80070ADC"
@@ -152,6 +154,8 @@ set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/mai
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001AFB0_guest=rad_main_8001AFB0")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B444.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001B444_guest=rad_main_8001B444;func_800288F0_guest=rad_main_8001B444_func_800288F0_guest")
+set_source_files_properties("${RA_RESUME_DIR}/menus_800624C4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800624C4=rad_menus_800624C4;func_800730B0=rad_menus_800624C4_func_800730B0;func_8005FF88=rad_menus_800624C4_func_8005FF88;func_80065A10=rad_menus_800624C4_func_80065A10;func_80063DBC=rad_menus_800624C4_func_80063DBC;func_80067D50=rad_menus_800624C4_func_80067D50;func_80062798=rad_menus_800624C4_func_80062798;func_8005FF88__c0=rad_menus_800624C4_func_8005FF88__c0;func_8005FF88__c1=rad_menus_800624C4_func_8005FF88__c1;func_8005FF88__c2=rad_menus_800624C4_func_8005FF88__c2;func_8005FF88__c3=rad_menus_800624C4_func_8005FF88__c3;func_8005FF88__c4=rad_menus_800624C4_func_8005FF88__c4")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/menus/menus_80063628.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063628=rad_menus_80063628;func_80063504=rad_menus_80063628_func_80063504")
 set_source_files_properties("${RA_RESUME_DIR}/menus_8006A728.c"

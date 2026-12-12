@@ -177,7 +177,15 @@ address and word, symbol names in the operands). For a body it works out:
   such a table (the `jalr`s its entry is loaded for), table entries passed
   as values, and the libgpu command queue (`QUEUES`: its records' function
   field holds what the enqueue function is given, with the writes to the
-  queue checked). Any other indirect call still reads all four.
+  queue checked). RA53 adds tables of (key, handler) pairs ending in a
+  zero key that a function walks and calls the handlers of (`KEY_TABLES`:
+  the menus button dispatcher `0x80072E4C`, its tables in `$a2` and `$a3`):
+  the targets are the handlers of every table its callers can pass (an
+  address, null, or an entry of a table of table addresses), read up to
+  the zero key; the function must be called only by `jal`, and no store
+  may name an address inside a table, whose addresses are held or taken
+  only where those calls get them (taken not to be written through
+  there). Any other indirect call still reads all four.
   The thread-switch check below stays conservative.
   A register the thunk cannot reproduce is left out of the
   comparison only if the callee never reads it and it is not carried into
@@ -259,7 +267,9 @@ afterwards is on the host stack. For a body whose callee can switch,
   label follows the call, and a block at the top of the body reloads that
   point's variables and jumps to the label when the runtime hands it a
   resume point. A call used inside a larger statement (`psx_w32(..., f(h))`) is
-  lifted into a temporary first.
+  lifted into a temporary first. One call site can have more than one C
+  call (RA53: menus `0x800624C4` writes its three refresh calls on two
+  paths); each C call is its own point, and the record names the point.
 - The record lives in guest RAM, in the original's own frame at the
   lowered `$sp`: a tag (`0x52413433 ^ record ^ site`), the entry `$ra`, the
   resume point, then the variables. It may extend into the 16-byte
@@ -320,7 +330,9 @@ menus `0x80070ADC`, the item screen of the third difficulty's ending
 inside every call, so it too is checked and accepted since RA51); RA52 main
 `0x800239EC`, the VSync callback (its `$v0` is dead at the one call that can
 reach it, the libetc VSync handler's `0x80032278`), checked on every call
-and accepted. Race `0x8007DAF4` passes with tags
+and accepted; RA53 menus `0x800624C4`, the EQUIPMENT screen's Cross handler
+(called by the button dispatcher's `0x80072F0C`, whose targets `KEY_TABLES`
+gives; `menu_tour.py --route equip`), opt-in. Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
 file has one. Main

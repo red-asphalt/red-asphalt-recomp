@@ -73,6 +73,13 @@ VALUE_BIOS = frozenset({(0xA0, 0x49)})
 # one assumption is not checked: a store that names a later field of the
 # records (D_80099BD4, D_80099BD8) indexes whole records.
 QUEUES = {0x80099BD0: (0x60, 0x40, 0xC, 0x80035F84, 0x80036A70)}
+# RA52: functions that walk a table of (key, handler) pairs ending in a zero
+# key and call the handlers: jalr -> (the function, the argument register
+# that gives the table, pair size, handler offset). The menus button
+# dispatcher 0x80072E4C walks the table in $a2 (0x80072EA8 and 0x80072F20 stop
+# at a zero key) and the one in $a3 (0x80072FC4); both pointers only advance by
+# a pair. Its callers give the tables (_key_targets).
+KEY_TABLES = {0x80072F0C: (0x80072E4C, 6, 8, 4), 0x80072FB0: (0x80072E4C, 7, 8, 4)}
 SAVED = frozenset({16, 17, 18, 19, 20, 21, 22, 23, 30})
 CALLER_SAVED = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25})
 STORES = (0x28, 0x29, 0x2A, 0x2B, 0x2E)
@@ -571,6 +578,8 @@ class Program:
         setter); a pointer variable (pointer_values); or an entry of a table
         a pointer variable points to (table_values)."""
         i = fl.ins[j]
+        if i.addr in KEY_TABLES:
+            return self._key_targets(*KEY_TABLES[i.addr])
         if i.addr in FIELD_TARGETS:
             ts, setter = FIELD_TARGETS[i.addr]
             for t in ts:
@@ -614,6 +623,129 @@ class Program:
             return None
         tv = self.table_values(int(mb.group(3), 16))
         return tv.get(off) if tv else None
+
+    def _key_targets(self, f, r, size, hoff):
+        """RA52: the handlers a KEY_TABLES walk can call, or None. Function f
+        is called only by jal; at each call, register r is null, the address
+        of a table, or an entry read from a table of table addresses (a
+        container). Each table is read from its start, a pair at a time, up
+        to its zero key; every handler must be listed code. Tables and
+        containers are taken to be read only: no store names an address
+        inside them, and their addresses are held or taken only where these
+        calls get them (assumed not written through there)."""
+        key = (f, r, size, hoff)
+        if not hasattr(self, "_kt"):
+            self._kt = {}
+        if key not in self._kt:
+            self._kt[key] = self._key_targets_(f, r, size, hoff)
+        return self._kt[key]
+
+    def _key_targets_(self, f, r, size, hoff):
+        jals, other = self.references(f)
+        if other or self.escapes(f) or not jals:
+            return None
+        tables, boxes, sites = set(), set(), set()
+
+        def addr_of(fl, k, reg, seen=None):
+            """D_x when reg at index k is only ever the address of D_x
+            (through copies, and calls for a saved register)."""
+            seen = set() if seen is None else seen
+            if (k, reg) in seen:
+                return ()
+            seen.add((k, reg))
+            found = set()
+            for kind, x in origins(fl, k, reg):
+                if kind == "call" and reg in SAVED:
+                    v = addr_of(fl, x, reg, seen)
+                elif kind != "def":
+                    return None
+                else:
+                    i = fl.ins[x]
+                    m = SYM.search(i.ops)
+                    if i.op == 0 and i.funct in (0x21, 0x25) and 0 in (i.rs, i.rt) and (i.rs or i.rt):
+                        v = addr_of(fl, x, i.rs or i.rt, seen)
+                    elif i.op != 9 or not m or m.group(1) != "%lo" or m.group(4):
+                        return None
+                    else:
+                        sites.add(i.addr)
+                        v = int(m.group(3), 16)
+                if v is None:
+                    return None
+                found |= set(v) if isinstance(v, tuple) else {v}
+            if len(found) > 1:
+                return None
+            return next(iter(found)) if found else ()
+
+        for a, kc in jals:
+            fl = self.flow(a)
+            for kind, x in at_call(fl, kc, r):
+                if kind != "def":
+                    return None
+                i = fl.ins[x]
+                if i.op == 0 and i.funct in (0x21, 0x25) and i.rs == 0 and i.rt == 0:
+                    continue                    # null: no table
+                m = SYM.search(i.ops)
+                if i.op == 9:                   # the %lo half of a table address
+                    if not m or m.group(1) != "%lo" or m.group(4):
+                        return None
+                    sites.add(i.addr)
+                    tables.add(int(m.group(3), 16))
+                elif i.op == 0x23 and m and m.group(1) == "%lo" and not m.group(4):
+                    boxes.add(int(m.group(3), 16))  # D_T indexed: any entry
+                elif i.op == 0x23 and not m and i.word & 0xFFFF == 0:
+                    o = origins(fl, x, i.rs)    # base = D_T address plus an index
+                    d = fl.ins[next(iter(o))[1]] if len(o) == 1 and next(iter(o))[0] == "def" else None
+                    if d is None or d.op != 0 or d.funct != 0x21:
+                        return None
+                    k = next(iter(o))[1]
+                    ts = [t for t in (addr_of(fl, k, d.rs), addr_of(fl, k, d.rt)) if isinstance(t, int)]
+                    if len(ts) != 1:
+                        return None
+                    boxes.add(ts[0])
+                else:
+                    return None
+        for b in boxes:
+            lo, hi = self.region(b)
+            if lo != b:
+                return None
+            for x in range(lo, hi, 4):
+                w = self.word_at(x)
+                if w is None:
+                    return None
+                if w:
+                    tables.add(w)
+        out = set()
+        for t in tables:
+            lo, hi = self.region(t)
+            x = t
+            while True:
+                if x + size > hi:
+                    return None                 # no zero key inside the table
+                k, h = self.word_at(x), self.word_at(x + hoff)
+                if k is None or h is None:
+                    return None
+                if k == 0:
+                    break
+                if h:
+                    if not self.known(h):
+                        return None
+                    out.add(h)
+                x += size
+        self._scan()
+        boxed = set()
+        for b in boxes:
+            boxed.update(range(*self.region(b)))
+        for g in tables | boxes:
+            lo, hi = self.region(g)
+            for i in self.insns().values():
+                m = SYM.search(i.ops) if i.op in STORES else None
+                if m and lo <= int(m.group(3), 16) < hi and self.reachable(i.addr):
+                    return None
+            if any(s.addr not in sites for s in self._taken.get(g, [])):
+                return None
+            if self._held.get(g, set()) - boxed:
+                return None
+        return frozenset(out)
 
     def jalr_callers(self, a):
         """RA50: the jalr sites (flow, index) that can call function a when

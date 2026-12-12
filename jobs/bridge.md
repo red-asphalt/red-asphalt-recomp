@@ -1503,7 +1503,7 @@ the BIOS, a pointer table at a fixed offset, the VSync callback itself).
   it holds in `$a2` is still live at that `jalr`, whose targets are not
   known. Needs the targets of `0x80072F0C`: the handlers of every button
   table a caller of `0x80072E4C` can pass (0, `D_80078884`, an entry of
-  `D_80077944`), with a stride for the (mask, handler) records.
+  `D_80077944`), with a stride for the (mask, handler) records: RA53.
 - Pin `0x800239EC` and run the post-pin set: done, see below.
 
 ### Accepted (2026-12-12)
@@ -1515,6 +1515,73 @@ menus, ending, ending2, ARENA, cards and pause finished; 0 declined,
 0 dropped; `800239EC` 114,825 calls. `RA_RESUME_FORCE=1` (DEMO0..2,
 ending2, menus): digests kept, every call forced and resumed at both
 points (77,265), 0 dropped.
+
+## RA53 - Button handler tables (RA52 follow-up)
+
+Status: Review (2026-12-12).
+
+Menus `0x800624C4` (the EQUIPMENT screen's Cross handler) was the last body
+RA52 left refused: `calls_of` reached the button dispatcher `0x80072E4C`,
+whose call `0x80072F0C` holds the table pointer in `$a2` and whose targets
+were not known.
+
+### Change
+
+- `decomp_asm.KEY_TABLES`: a function that walks a table of (key, handler)
+  pairs ending in a zero key and calls the handlers. Declared for the
+  dispatcher's two calls: `0x80072F0C` (the table in `$a2`; its loops stop
+  at a zero key at `0x80072EA8` and `0x80072F20`) and `0x80072FB0` (`$a3`,
+  `0x80072FC4`); 8-byte pairs, handler at +4.
+- `jalr_targets` for such a call (`_key_targets`): the handlers of every
+  table the function's callers can pass, read from the table's start a
+  pair at a time up to its zero key. A caller's argument is null, a table
+  address (`addiu %lo`), or an entry of a table of table addresses (an
+  indexed load from it: every word of that table). Required: the function
+  is called only by `jal`; every handler is listed code; each table ends
+  inside its object; no store names an address inside a table or a table
+  of tables, and their addresses are held or taken only where these calls
+  get them. Assumed: those registers are not written through.
+
+```mermaid
+flowchart LR
+  A["0x80060480: lw $a2, D_80077944[screen]"] --> D["dispatcher 0x80072E4C"]
+  B["0x800763B0: $a2 = D_80078884"] --> D
+  C["0x800759AC / 0x80075B54: $a2 = 0"] --> D
+  D -->|"pairs up to the zero key"| E["jalr 0x80072F0C: 46 handlers"]
+  E --> F["0x800624C4 (table D_8007781C, Cross)"]
+```
+
+- `calls_of(0x800624C4)` is then the one call `0x80072F0C`, where `$v0`
+  is written before it is read; `thunk_gen.py report` 53 -> 54 of 80
+  (only `0x800624C4` changes). Wired opt-in as `DecompMenus800624C4`.
+- Its C writes the three refresh calls (`func_80065A10`, `func_80063DBC`,
+  `func_80067D50`, each a thread hazard) on two paths to the same call
+  sites: six resume points over three sites. The runtime already resumes
+  by the point the record names; `thunk_gen.py transform` now compares its
+  points with the analysis's plan instead of with the sites.
+- `menu_tour.py --route equip`: a career's EQUIPMENT screen, where each
+  Cross runs `0x800624C4`: ARMOR levels 2 and 3 bought (the cash runs
+  out), ARMOR and ENGINE level 4 refused, CANCEL (ARMOR level 1 and the
+  cash come back), ARMOR level 2 again, MAIN back to the panel. No other
+  route reaches it (coverage: 0 calls).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (equip, menus) | 7 / 7 checked and matched (equip), 6 of them across a thread switch; menus does not reach it |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (equip) | 7 / 7 and 7 / 7 diverged (caught) |
+| all ports, the first 4,096 calls of each then every 50th (DEMO0, equip) | 570,042 checks over up to 44 ports, 0 diverged, 0 abandoned, 0 skipped; DEMO0 in its recorded digest |
+| `RA_RESUME_FORCE=1` (equip, DEMO0..2) | the refresh calls switch threads in every call: 6 real resumes at each of the three sites, 0 declined; DEMO0..2 in their recorded digests, `800239EC` forced and resumed in every call |
+| checks off (DEMO0..2, race, menus, ending, ending2, ARENA, cards, pause, equip) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped; equip's steps as planned (cash back after CANCEL, MAIN to the panel) |
+
+Credit from the checks: 83 cycles (weighted `self_avg`, 7 samples). Tool
+tests 61 (three new: a key table, its refusals, the button handler
+itself). Host tests 5 / 5.
+
+### Open
+
+- Pin `0x800624C4` (`thunk_gen.py accept`) and run the post-pin set.
 
 ## RA14 - Impure port validation
 
