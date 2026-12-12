@@ -1581,7 +1581,17 @@ itself). Host tests 5 / 5.
 
 ### Open
 
-- Pin `0x800624C4` (`thunk_gen.py accept`) and run the post-pin set.
+- Pin `0x800624C4` and run the post-pin set: done, see below.
+
+### Accepted (2026-12-12)
+
+`DecompMenus800624C4` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 83 from the checks; on by default in Modernized.
+Post-pin runs, defaults only: DEMO0..2 in their recorded digests; race,
+menus, ending, ending2, ARENA, cards, pause and equip finished; 0 declined,
+0 dropped. `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus, equip): digests
+kept, every resume site of every port came back, 0 declined;
+`800624C4` 6 real resumes at each of its three sites.
 
 ## RA14 - Impure port validation
 

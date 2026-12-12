@@ -332,7 +332,8 @@ inside every call, so it too is checked and accepted since RA51); RA52 main
 reach it, the libetc VSync handler's `0x80032278`), checked on every call
 and accepted; RA53 menus `0x800624C4`, the EQUIPMENT screen's Cross handler
 (called by the button dispatcher's `0x80072F0C`, whose targets `KEY_TABLES`
-gives; `menu_tour.py --route equip`), opt-in. Race `0x8007DAF4` passes with tags
+gives; `menu_tour.py --route equip`), checked on every call and accepted.
+Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
 file has one. Main

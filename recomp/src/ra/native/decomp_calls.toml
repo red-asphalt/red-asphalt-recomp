@@ -63,8 +63,8 @@
 # (credit 120 from those checks), accepted.
 # RA53: menus 0x800624C4 (the EQUIPMENT screen's Cross handler, called by the
 # button dispatcher's 0x80072F0C, whose targets KEY_TABLES gives; $v0 dead
-# there; reached by menu_tour.py --route equip) in, opt-in until accepted;
-# checked on every call (measured credit 83).
+# there; reached by menu_tour.py --route equip) in; checked on every call
+# (credit 83 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -184,7 +184,8 @@ accepted = "F349C51745FB0A11"
 [[body]]
 file = "menus/menus_800624C4.c"
 name = "DecompMenus800624C4"
-credit = 0
+credit = 83
+accepted = "2B8AF4606F7A9B89"
 
 [[body]]
 file = "menus/menus_80063628.c"
