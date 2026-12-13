@@ -70,7 +70,8 @@
 # whose $v0 its caller 0x80061210 writes) in; checked on every call (credits
 # 323 and 600 from those checks), accepted.
 # RA55: menus 0x80063B04 (resumable; its resume record starts above the stack
-# arguments of func_80021248, at $sp+0x1C) in, opt-in until accepted.
+# arguments of func_80021248, at $sp+0x1C) in; checked on every call (credit
+# 922 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -202,7 +203,8 @@ accepted = "8DF1A8A0C75B4539"
 [[body]]
 file = "menus/menus_80063B04.c"
 name = "DecompMenus80063B04"
-credit = 0
+credit = 922
+accepted = "04ECA541B127EFB2"
 
 [[body]]
 file = "menus/menus_8006A728.c"

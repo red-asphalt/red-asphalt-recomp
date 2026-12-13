@@ -346,7 +346,8 @@ gives; `menu_tour.py --route equip`), checked on every call and accepted;
 RA54 race `0x80061E54` and `0x800622F4`, the init functions of race spawn
 descriptors 1 and 5 (called only at the setter's `0x80061490`, whose `$v0`
 its caller writes), checked on every call and accepted; RA55 menus `0x80063B04`, the menu block's
-slot animation (its record above `func_80021248`'s stack arguments), opt-in.
+slot animation (its record above `func_80021248`'s stack arguments), checked
+on every call and accepted.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

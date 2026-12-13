@@ -1754,10 +1754,16 @@ for decomp body ports met.
 Credit from the checks: 922 cycles (weighted `self_avg`, 7 samples). Tool
 tests 69, host tests 5 / 5.
 
-### Open
+### Accepted (2026-12-13)
 
-- Pin `0x80063B04` (credit 922) on the owner's decision, then the post-pin
-  runs.
+`DecompMenus80063B04` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 922 from the checks; on by default in Modernized.
+Post-pin runs, defaults only: DEMO0..2 in their recorded digests; scripted
+race, menus, ending, ending2, ARENA, cards, pause and equip finished; 0
+declined, 0 dropped. `RA_RESUME_FORCE=1` (DEMO0..2, ending, ending2, menus,
+equip, scripted race): digests kept, every forced resume of every port came
+back, 0 declined; `80063B04` per call as in the checked runs (16 forced at
+`0x80063D44`, real resumes at the other reached sites).
 
 ## RA14 - Impure port validation
 
