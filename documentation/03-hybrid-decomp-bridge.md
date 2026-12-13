@@ -283,7 +283,9 @@ afterwards is on the host stack. For a body whose callee can switch,
   resume point, then the variables. It may extend into the 16-byte
   argument home area above the entry `$sp` when the original writes there
   itself (`RA_PORT_HOME`; the checks treat it as frame), and moves up 16
-  bytes when a switching callee writes its own home area.
+  bytes when a switching callee writes its own home area. It starts above
+  the outgoing stack arguments (`$sp` + 0x10 on) of any callee with more
+  than four (RA55): the thunk writes them after the record.
 - The thunk writes the tag, makes the call and clears the tag when the
   call comes back (`ra_dbody_rcall`). After a switch the guest returns to
   the call site through the dispatcher, where a resume override (one per
@@ -317,7 +319,7 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 45 bodies (every accepted body the coverage scenarios reach, except
+Wired: 50 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
@@ -343,7 +345,8 @@ and accepted; RA53 menus `0x800624C4`, the EQUIPMENT screen's Cross handler
 gives; `menu_tour.py --route equip`), checked on every call and accepted;
 RA54 race `0x80061E54` and `0x800622F4`, the init functions of race spawn
 descriptors 1 and 5 (called only at the setter's `0x80061490`, whose `$v0`
-its caller writes), opt-in.
+its caller writes), opt-in; RA55 menus `0x80063B04`, the menu block's
+slot animation (its record above `func_80021248`'s stack arguments), opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

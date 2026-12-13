@@ -1674,6 +1674,80 @@ decomp body ports met.
 | `all` plus both, `RA_RESUME_FORCE=1` (DEMO0..2) | digests kept, 0 declined, 0 dropped; the two run inside the native `80061210` (252 and 459 calls) |
 | `all` plus both, checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip) | digests kept; every route finished; 0 declined, 0 dropped |
 
+## RA55 - Stack-argument callees in resumable bodies (RA54 follow-up)
+
+Status: Review (2026-12-13).
+
+`thunk_gen.py report` after RA54: 56 of 80 wired. Two bodies the tools
+could otherwise take were refused with "a callee with stack arguments
+(they would share the record's frame)": menus `0x80063B04` and
+`0x800765B0`.
+
+Acceptance: a resumable body whose callees take stack arguments wired
+with its resume record placed clear of them, and every rule of AGENTS.md
+for decomp body ports met.
+
+### Findings
+
+- A callee's arguments past `$a3` go to the caller's lowered `$sp` +
+  0x10 on (o32). The thunk writes them there (`ra_dbody_stack_arg`) after
+  `ra_dbody_rsave` has written the resume record, so a record starting at
+  `$sp` + 0x10 or below would be overwritten by the arguments of the very
+  call it is meant to survive. That was the reason for the refusal; the
+  record only has to start above the largest such area.
+- Menus `0x80063B04` is the menu block's slot animation: it turns a slot's
+  models one step per frame and waits a frame between steps (its
+  `func_80067D50` switches guest threads). It calls `func_80021248` with
+  seven arguments (three at `$sp` + 0x10 .. 0x18). Its five call sites are
+  all resume points; the record is 56 bytes, frame 0x60.
+- Menus `0x800765B0` also calls a callee with stack arguments, but its own
+  code writes a caller-frame record (`psx_frame_record`), which the next
+  check refuses. It is not taken here.
+- Found on the way: the sampled check of all ports on DEMO0 reported 595
+  divergences of race `0x80060CE0` (accepted in RA47), every one an
+  "extra call" to `0x8001B5B0`. The framework's override table holds 128
+  entries, and a check run with every port registers one per port, per
+  resume site and per recorded callee. RA55's port, five resume sites and
+  two callees took it past 128; callee recorders register last, so the last
+  one (`main_8001B5B0`) was refused without a log line and its calls were
+  not recorded. The RA54 runs were just under the limit (no recorder
+  missing). Normal play and the checks on one port register far fewer.
+
+### Change
+
+- `thunk_gen.Analysis._resumable`: the stack-argument refusal is gone; the
+  record offset is the largest of the earlier one (0, or 16 when a
+  switching callee writes its home area) and `0x10 + 4 * (params - 4)` over
+  every call site whose callee takes more than four arguments. The frame
+  check that follows uses that offset.
+- Report 56 -> 57 of 80 (only `0x80063B04` changed; `0x800765B0` now names
+  its frame record). Tool tests 69 (one new: the record above the stack
+  arguments, at `$sp` + 0x1C, and inside the frame).
+- Framework patch (8): `FO_MAX_OVERRIDES` 128 -> 256. `callrec.c` logs a
+  callee recorder the framework refuses and reports "n of m callee recorders
+  registered".
+- Wired opt-in: `DecompMenus80063B04` (resume points at `0x80063C88`,
+  `0x80063CB4`, `0x80063CFC`, `0x80063D44`, `0x80063D68`; record at `$sp`
+  + 0x1C).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (menus, ending, DEMO0) | 7 / 7 checked and matched, all 7 across a guest thread switch; DEMO0 in its recorded digest |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (menus) | 5 / 5 and 5 / 5 diverged (caught) |
+| all ports, the first 4,096 calls of each then every 50th (DEMO0, scripted race), after the patch | every callee recorder registered; DEMO0: 45 ports, 257,754 checks, `80063B04` 1 / 1; race: 44 ports, 386,110 checks; 0 diverged, 0 abandoned, 0 skipped; DEMO0 in its recorded digest |
+| `RA_RESUME_FORCE=1` (menus, ending, DEMO0..2) | per call: one real resume at `0x80063C88` and `0x80063CB4`, 16 at the frame wait `0x80063D68`, 16 forced and resumed at `0x80063D44`; 0 declined; `0x80063CFC` not reached by any route; DEMO0..2 in their recorded digests |
+| checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip) | DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped |
+
+Credit from the checks: 922 cycles (weighted `self_avg`, 7 samples). Tool
+tests 69, host tests 5 / 5.
+
+### Open
+
+- Pin `0x80063B04` (credit 922) on the owner's decision, then the post-pin
+  runs.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

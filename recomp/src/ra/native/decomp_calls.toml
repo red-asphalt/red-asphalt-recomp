@@ -68,6 +68,8 @@
 # RA54: race 0x80061E54 and 0x800622F4 (spawn descriptor init functions, held
 # in D_8008659C as .short halves; called only at the setter's 0x80061490,
 # whose $v0 its caller 0x80061210 writes) in, opt-in until accepted.
+# RA55: menus 0x80063B04 (resumable; its resume record starts above the stack
+# arguments of func_80021248, at $sp+0x1C) in, opt-in until accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -195,6 +197,11 @@ file = "menus/menus_80063628.c"
 name = "DecompMenus80063628"
 credit = 81
 accepted = "8DF1A8A0C75B4539"
+
+[[body]]
+file = "menus/menus_80063B04.c"
+name = "DecompMenus80063B04"
+credit = 0
 
 [[body]]
 file = "menus/menus_8006A728.c"

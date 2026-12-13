@@ -593,9 +593,6 @@ class Analysis:
             if s.hazard is None and s.name in names:
                 self.errors.append(f"{s.name}: both a switching and a non-switching site")
                 return
-        if any(len(b.callees[s.name].params) > 4 for s in self.sites):
-            self.errors.append("a callee with stack arguments (they would share the record's frame)")
-            return
         if "psx_frame_record" in b.nm:
             self.errors.append("a frame record (it would share the record's frame)")
             return
@@ -618,6 +615,11 @@ class Analysis:
                 return
             if st:
                 self.rec_off = 16
+        # RA55: a callee's arguments past $a3 go to the lowered $sp + 0x10 on;
+        # the record starts above the largest such area
+        args = [0x10 + 4 * (len(b.callees[s.name].params) - 4) for s in self.sites
+                if len(b.callees[s.name].params) > 4]
+        self.rec_off = max([self.rec_off] + args)
         room = self.frame + (16 if self.home else 0) - self.rec_off
         need = 12 + 4 * pl.record_words
         if need > room:

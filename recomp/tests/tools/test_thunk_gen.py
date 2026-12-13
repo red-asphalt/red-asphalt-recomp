@@ -715,6 +715,17 @@ class Decomp(unittest.TestCase):
         self.assertEqual(a.plan.live[1], [])            # RA44: voice is dead after the call
         self.assertEqual((a.rec_off, a.home), (0, False))
 
+    def test_record_above_stack_arguments(self):
+        # RA55: menus 0x80063B04 calls func_80021248 with seven arguments
+        # (three at the lowered $sp + 0x10 .. 0x18), a resume point; the
+        # record starts above them
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_80063B04.c"))
+        self.assertTrue(a.ok, a.errors)
+        by = {s.addr: s for s in a.sites}
+        self.assertTrue(by[0x80063C88].resume)
+        self.assertEqual(a.rec_off, 0x1C)
+        self.assertLessEqual(a.rec_off + 12 + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
+
     def test_record_holds_only_live_variables(self):
         # RA44: 18 variables (84 bytes) did not fit the 72-byte frame; the
         # loop's call spills only the 10 read after it (52 bytes).

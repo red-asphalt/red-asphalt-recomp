@@ -437,16 +437,22 @@ void ra_callrec_write_report(FILE *f)
 
 void ra_callrec_register_callees(int (*is_port)(uint32_t addr))
 {
-    int n = 0;
+    int n = 0, want = 0;
     for (size_t i = 0; i < sizeof s_callees / sizeof s_callees[0]; i++) {
         if (is_port(s_callees[i].addr)) continue;   /* recorded by ra_native_enter */
+        want++;
         /* Declines unless a check is recording: the original runs untouched.
          * FO_CREDIT_SELF: the recorded original charges its own cycles. */
-        if (func_override_add_guarded(s_callees[i].name, s_callees[i].addr, s_callees[i].fn,
-                                      s_callees[i].guard, 2, FO_CREDIT_SELF) == FO_OK)
+        const int rc = func_override_add_guarded(s_callees[i].name, s_callees[i].addr,
+                                                 s_callees[i].fn, s_callees[i].guard, 2,
+                                                 FO_CREDIT_SELF);
+        if (rc == FO_OK)
             n++;
+        else    /* RA55: its calls would show up as "extra call" divergences */
+            ra_log("callrec: callee recorder %s (0x%08X) not registered: func_override error %d",
+                   s_callees[i].name, (unsigned)s_callees[i].addr, rc);
     }
-    ra_log("callrec: %d callee recorders registered", n);
+    ra_log("callrec: %d of %d callee recorders registered", n, want);
 }
 
 /* ---- replay (the native port's guest calls) --------------------------- */

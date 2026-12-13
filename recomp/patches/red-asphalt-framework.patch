@@ -117,10 +117,22 @@ index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab4589470699
  /* Register the game's text range for one-shot game-start detection.
   * First dispatch into [lo, hi) calls cdrom_notify_game_started(). */
 diff --git a/runtime/include/func_override.h b/runtime/include/func_override.h
-index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..422bd0488a4f24cc2d711ea0f705001f7f076555 100644
+index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..c9e05bff95f7374730fb16a1afc1e630668f763c 100644
 --- a/runtime/include/func_override.h
 +++ b/runtime/include/func_override.h
-@@ -202,6 +202,24 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
+@@ -116,7 +116,10 @@ struct CPUState;
+ extern "C" {
+ #endif
+ 
+-#define FO_MAX_OVERRIDES   128
++/* A game that checks its native ports registers one override per port, per
++ * resume site and per recorded callee (Red Asphalt: over 128 by RA55); a
++ * full table refuses the rest with FO_ERR_FULL. */
++#define FO_MAX_OVERRIDES   256
+ #define FO_MAX_ID          64
+ #define FO_MAX_GUARD_WORDS 4
+ 
+@@ -202,6 +205,24 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
   * calls. Save/load and rewind must defer until this returns to zero. */
  int func_override_active(void);
  
