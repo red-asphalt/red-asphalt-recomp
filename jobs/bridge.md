@@ -1674,6 +1674,17 @@ decomp body ports met.
 | `all` plus both, `RA_RESUME_FORCE=1` (DEMO0..2) | digests kept, 0 declined, 0 dropped; the two run inside the native `80061210` (252 and 459 calls) |
 | `all` plus both, checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip) | digests kept; every route finished; 0 declined, 0 dropped |
 
+### Accepted (2026-12-13)
+
+`DecompRace80061E54` and `DecompRace800622F4` pinned with `thunk_gen.py
+accept` on the owner's decision, credits 323 and 600 from the checks; on by
+default in Modernized. Post-pin runs, defaults only: DEMO0..2 in their
+recorded digests; scripted race, menus, ending, ending2, ARENA, cards,
+pause and equip finished; 0 declined, 0 dropped (the two ran 380 and 947
+times). `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus, equip, scripted
+race): digests kept, every forced resume of every port came back, 0
+declined.
+
 ## RA55 - Stack-argument callees in resumable bodies (RA54 follow-up)
 
 Status: Review (2026-12-13).

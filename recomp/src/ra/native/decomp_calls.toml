@@ -67,7 +67,8 @@
 # (credit 83 from those checks), accepted.
 # RA54: race 0x80061E54 and 0x800622F4 (spawn descriptor init functions, held
 # in D_8008659C as .short halves; called only at the setter's 0x80061490,
-# whose $v0 its caller 0x80061210 writes) in, opt-in until accepted.
+# whose $v0 its caller 0x80061210 writes) in; checked on every call (credits
+# 323 and 600 from those checks), accepted.
 # RA55: menus 0x80063B04 (resumable; its resume record starts above the stack
 # arguments of func_80021248, at $sp+0x1C) in, opt-in until accepted.
 
@@ -254,7 +255,8 @@ accepted = "BCEA76250AF984B9"
 [[body]]
 file = "race/race_80061E54.c"
 name = "DecompRace80061E54"
-credit = 0
+credit = 323
+accepted = "F4F7FAB415195216"
 
 [[body]]
 file = "race/race_80062078.c"
@@ -265,7 +267,8 @@ accepted = "FC7264A019AA7059"
 [[body]]
 file = "race/race_800622F4.c"
 name = "DecompRace800622F4"
-credit = 0
+credit = 600
+accepted = "74F8D231C090912E"
 
 [[body]]
 file = "race/race_8006442C.c"
