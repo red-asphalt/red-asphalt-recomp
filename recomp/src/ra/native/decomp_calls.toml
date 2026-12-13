@@ -72,6 +72,9 @@
 # RA55: menus 0x80063B04 (resumable; its resume record starts above the stack
 # arguments of func_80021248, at $sp+0x1C) in; checked on every call (credit
 # 922 from those checks), accepted.
+# RA56: main 0x80021CBC (the draw-buffer ordering table clear; resumable,
+# its resume record above its two caller-frame records, at $sp+0x1C) in,
+# opt-in until accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -186,6 +189,11 @@ file = "models/main_8001B444.c"
 name = "DecompMain8001B444"
 credit = 29
 accepted = "F349C51745FB0A11"
+
+[[body]]
+file = "models/main_80021CBC.c"
+name = "DecompMain80021CBC"
+credit = 0
 
 # ---- menus --------------------------------------------------------------------
 [[body]]

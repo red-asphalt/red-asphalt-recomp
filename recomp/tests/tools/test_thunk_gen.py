@@ -726,6 +726,17 @@ class Decomp(unittest.TestCase):
         self.assertEqual(a.rec_off, 0x1C)
         self.assertLessEqual(a.rec_off + 12 + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
 
+    def test_record_above_frame_records(self):
+        # RA56: main 0x80021CBC carves two caller-frame records (rect at
+        # $sp + 0x10, 8 bytes; ofs at $sp + 0x18, 4 bytes); the resume record
+        # starts above them
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "models" / "main_80021CBC.c"))
+        self.assertTrue(a.ok, a.errors)
+        by = {s.addr: s for s in a.sites}
+        self.assertTrue(by[0x80021D08].resume)
+        self.assertEqual(a.rec_off, 0x1C)
+        self.assertLessEqual(a.rec_off + 12 + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
+
     def test_record_holds_only_live_variables(self):
         # RA44: 18 variables (84 bytes) did not fit the 72-byte frame; the
         # loop's call spills only the 10 read after it (52 bytes).

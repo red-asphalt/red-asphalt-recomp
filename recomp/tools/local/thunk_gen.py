@@ -593,9 +593,26 @@ class Analysis:
             if s.hazard is None and s.name in names:
                 self.errors.append(f"{s.name}: both a switching and a non-switching site")
                 return
-        if "psx_frame_record" in b.nm:
-            self.errors.append("a frame record (it would share the record's frame)")
-            return
+        # RA56: a caller-frame record is the original's bytes at the lowered
+        # $sp plus the offset of the addiu at its site (psx_frame_record reads
+        # the same resident instruction); the resume record starts above it
+        frecs = []
+        for m in re.finditer(r"\bpsx_frame_record\s*\(([^)]*)\)", b.nm):
+            a = [x.strip().rstrip("uU") for x in m.group(1).split(",")]
+            try:
+                site, size = int(a[0], 0), int(a[1], 0)
+            except (ValueError, IndexError):
+                self.errors.append(f"a frame record with a site or size the tool cannot read ({m.group(0)})")
+                return
+            w = P.word_at(site)
+            if w is None or w >> 26 != 9 or (w >> 21) & 31 != 29:
+                self.errors.append(f"a frame record at 0x{site:08X} without an addiu from $sp there")
+                return
+            off = (w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)
+            if off < 0x10:
+                self.errors.append(f"a frame record at $sp+{off:#x} (in the callees' home area)")
+                return
+            frecs.append((off + size + 3) & ~3)
         try:
             pl = rx.plan(strip_comments(b.path.read_text(encoding="utf-8", errors="replace")),
                          b.self_name, names)
@@ -619,7 +636,7 @@ class Analysis:
         # the record starts above the largest such area
         args = [0x10 + 4 * (len(b.callees[s.name].params) - 4) for s in self.sites
                 if len(b.callees[s.name].params) > 4]
-        self.rec_off = max([self.rec_off] + args)
+        self.rec_off = max([self.rec_off] + args + frecs)
         room = self.frame + (16 if self.home else 0) - self.rec_off
         need = 12 + 4 * pl.record_words
         if need > room:

@@ -1765,6 +1765,72 @@ equip, scripted race): digests kept, every forced resume of every port came
 back, 0 declined; `80063B04` per call as in the checked runs (16 forced at
 `0x80063D44`, real resumes at the other reached sites).
 
+## RA56 - Caller-frame records in resumable bodies (RA55 follow-up)
+
+Status: Review (2026-12-13).
+
+`thunk_gen.py report` after RA55: 57 of 80 wired. Two bodies were refused
+with "a frame record (it would share the record's frame)": main
+`0x80021CBC` and menus `0x800765B0`.
+
+Acceptance: a resumable body that carves caller-frame records wired with
+its resume record placed clear of them, and every rule of AGENTS.md for
+decomp body ports met.
+
+### Findings
+
+- A caller-frame record (`psx_frame_record(site, size, align)`) is the
+  original's own bytes at the lowered `$sp` plus the offset of the
+  `addiu rt, $sp, offset` at `site`; the runtime reads that resident
+  instruction. The tool can read the same instruction from the listing, so
+  it knows where each record lies and can start the resume record above
+  it, as RA55 does for stack arguments.
+- Main `0x80021CBC` clears the draw buffer's ordering table (ClearOTagR)
+  and writes its draw area and offset primitives (SetDrawArea,
+  SetDrawOffset). Its records: `rect` at `$sp` + 0x10 (8 bytes) and `ofs`
+  at `$sp` + 0x18 (4 bytes), so the resume record goes to `$sp` + 0x1C
+  (32 bytes, frame 0x40). Its ClearOTagR call is the resume point. It runs
+  about once per frame (64,880 calls in the RA15 coverage report). On a
+  third path (`clip` set and out of range) it makes only the ClearOTagR
+  call.
+- Menus `0x800765B0` (the memory card screen's periodic animation) is past
+  this refusal but meets the next one: its callee `0x80076404` reads `$a2`,
+  which reaches the call with a different value on each path, so the thunk
+  cannot reproduce it. Not taken here.
+
+### Change
+
+- `thunk_gen.Analysis._resumable`: for each `psx_frame_record` in the
+  body, the instruction at its site must be an `addiu` from `$sp` (else
+  refused with the site); a record below `$sp` + 0x10 (the callees' home
+  area) is refused; the record offset is at least the end of every frame
+  record, rounded up to a word, alongside the RA55 stack-argument areas.
+- Report 57 -> 58 of 80 (only `0x80021CBC` and the reason given for
+  `0x800765B0` changed). Tool tests 70 (one new: the record above the two
+  frame records, at `$sp` + 0x1C, inside the frame).
+- Wired opt-in: `DecompMain80021CBC` (resume point at `0x80021D08`,
+  record at `$sp` + 0x1C).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (DEMO0, menus, ending, scripted race) | 47,185 / 47,185 checked and matched (9,956, 21,718, 7,692, 7,819); none switched threads; DEMO0 in its recorded digest |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (DEMO0) | 9,958 / 9,958 and 9,937 / 9,952 diverged (caught); the 15 left by mode 3 took the path with only the ClearOTagR call, and mode 3 needs two guest calls |
+| all ports, the first 4,096 calls of each then every 50th (DEMO0, scripted race) | every callee recorder registered; DEMO0: 46 ports, 261,213 checks, `80021CBC` 4,213 / 4,213; race: 41 ports, 383,987 checks, `80021CBC` 4,135 / 4,135; 0 diverged, 0 abandoned, 0 skipped; DEMO0 in its recorded digest |
+| `RA_RESUME_FORCE=1` (DEMO0..2, menus, ending, scripted race) | 74,976 calls, every one forced at `0x80021D08` and resumed; 0 declined; DEMO0..2 in their recorded digests |
+| `all` plus `80021CBC`, checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip) | 150,848 calls; DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped |
+
+Credit from the checks: 157 cycles (weighted `self_avg`). Tool tests 70,
+host tests 5 / 5.
+
+### Open
+
+- Pin `0x80021CBC` (credit 157) on the owner's decision, then the post-pin
+  runs.
+- Menus `0x800765B0`: the `$a2` its callee `0x80076404` reads (a job of
+  its own).
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
