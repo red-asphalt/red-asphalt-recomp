@@ -1595,7 +1595,7 @@ kept, every resume site of every port came back, 0 declined;
 
 ## RA54 - Race spawn descriptors: $v0 of their init functions (RA53 follow-up)
 
-Status: Review (2026-12-13).
+Status: Done (2026-12-13). User accepted.
 
 `thunk_gen.py report` after RA53: 54 of 80 wired; of the 26 refused, 12
 have no modeled memory (decomp side), and the largest group the tools can
@@ -1687,7 +1687,7 @@ declined.
 
 ## RA55 - Stack-argument callees in resumable bodies (RA54 follow-up)
 
-Status: Review (2026-12-13).
+Status: Done (2026-12-13). User accepted.
 
 `thunk_gen.py report` after RA54: 56 of 80 wired. Two bodies the tools
 could otherwise take were refused with "a callee with stack arguments
