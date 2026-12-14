@@ -73,13 +73,13 @@
 # arguments of func_80021248, at $sp+0x1C) in; checked on every call (credit
 # 922 from those checks), accepted.
 # RA56: main 0x80021CBC (the draw-buffer ordering table clear; resumable,
-# its resume record above its two caller-frame records, at $sp+0x1C) in,
-# opt-in until accepted.
+# its resume record above its two caller-frame records, at $sp+0x1C) in;
+# checked on every call (credit 157 from those checks), accepted.
 # RA57: menus 0x800765B0 (the memory-card screen's periodic animation; its
 # callee 0x80076404 reaches LoadImage, whose RECT check prints a one-
 # conversion format through printf, so the $a2 it is left is not read;
-# resumable, record at $sp+0x2C above its phase-table frame record) in,
-# opt-in until accepted.
+# resumable, record at $sp+0x2C above its phase-table frame record) in;
+# checked on every call (credit 42 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -198,7 +198,8 @@ accepted = "F349C51745FB0A11"
 [[body]]
 file = "models/main_80021CBC.c"
 name = "DecompMain80021CBC"
-credit = 0
+credit = 157
+accepted = "F4BE60C6074313BE"
 
 # ---- menus --------------------------------------------------------------------
 [[body]]
@@ -251,7 +252,8 @@ accepted = "B0C842A099DC9E6F"
 [[body]]
 file = "menus/menus_800765B0.c"
 name = "DecompMenus800765B0"
-credit = 0
+credit = 42
+accepted = "95428A12881FAB0E"
 
 # ---- race ---------------------------------------------------------------------
 [[body]]

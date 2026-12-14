@@ -1767,7 +1767,7 @@ back, 0 declined; `80063B04` per call as in the checked runs (16 forced at
 
 ## RA56 - Caller-frame records in resumable bodies (RA55 follow-up)
 
-Status: Review (2026-12-13).
+Status: Done (2026-12-14). User accepted.
 
 `thunk_gen.py report` after RA55: 57 of 80 wired. Two bodies were refused
 with "a frame record (it would share the record's frame)": main
@@ -1824,15 +1824,21 @@ decomp body ports met.
 Credit from the checks: 157 cycles (weighted `self_avg`). Tool tests 70,
 host tests 5 / 5.
 
-### Open
+### Accepted (2026-12-14)
 
-- Pin `0x80021CBC` (credit 157) on the owner's decision, then the post-pin
-  runs.
-- Menus `0x800765B0`: the `$a2` its callee `0x80076404` reads (RA57).
+`DecompMain80021CBC` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 157 from the checks; on by default in Modernized. Menus
+`0x800765B0` was taken by RA57. Post-pin runs, with RA57's pin, defaults
+only: DEMO0..2 in their recorded digests; scripted race, menus, ending,
+ending2, ARENA, cards, pause and equip finished; 0 declined, 0 dropped;
+`80021CBC` handled every call (1,956 to 21,704 per route).
+`RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus, ending, equip, cards,
+scripted race): digests kept, every forced resume of every port came back
+(824,794), 0 declined.
 
 ## RA57 - Constant print formats on joined paths (RA56 follow-up)
 
-Status: Review (2026-12-14).
+Status: Done (2026-12-14). User accepted.
 
 `thunk_gen.py report` after RA56: menus `0x800765B0` refused with
 "0x800769F4 -> 0x80076404: $a2 is read by the callee but not reproducible
@@ -1880,8 +1886,8 @@ ports met.
   formats. Otherwise unchanged (a0_const first; a delay slot that sets
   `$a0` stays a0_const's case).
 - Report 59 -> 60 of 82 (only `0x800765B0` changed; race `0x80060938`
-  stays refused for its `$v0`, the instruction named now `0x80060A6C`
-  instead of `0x800609B0`). Tool tests 72
+  stays refused for its `$v0`, the defining instruction the message names
+  varies from run to run). Tool tests 72
   (two new: joined formats with one unknown path; the libgpu RECT check,
   LoadImage and `0x80076404` reading only their real arguments).
 - Wired opt-in: `DecompMenus800765B0` (resume points at `0x80076974`,
@@ -1908,10 +1914,18 @@ how many calls fall in a frame); the sampled run covered that path (318
 calls, all checked). Credit from the checks: 42 cycles (weighted
 `self_avg`). Host tests 5 / 5.
 
-### Open
+### Accepted (2026-12-14)
 
-- Pin `0x800765B0` (credit 42) on the owner's decision, then the post-pin
-  runs.
+`DecompMenus800765B0` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 42 from the checks; on by default in Modernized. Post-pin
+runs, with RA56's pin, defaults only: DEMO0..2 in their recorded digests;
+scripted race, menus, ending, ending2, ARENA, cards, pause and equip
+finished; 0 declined, 0 dropped; `800765B0` ran 3,884,227 times on the card
+route and 94,297 on the menus tour, every call returned but those the
+redraw's thread switch resumed (388 and 9). `RA_RESUME_FORCE=1` (DEMO0..2,
+ending2, menus, ending, equip, cards, scripted race): digests kept, every
+forced resume came back, 0 declined; `800765B0` 292 forced at `0x8007697C`
+and 113 at `0x800769FC`.
 
 ## RA14 - Impure port validation
 

@@ -352,10 +352,12 @@ descriptors 1 and 5 (called only at the setter's `0x80061490`, whose `$v0`
 its caller writes), checked on every call and accepted; RA55 menus `0x80063B04`, the menu block's
 slot animation (its record above `func_80021248`'s stack arguments), checked
 on every call and accepted. RA56 main `0x80021CBC`, the ordering table clear (its
-record above its two caller-frame records), opt-in. RA57 menus
+record above its two caller-frame records), checked on every call and
+accepted. RA57 menus
 `0x800765B0`, the memory card screen's periodic animation (its callee
 `0x80076404` reaches LoadImage, whose RECT check prints a one-conversion
-format, so the `$a2` it is left is not read), opt-in.
+format, so the `$a2` it is left is not read), checked on every call and
+accepted.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
