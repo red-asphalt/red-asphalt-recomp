@@ -1661,6 +1661,81 @@ int ra_dbody_menus_800762C0(struct CPUState *cpu)
     return 1;
 }
 
+/* ---- menus 0x800765B0 DecompMenus800765B0: decomp/src_nonmatching/menus/menus_800765B0.c
+ * frame 0x48, 3 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_800765B0(void);
+
+static const RaDSite s_menus_800765B0_sites[] = {
+    { 0x8007697Cu, 0x80075674u, 0xFu, 0x2ull, 35u },  /* [0] jal 0x80076974 (resume point) */
+    { 0x800769D8u, 0x80074154u, 0x0u, 0x4ull, 36u },  /* [1] jal 0x800769D0 (resume point) */
+    { 0x800769FCu, 0x80076404u, 0x1u, 0x0ull, 37u },  /* [2] jal 0x800769F4 (resume point) */
+};
+static const RaDBody s_menus_800765B0 = { s_menus_800765B0_sites, 3u, 0x7ull, 1u, 0x2Cu };
+
+void rad_menus_800765B0_func_80075674(void * p0, int p1, int p2, int p3, int p4, int p5, int p6)
+{
+    struct CPUState *cpu = ra_dbody_cpu();
+    const int s = ra_dbody_site(0x80075674u);
+    cpu->gpr[4] = ra_psx_guest_of(p0);
+    cpu->gpr[5] = (uint32_t)(int32_t)(p1);
+    cpu->gpr[6] = (uint32_t)(int32_t)(p2);
+    cpu->gpr[7] = (uint32_t)(int32_t)(p3);
+    ra_dbody_stack_arg(cpu, 0x10u, (uint32_t)(int32_t)(p4));
+    ra_dbody_stack_arg(cpu, 0x14u, (uint32_t)(int32_t)(p5));
+    ra_dbody_stack_arg(cpu, 0x18u, (uint32_t)(int32_t)(p6));
+    switch (s) {
+    case 0:  /* jal 0x80076974 */
+        cpu->gpr[2] = 0x00000040u;
+        break;
+    default:
+        break;
+    }
+    (void)ra_dbody_rcall(s);
+}
+
+void rad_menus_800765B0_func_80074154(void)
+{
+    struct CPUState *cpu = ra_dbody_cpu();
+    const int s = ra_dbody_site(0x80074154u);
+    (void)ra_dbody_rcall(s);
+}
+
+void rad_menus_800765B0_func_80076404(unsigned char p0)
+{
+    struct CPUState *cpu = ra_dbody_cpu();
+    const int s = ra_dbody_site(0x80076404u);
+    cpu->gpr[4] = (uint32_t)(p0);
+    (void)ra_dbody_rcall(s);
+}
+
+static int ra_dbody_menus_800765B0_go(struct CPUState *cpu, int rsite, uint32_t rra)
+{
+    RaDCtx ctx;
+    jmp_buf force;
+    if (rsite >= 0) cpu->gpr[29] += 0x48u;      /* the entry $sp */
+    ra_dbody_enter(&ctx, cpu, &s_menus_800765B0, 0x48u);
+    if (rsite >= 0) ra_dbody_resumed(&ctx, rsite, rra);
+    if (setjmp(force)) {
+        ra_dbody_forced(&ctx);               /* $ra = the call site, $sp lowered */
+        return 1;
+    }
+    ctx.force = &force;
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (rsite >= 0) ra_psx_journal_called();   /* past a call: a stop cannot roll back */
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_800765B0();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    if (rsite >= 0) cpu->gpr[31] = rra;
+    return 1;
+}
+
+int ra_dbody_menus_800765B0(struct CPUState *cpu) { return ra_dbody_menus_800765B0_go(cpu, -1, 0u); }
+static int ra_dbody_menus_800765B0_resume(struct CPUState *cpu, int site, uint32_t ra) { return ra_dbody_menus_800765B0_go(cpu, site, ra); }
+
 /* ---- race 0x80060584 DecompRace80060584: decomp/src_nonmatching/race/race_80060584.c
  * frame 0x58, 3 call sites */
 int rad_race_80060584(unsigned int, int, int, int, unsigned char, int);
@@ -1752,8 +1827,8 @@ int rad_race_80061210(int, unsigned int);
 static const RaDSite s_race_80061210_sites[] = {
     { 0x80061324u, 0x80027144u, 0x9u, 0x2ull, 0u },  /* [0] jal 0x8006131C */
     { 0x8006133Cu, 0x800270B0u, 0xFu, 0x4ull, 0u },  /* [1] jal 0x80061334 */
-    { 0x8006134Cu, 0x80061384u, 0xFu, 0x8ull, 35u },  /* [2] jal 0x80061344 (resume point) */
-    { 0x80061364u, 0x800614A8u, 0xFu, 0x0ull, 36u },  /* [3] jal 0x8006135C (resume point) */
+    { 0x8006134Cu, 0x80061384u, 0xFu, 0x8ull, 38u },  /* [2] jal 0x80061344 (resume point) */
+    { 0x80061364u, 0x800614A8u, 0xFu, 0x0ull, 39u },  /* [3] jal 0x8006135C (resume point) */
 };
 static const RaDBody s_race_80061210 = { s_race_80061210_sites, 4u, 0x1ull, 1u, 0x0u };
 
@@ -2187,7 +2262,7 @@ static const RaDSite s_race_80071280_sites[] = {
     { 0x800712FCu, 0x800713E0u, 0xFu, 0x6ull, 0u },  /* [0] jal 0x800712F4 */
     { 0x80071318u, 0x800188A0u, 0xFu, 0x8ull, 0u },  /* [1] jal 0x80071310 */
     { 0x80071338u, 0x800188A0u, 0xFu, 0x8ull, 0u },  /* [2] jal 0x80071330 */
-    { 0x800713A4u, 0x800194C8u, 0xFu, 0x1ull, 37u },  /* [3] jal 0x8007139C (resume point) */
+    { 0x800713A4u, 0x800194C8u, 0xFu, 0x1ull, 40u },  /* [3] jal 0x8007139C (resume point) */
 };
 static const RaDBody s_race_80071280 = { s_race_80071280_sites, 4u, 0x1ull, 1u, 0x0u };
 
@@ -2436,7 +2511,7 @@ unsigned char rad_race_8007A25C(void);
 
 static const RaDSite s_race_8007A25C_sites[] = {
     { 0x8007A2E0u, 0x80078368u, 0xFu, 0x2ull, 0u },  /* [0] jal 0x8007A2D8 */
-    { 0x8007A47Cu, 0x80061210u, 0x3u, 0x0ull, 38u },  /* [1] jal 0x8007A474 (resume point) */
+    { 0x8007A47Cu, 0x80061210u, 0x3u, 0x0ull, 41u },  /* [1] jal 0x8007A474 (resume point) */
 };
 static const RaDBody s_race_8007A25C = { s_race_8007A25C_sites, 2u, 0x1ull, 1u, 0x0u };
 
@@ -2864,6 +2939,9 @@ static int ra_dres_34(struct CPUState *cpu) { return ra_dbody_resume(cpu, 34u); 
 static int ra_dres_35(struct CPUState *cpu) { return ra_dbody_resume(cpu, 35u); }
 static int ra_dres_36(struct CPUState *cpu) { return ra_dbody_resume(cpu, 36u); }
 static int ra_dres_37(struct CPUState *cpu) { return ra_dbody_resume(cpu, 37u); }
+static int ra_dres_38(struct CPUState *cpu) { return ra_dbody_resume(cpu, 38u); }
+static int ra_dres_39(struct CPUState *cpu) { return ra_dbody_resume(cpu, 39u); }
+static int ra_dres_40(struct CPUState *cpu) { return ra_dbody_resume(cpu, 40u); }
 
 const RaDResume g_ra_dresume[] = {
     { "DecompMain80019950@800199A8", 0x800199A8u, 0x80019950u, { 0x8E830008u, 0x26930010u }, 0x0u, 0, ra_dbody_main_80019950_resume, ra_dres_0 },
@@ -2900,9 +2978,12 @@ const RaDResume g_ra_dresume[] = {
     { "DecompMenus80070ADC@80070BF8", 0x80070BF8u, 0x80070ADCu, { 0x3C028008u, 0x244286FCu }, 0x0u, 12, ra_dbody_menus_80070ADC_resume, ra_dres_31 },
     { "DecompMenus80070ADC@80070CF4", 0x80070CF4u, 0x80070ADCu, { 0x0C008888u, 0x34040001u }, 0x0u, 13, ra_dbody_menus_80070ADC_resume, ra_dres_32 },
     { "DecompMenus80070ADC@80070CFC", 0x80070CFCu, 0x80070ADCu, { 0x8FBF0028u, 0x8FB30024u }, 0x0u, 14, ra_dbody_menus_80070ADC_resume, ra_dres_33 },
-    { "DecompRace80061210@8006134C", 0x8006134Cu, 0x80061210u, { 0x93821EF0u, 0x00000000u }, 0x0u, 2, ra_dbody_race_80061210_resume, ra_dres_34 },
-    { "DecompRace80061210@80061364", 0x80061364u, 0x80061210u, { 0x00001021u, 0x8FBF0034u }, 0x0u, 3, ra_dbody_race_80061210_resume, ra_dres_35 },
-    { "DecompRace80071280@800713A4", 0x800713A4u, 0x80071280u, { 0x2A22000Au, 0x1440FFCAu }, 0x0u, 3, ra_dbody_race_80071280_resume, ra_dres_36 },
-    { "DecompRace8007A25C@8007A47C", 0x8007A47Cu, 0x8007A25Cu, { 0x8F8309C8u, 0x00001021u }, 0x0u, 1, ra_dbody_race_8007A25C_resume, ra_dres_37 },
+    { "DecompMenus800765B0@8007697C", 0x8007697Cu, 0x800765B0u, { 0x8F8321A8u, 0x8F842130u }, 0x2Cu, 0, ra_dbody_menus_800765B0_resume, ra_dres_34 },
+    { "DecompMenus800765B0@800769D8", 0x800769D8u, 0x800765B0u, { 0x8F821ECCu, 0x34039C40u }, 0x2Cu, 1, ra_dbody_menus_800765B0_resume, ra_dres_35 },
+    { "DecompMenus800765B0@800769FC", 0x800769FCu, 0x800765B0u, { 0x8FBF0044u, 0x8FB00040u }, 0x2Cu, 2, ra_dbody_menus_800765B0_resume, ra_dres_36 },
+    { "DecompRace80061210@8006134C", 0x8006134Cu, 0x80061210u, { 0x93821EF0u, 0x00000000u }, 0x0u, 2, ra_dbody_race_80061210_resume, ra_dres_37 },
+    { "DecompRace80061210@80061364", 0x80061364u, 0x80061210u, { 0x00001021u, 0x8FBF0034u }, 0x0u, 3, ra_dbody_race_80061210_resume, ra_dres_38 },
+    { "DecompRace80071280@800713A4", 0x800713A4u, 0x80071280u, { 0x2A22000Au, 0x1440FFCAu }, 0x0u, 3, ra_dbody_race_80071280_resume, ra_dres_39 },
+    { "DecompRace8007A25C@8007A47C", 0x8007A47Cu, 0x8007A25Cu, { 0x8F8309C8u, 0x00001021u }, 0x0u, 1, ra_dbody_race_8007A25C_resume, ra_dres_40 },
 };
-const unsigned g_ra_dresume_count = 38u;
+const unsigned g_ra_dresume_count = 41u;

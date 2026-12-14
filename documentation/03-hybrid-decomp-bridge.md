@@ -165,7 +165,9 @@ address and word, symbol names in the operands). For a body it works out:
   registers of its function (`BIOS_ARGS`, from the psx-spx function
   summary; one not listed still reads all four), and a call to printf
   (`0x80028B60`) with a constant format string reads `$a0` and one argument
-  register per conversion instead of all three varargs. RA49: an indirect
+  register per conversion instead of all three varargs; RA57: also when
+  `$a0` is set to a constant format on every path that joins before the
+  call (the most conversions of those formats). RA49: an indirect
   call (`jalr`) reads what any of its targets reads and kills what all of
   them write, where the listings fix the targets (`jalr_targets`): a field
   model from the decomp's types (Stream `wait`); a pointer variable whose
@@ -321,7 +323,7 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 51 bodies (every accepted body the coverage scenarios reach, except
+Wired: 52 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
@@ -350,7 +352,10 @@ descriptors 1 and 5 (called only at the setter's `0x80061490`, whose `$v0`
 its caller writes), checked on every call and accepted; RA55 menus `0x80063B04`, the menu block's
 slot animation (its record above `func_80021248`'s stack arguments), checked
 on every call and accepted. RA56 main `0x80021CBC`, the ordering table clear (its
-record above its two caller-frame records), opt-in.
+record above its two caller-frame records), opt-in. RA57 menus
+`0x800765B0`, the memory card screen's periodic animation (its callee
+`0x80076404` reaches LoadImage, whose RECT check prints a one-conversion
+format, so the `$a2` it is left is not read), opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

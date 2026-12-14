@@ -111,6 +111,45 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(P.callee_live(self.H), {A1, A2, A3})
         self.assertEqual([da.format_args(s) for s in ("x\\n", "%d", "%5.2f %*d %%", "%s%c")], [0, 1, 3, 2])
 
+    def test_printf_format_set_on_joined_paths(self):
+        # RA57: libgpu's RECT check sets $a0 to "%s:bad RECT" or "%s:" on two
+        # paths that join before its print call; the call reads one
+        # argument register per conversion of the larger format
+        pf, f1, f2 = 0x80028B60, 0x80010500, 0x80010510
+        T0 = 8
+
+        def fmt(lbl, other=None):
+            hi = (lui(A0, 0x8001), "lui", f"$a0, %hi(D_{lbl:08X})")
+            lo = (addiu(A0, A0, lbl & 0xFFFF), "addiu", f"$a0, $a0, %lo(D_{lbl:08X})")
+            return hi, lo
+        h1, l1 = fmt(f1)
+        h2, l2 = fmt(f2)
+        body = [beq(T0, ZERO, 4), NOP, h1, beq(ZERO, ZERO, 3), l1, h2, l2, jal(pf), NOP, JR_RA, NOP]
+        bad = [beq(T0, ZERO, 4), NOP, h1, beq(ZERO, ZERO, 3), l1, addu(A0, A3, ZERO), NOP, jal(pf), NOP,
+               JR_RA, NOP]
+        P = self.program({
+            pf: [addu(V0, A1, A2), addu(V0, V0, A3), JR_RA, NOP],
+            self.F: body,
+            self.G: bad,                                                    # one path unknown
+        })
+        d = P._root / "u" / "data.s"
+        d.write_text(f'    /* 0 {f1:08X} */ .asciz "%s:bad RECT"\n'
+                     f'    /* 0 {f2:08X} */ .asciz "%s:%d"\n', encoding="utf-8")
+        self.assertEqual(P.callee_live(self.F), {A1, A2})
+        self.assertEqual(P.callee_live(self.G), {A1, A2, A3})
+
+    def test_libgpu_rect_check_reads_its_name(self):
+        # RA57: LoadImage (main 0x8003418C) reads only its RECT and data
+        # pointers; its RECT check prints through D_8004E838 (printf) with a
+        # one-conversion format on either path, so menus 0x80076404 does not
+        # read the $a2 its caller leaves
+        P = tg.program("menus")
+        self.assertEqual(P.callee_live(0x80033F34), {A0, A1})
+        self.assertEqual(P.callee_live(0x8003418C), {A0, A1})
+        self.assertEqual(P.callee_live(0x80076404), {A0})
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_800765B0.c"))
+        self.assertTrue(a.ok, a.errors)
+
     def test_bios_stub_reads_its_arguments(self):
         # RA46: a BIOS call stub reads the argument registers of its
         # function; one not in BIOS_ARGS still reads all four.

@@ -75,6 +75,11 @@
 # RA56: main 0x80021CBC (the draw-buffer ordering table clear; resumable,
 # its resume record above its two caller-frame records, at $sp+0x1C) in,
 # opt-in until accepted.
+# RA57: menus 0x800765B0 (the memory-card screen's periodic animation; its
+# callee 0x80076404 reaches LoadImage, whose RECT check prints a one-
+# conversion format through printf, so the $a2 it is left is not read;
+# resumable, record at $sp+0x2C above its phase-table frame record) in,
+# opt-in until accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -242,6 +247,11 @@ file = "menus/menus_800762C0.c"
 name = "DecompMenus800762C0"
 credit = 74
 accepted = "B0C842A099DC9E6F"
+
+[[body]]
+file = "menus/menus_800765B0.c"
+name = "DecompMenus800765B0"
+credit = 0
 
 # ---- race ---------------------------------------------------------------------
 [[body]]

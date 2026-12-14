@@ -1065,10 +1065,9 @@ class Program:
         for t in ts:
             x = self.callee_live(t, stack)
             if t in PRINTF:
-                a = self.a0_const(fl, j)
-                s = self.string_at(a) if a is not None else None
-                if s is not None:
-                    x = x & frozenset((4,) + ARGS[1:1 + format_args(s)])
+                n = self.format_count(fl, j)
+                if n is not None:
+                    x = x & frozenset((4,) + ARGS[1:1 + n])
             r |= x
         return r
 
@@ -1121,11 +1120,43 @@ class Program:
         t = branch_target(fl.ins[c])
         r = self.callee_live(t, stack)
         if t in PRINTF:
-            a = self.a0_const(fl, c)
-            s = self.string_at(a) if a is not None else None
-            if s is not None:
-                r = r & frozenset((4,) + ARGS[1:1 + format_args(s)])
+            n = self.format_count(fl, c)
+            if n is not None:
+                r = r & frozenset((4,) + ARGS[1:1 + n])
         return r
+
+    def format_count(self, fl: Flow, c):
+        """RA57: the most arguments the constant printf format in $a0 at the
+        call at index c consumes, or None. The format is a0_const's, or,
+        when $a0 is set on several paths that join before the call (libgpu's
+        RECT check prints "%s:bad RECT" or "%s:" through its print
+        pointer), a constant on every path: each path ends in an addiu
+        %lo of a listed string whose base is the lui %hi of the same label."""
+        a = self.a0_const(fl, c)
+        if a is not None:
+            s = self.string_at(a)
+            return format_args(s) if s is not None else None
+        if c + 1 < len(fl.ins) and 4 in uses_defs(fl.ins[c + 1])[1]:
+            return None                 # the delay slot sets $a0: a0_const's case
+        n = None
+        for kind, k in origins(fl, c, 4):
+            if kind != "def":
+                return None
+            i = fl.ins[k]
+            m = SYM.search(i.ops)
+            if i.op != 9 or i.rs != 4 or not m or m.group(1) != "%lo" or m.group(4):
+                return None
+            ob = origins(fl, k, 4)
+            if len(ob) != 1:
+                return None
+            kb, b = next(iter(ob))
+            if kb != "def" or fl.ins[b].op != 0xF or f"%hi({m.group(2)})" not in fl.ins[b].ops:
+                return None
+            s = self.string_at(int(m.group(3), 16))
+            if s is None:
+                return None
+            n = max(n or 0, format_args(s))
+        return n
 
     def flow(self, a) -> Flow:
         if a not in self._flow:

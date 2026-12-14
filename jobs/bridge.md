@@ -1828,8 +1828,90 @@ host tests 5 / 5.
 
 - Pin `0x80021CBC` (credit 157) on the owner's decision, then the post-pin
   runs.
-- Menus `0x800765B0`: the `$a2` its callee `0x80076404` reads (a job of
-  its own).
+- Menus `0x800765B0`: the `$a2` its callee `0x80076404` reads (RA57).
+
+## RA57 - Constant print formats on joined paths (RA56 follow-up)
+
+Status: Review (2026-12-14).
+
+`thunk_gen.py report` after RA56: menus `0x800765B0` refused with
+"0x800769F4 -> 0x80076404: $a2 is read by the callee but not reproducible
+(differs by path)". The decomp has grown since RA56: 59 of 82 bodies before
+this job.
+
+Acceptance: `0x800765B0` wired with every register its callees read
+reproducible or shown unread, and every rule of AGENTS.md for decomp body
+ports met.
+
+### Findings
+
+- `0x80076404` sets `$a2` before each of its own calls; the read comes from
+  its callee `0x80075E18`, which loads the card icons: LoadImage (main
+  `0x8003418C`) is called in its loop with whatever `$a2` the previous
+  call left.
+- LoadImage reads only its RECT and data pointers. Its RECT check
+  (`0x80033F34`) prints through the libgpu print pointer `D_8004E838`
+  (whose only listed value is printf, `0x80028B60`) when the debug level
+  `D_8004E83E` is 1 or 2. The format is "%s:bad RECT" on one path and
+  "%s:" on the other; both consume one argument, so the print reads `$a0`
+  and `$a1` only.
+- The RA46 printf model already narrows a call with a constant format, but
+  only when `$a0` is set in straight-line code before the call; here the
+  two paths join just before the `jalr`, so the tool assumed all four
+  argument registers.
+- The debug level is 0 in the data and only SetGraphDebug (`0x80033CA0`,
+  never called) writes it, so the print does not run in this game at all;
+  the change does not rely on that.
+- `0x800765B0` runs in a busy loop on the memory card screen, about 2,700
+  calls a frame (5.3 million on `menu_tour.py --route cards`). Every
+  10,000th call recolours the lists and calls the redraw `0x80074154`,
+  which switches guest threads (a real resume every time); when the
+  selection pulse flag is set it also calls `0x80075674` with three stack
+  arguments; every 40,000th call it calls `0x80076404`. Its phase table is
+  a caller-frame record at `$sp` + 0x20 (RA56), so the resume record is at
+  `$sp` + 0x2C.
+
+### Change
+
+- `decomp_asm.Program.format_count`: the printf narrowing (direct calls
+  and calls through a pointer) accepts `$a0` set on several paths when
+  every path ends in an `addiu %lo` of a listed string whose base is the
+  `lui %hi` of the same label; it takes the most conversions of those
+  formats. Otherwise unchanged (a0_const first; a delay slot that sets
+  `$a0` stays a0_const's case).
+- Report 59 -> 60 of 82 (only `0x800765B0` changed; race `0x80060938`
+  stays refused for its `$v0`, the instruction named now `0x80060A6C`
+  instead of `0x800609B0`). Tool tests 72
+  (two new: joined formats with one unknown path; the libgpu RECT check,
+  LoadImage and `0x80076404` reading only their real arguments).
+- Wired opt-in: `DecompMenus800765B0` (resume points at `0x80076974`,
+  `0x800769D0`, `0x800769F4`; record of 20 bytes at `$sp` + 0x2C).
+
+### Results
+
+Checking every call of the full card route would take about two hours per
+run (about 1 ms per check, 5.3 million calls), so the every-call runs use a
+shortened card route (the card grid, one cursor move, then out; a scratch
+wrapper over `menu_tour.py`'s cards route), plus the menus tour.
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (short card route twice, the second staying 300 frames after the move; menus tour) | 2,222,853 / 2,222,853 checked and matched (704,263, 1,484,259, 34,331); 221 checks across a guest thread switch, all matched |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (short card route) | 724,259 / 724,259 and 17 / 17 diverged (caught); mode 3 needs two guest calls, which only the every-40,000th calls make |
+| all ports, the first 4,096 calls of each then every 50th (full card route, DEMO0) | every callee recorder registered; cards: 19 ports, 562,548 checks, `800765B0` 108,215 / 108,215 including all 969 calls that reach a callee (318 through the stack-argument call); DEMO0: 45 ports, 256,743 checks; 0 diverged, 0 abandoned, 0 skipped; DEMO0 in its recorded digest |
+| `RA_RESUME_FORCE=1` (full card route, DEMO0) | cards: 459 forced resumes (327 at `0x8007697C`, 132 at `0x800769FC`) all came back, 531 real resumes after the redraw's thread switch; 0 declined; DEMO0: 53,510 forced, all came back, in its recorded digest |
+| `all` plus `800765B0`, checks off (DEMO0..2, scripted race, cards, menus, ending, ending2, ARENA, pause, equip) | 5,310,000 calls (cards and menus); DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped |
+
+With every call checked the selection pulse flag was never set when a
+10,000th call came (the checks charge the original's cycles, which changes
+how many calls fall in a frame); the sampled run covered that path (318
+calls, all checked). Credit from the checks: 42 cycles (weighted
+`self_avg`). Host tests 5 / 5.
+
+### Open
+
+- Pin `0x800765B0` (credit 42) on the owner's decision, then the post-pin
+  runs.
 
 ## RA14 - Impure port validation
 
