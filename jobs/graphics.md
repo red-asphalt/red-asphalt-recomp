@@ -111,6 +111,19 @@ Stage 3 (2026-11-30, Review): edge culling and the pause menu.
 Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
 run.py options.
 
+Follow-up (2026-12-14): WRONG WAY banner (owner report: "WR" and "AY!" at
+the sides at 16:9). The banner is one packet per glyph in the HUD buffers
+(x 90..237, y 70..82 at 320x240); by its own centre each glyph went to the
+nearer edge, so the word was torn into WR / ONG W / AY!. The HUD wrap now
+groups pieces into rows (vertical overlap, gaps of 16 px or less); a row of
+two or more pieces that crosses the screen centre and is centred on it
+(within 24 px) stays centred whole. The armour gauge does not join rows.
+Evidence: scripted U-turn race at 16:9 shows "WRONG WAY!" whole and centred
+with the HUD at the edges (`ra_hud` run_centred 5, left 6, right 17); a
+normal 60 s race has run_frames 0. `ra_hud pieces` lists last frame's
+pieces.
+Status: Done (2026-12-14). User accepted after a playtest.
+
 ## RA21 - Internal resolution and filtering presets
 
 Expose and test the framework's internal-resolution presets and texture

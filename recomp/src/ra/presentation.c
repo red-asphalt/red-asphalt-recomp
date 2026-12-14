@@ -22,7 +22,8 @@
  * "DrawOTag(%08x)..." debug string) walks the ordering table it is about to
  * submit and anchors each HUD packet with psx_mod_anchor_hud_primitive:
  * left half to the left edge, right half to the right edge, and the centre
- * pieces (the armour gauge, anything centred on the screen) stay centred. The
+ * pieces (the armour gauge, anything centred on the screen) stay centred; a
+ * centred text run (WRONG WAY!, one packet per glyph) stays centred whole. The
  * guest packets, the OT and guest timing are untouched: the runtime translates
  * the tagged packets in its wide surface only, and the tags are word-guarded
  * and expire after two frames.
@@ -93,6 +94,12 @@ static const uint32_t k_drawotag_guard[2] = { 0x3C028005u, 0x9042E83Eu };
 static int s_hud_enabled;
 /* Last frame's counts, for the ra_hud debug command (diagnostics only). */
 static volatile uint32_t s_hud_calls, s_hud_left, s_hud_right, s_hud_centre, s_hud_walk_cut;
+static volatile uint32_t s_hud_run_centred, s_hud_run_frames;
+/* Box and size of the last centred run (ra_hud). */
+static volatile int s_run_last[5];
+/* Last frame's anchored pieces (ra_hud pieces). */
+#define RA_PIECE_LOG 48
+static volatile int s_plog_n, s_plog[RA_PIECE_LOG][5];
 
 static int sx11(uint32_t xy) { return ((int32_t)(xy << 21)) >> 21; }
 static int sy11(uint32_t xy) { return ((int32_t)((xy >> 16) << 21)) >> 21; }
@@ -193,6 +200,88 @@ static int ra_overlay_piece(const int bb[4], int dw, int dh)
     return (bb[2] - bb[0]) * 2 >= dw || (bb[3] - bb[1]) * 2 >= dh;
 }
 
+/* Centred text runs. A centred message (WRONG WAY!) is one packet per glyph
+ * in the same buffers; by its own centre each glyph went to the nearer edge,
+ * so the word was torn apart (WR at the left edge, ONG W centred, AY! at the
+ * right). HUD pieces in one row with small gaps form a run; a run that
+ * crosses the screen centre and is centred on it stays centred as a whole.
+ * The edge HUD never forms such a run: its left and right groups are far
+ * apart, and the armour gauge (already centred) does not join runs. */
+#define RA_HUD_PIECES_MAX  192
+#define RA_RUN_GAP         16     /* canonical px between glyphs in a run */
+#define RA_RUN_CENTRE_TOL  24     /* canonical px off the screen centre */
+
+struct ra_hud_piece {
+    uint32_t prim;
+    int bb[4];
+    int edge;
+    int run;
+};
+
+static int ra_run_root(struct ra_hud_piece *pc, int i)
+{
+    while (pc[i].run != i) {
+        pc[i].run = pc[pc[i].run].run;
+        i = pc[i].run;
+    }
+    return i;
+}
+
+static int ra_same_row(const int a[4], const int b[4], int gap)
+{
+    const int oy = (a[3] < b[3] ? a[3] : b[3]) - (a[1] > b[1] ? a[1] : b[1]);
+    const int ha = a[3] - a[1], hb = b[3] - b[1];
+    const int hmin = ha < hb ? ha : hb;
+    if (hmin <= 0 || oy * 2 < hmin)
+        return 0;
+    return b[0] <= a[2] + gap && a[0] <= b[2] + gap;
+}
+
+/* Pieces of a centred run get edge 0. Returns the number of pieces moved to
+ * the centre by this rule. */
+static uint32_t ra_centre_runs(struct ra_hud_piece *pc, int n, int dw)
+{
+    const int gap = RA_RUN_GAP * dw / 320, tol = RA_RUN_CENTRE_TOL * dw / 320;
+    for (int i = 0; i < n; i++) pc[i].run = i;
+    for (int i = 0; i < n; i++) {
+        /* A wide centred piece (the armour gauge) never bridges runs. */
+        if (pc[i].edge == 0 && (pc[i].bb[2] - pc[i].bb[0]) * 320 > 60 * dw) continue;
+        for (int j = i + 1; j < n; j++) {
+            if (pc[j].edge == 0 && (pc[j].bb[2] - pc[j].bb[0]) * 320 > 60 * dw) continue;
+            if (!ra_same_row(pc[i].bb, pc[j].bb, gap)) continue;
+            const int ra = ra_run_root(pc, i), rb = ra_run_root(pc, j);
+            if (ra != rb) pc[rb].run = ra;
+        }
+    }
+    uint32_t moved = 0;
+    for (int r = 0; r < n; r++) {
+        if (ra_run_root(pc, r) != r) continue;
+        int lo = 1 << 20, hi = -(1 << 20), members = 0;
+        for (int i = 0; i < n; i++)
+            if (ra_run_root(pc, i) == r) {
+                if (pc[i].bb[0] < lo) lo = pc[i].bb[0];
+                if (pc[i].bb[2] > hi) hi = pc[i].bb[2];
+                members++;
+            }
+        const int c2 = lo + hi;
+        if (members < 2 || lo * 2 >= dw || hi * 2 <= dw || c2 - dw > 2 * tol || dw - c2 > 2 * tol)
+            continue;
+        int top = 1 << 20, bottom = -(1 << 20);
+        for (int i = 0; i < n; i++)
+            if (ra_run_root(pc, i) == r) {
+                if (pc[i].bb[1] < top) top = pc[i].bb[1];
+                if (pc[i].bb[3] > bottom) bottom = pc[i].bb[3];
+                if (pc[i].edge != 0) {
+                    pc[i].edge = 0;
+                    moved++;
+                }
+            }
+        s_run_last[0] = lo; s_run_last[1] = hi; s_run_last[2] = top; s_run_last[3] = bottom;
+        s_run_last[4] = members;
+    }
+    return moved;
+}
+
 static int ra_race_resident(void);
 static int ra_race_paused(void);
 
@@ -205,7 +294,9 @@ static int ra_drawotag_wrap(struct CPUState *cpu)
      * in these buffers too and the race HUD is not drawn while paused. */
     if (psx_mod_widescreen_view_x_margin() > 0 && ra_race_resident() && !ra_race_paused()) {
         const int dw = (int)psx_mod_display_width(), dh = (int)psx_mod_display_height();
-        uint32_t left = 0, right = 0, centre = 0, cut = 0, ovl = 0;
+        static struct ra_hud_piece pc[RA_HUD_PIECES_MAX];
+        int npc = 0;
+        uint32_t left = 0, right = 0, centre = 0, cut = 0, ovl = 0, runs = 0;
         uint32_t p = cpu->gpr[4] & 0x1FFFFFu;
         if (dw > 0 && dh > 0) {
             for (uint32_t steps = 0;; steps++) {
@@ -235,17 +326,38 @@ static int ra_drawotag_wrap(struct CPUState *cpu)
                         ovl++;
                     } else if (k >= 0) {
                         const int edge = ra_hud_edge(bb, dw, dh);
-                        psx_mod_anchor_hud_primitive(prim, edge);
-                        if (edge < 0) left++; else if (edge > 0) right++; else centre++;
+                        if (npc < RA_HUD_PIECES_MAX) {
+                            pc[npc].prim = prim;
+                            pc[npc].edge = edge;
+                            for (int j = 0; j < 4; j++) pc[npc].bb[j] = bb[j];
+                            npc++;
+                        } else {
+                            /* More pieces than ever seen in a race frame:
+                             * the rest are anchored one by one. */
+                            psx_mod_anchor_hud_primitive(prim, edge);
+                            if (edge < 0) left++; else if (edge > 0) right++; else centre++;
+                        }
                     }
                 }
                 const uint32_t next = hdr & 0xFFFFFFu;
                 if (next == 0xFFFFFFu) break;
                 p = next & 0x1FFFFFu;
             }
+            runs = ra_centre_runs(pc, npc, dw);
+            s_plog_n = npc < RA_PIECE_LOG ? npc : RA_PIECE_LOG;
+            for (int i = 0; i < s_plog_n; i++) {
+                for (int j = 0; j < 4; j++) s_plog[i][j] = pc[i].bb[j];
+                s_plog[i][4] = pc[i].edge;
+            }
+            for (int i = 0; i < npc; i++) {
+                psx_mod_anchor_hud_primitive(pc[i].prim, pc[i].edge);
+                if (pc[i].edge < 0) left++; else if (pc[i].edge > 0) right++; else centre++;
+            }
         }
         s_hud_calls++;
         s_hud_left = left; s_hud_right = right; s_hud_centre = centre; s_hud_walk_cut += cut;
+        s_hud_run_centred = runs;
+        if (runs) s_hud_run_frames++;
         if (ovl) { s_ovl_frames++; s_ovl_n = ovl; }
     }
     /* The original queues the list exactly as before and accrues its own
@@ -316,7 +428,13 @@ static int ra_retained_scene(void)
 
 static int ra_hud_command(const char *args, char *reply, int cap)
 {
-    (void)args;
+    if (args && !strncmp(args, "pieces", 6)) {
+        size_t len = (size_t)snprintf(reply, (size_t)cap, "ra_hud pieces=%d", s_plog_n);
+        for (int i = 0; i < s_plog_n && len + 1 < (size_t)cap; i++)
+            len += (size_t)snprintf(reply + len, (size_t)cap - len, " [x %d..%d y %d..%d e %d]", s_plog[i][0],
+                                    s_plog[i][2], s_plog[i][1], s_plog[i][3], s_plog[i][4]);
+        return 0;
+    }
     snprintf(reply, (size_t)cap,
              "ra_hud: enabled=%d drawotag_calls=%u last_frame left=%u right=%u centre=%u walk_cut=%u margin=%d "
              "paused=%d pause_holds=%u end_holds=%u",
@@ -324,8 +442,12 @@ static int ra_hud_command(const char *args, char *reply, int cap)
              (unsigned)s_hud_centre, (unsigned)s_hud_walk_cut, (int)psx_mod_widescreen_view_x_margin(),
              ra_race_paused(), (unsigned)s_pause_holds, (unsigned)s_end_holds);
     size_t len = strlen(reply);
-    len += (size_t)snprintf(reply + len, (size_t)cap - len, " overlay_frames=%u last_overlay=%u",
-                            (unsigned)s_ovl_frames, (unsigned)s_ovl_n);
+    len += (size_t)snprintf(reply + len, (size_t)cap - len,
+                            " run_centred=%u run_frames=%u last_run=[x %d..%d y %d..%d n %d]"
+                            " overlay_frames=%u last_overlay=%u",
+                            (unsigned)s_hud_run_centred, (unsigned)s_hud_run_frames, s_run_last[0], s_run_last[1],
+                            s_run_last[2], s_run_last[3], s_run_last[4], (unsigned)s_ovl_frames,
+                            (unsigned)s_ovl_n);
     for (uint32_t i = 0; i < s_ovl_n && i < RA_OVERLAY_LOG && len + 1 < (size_t)cap; i++)
         len += (size_t)snprintf(reply + len, (size_t)cap - len, " [%08X op %02X x %d..%d y %d..%d]",
                                 (unsigned)s_ovl_addr[i], (unsigned)s_ovl_op[i], s_ovl_bb[i][0],
