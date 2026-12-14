@@ -80,6 +80,8 @@
 # conversion format through printf, so the $a2 it is left is not read;
 # resumable, record at $sp+0x2C above its phase-table frame record) in;
 # checked on every call (credit 42 from those checks), accepted.
+# RA58: menus 0x800710F0 (the title menu's hidden car display; a call after
+# `else` is no longer read as a declaration; resumable) in, opt-in.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -236,6 +238,11 @@ file = "menus/menus_80070ADC.c"
 name = "DecompMenus80070ADC"
 credit = 556
 accepted = "D89260439F2C59FC"
+
+[[body]]
+file = "menus/menus_800710F0.c"
+name = "DecompMenus800710F0"
+credit = 0
 
 [[body]]
 file = "menus/menus_800761C8.c"

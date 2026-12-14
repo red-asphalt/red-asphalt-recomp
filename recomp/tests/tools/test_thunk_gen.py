@@ -138,6 +138,18 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(P.callee_live(self.F), {A1, A2})
         self.assertEqual(P.callee_live(self.G), {A1, A2, A3})
 
+    def test_call_after_else_is_not_a_declaration(self):
+        # RA58: menus 0x800710F0 ends an if with "else\n
+        # func_800194C8_guest(0x28, 0x6A, ADDR_D_8005FB78);", which has the
+        # shape of a declaration (type "else"); the real declaration wins
+        b = tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_800710F0.c")
+        p = b.callees["func_800194C8_guest"]
+        self.assertTrue(p.ret.void)
+        self.assertEqual(len(p.params), 3)
+        self.assertTrue(all(x.known for x in p.params))
+        a = tg.Analysis(b)
+        self.assertTrue(a.ok, a.errors)
+
     def test_libgpu_rect_check_reads_its_name(self):
         # RA57: LoadImage (main 0x8003418C) reads only its RECT and data
         # pointers; its RECT check prints through D_8004E838 (printf) with a

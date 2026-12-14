@@ -67,6 +67,7 @@ FUNC = r"func_([0-9A-F]{8})(_guest)?"
 DECL = re.compile(r"(?:^|[;}\n])\s*(?:extern\s+)?([A-Za-z_][\w\s\*]*?)\b" + FUNC + r"\s*\(([^()]*)\)\s*;")
 DEFN = re.compile(r"(?:^|\n)\s*([A-Za-z_][\w\s\*]*?)\b" + FUNC + r"\s*\(([^()]*)\)\s*\{")
 CALL = re.compile(r"\b" + FUNC + r"\s*\(")
+STMT_KEYWORDS = frozenset({"else", "return", "do", "case", "goto", "default"})
 SIGNED = {"int", "short", "signed char", "long", "s32", "s16", "s8", "signed", "signed int",
           "signed short", "short int", "long int", "psx_s32", "int32_t", "int16_t", "int8_t"}
 UNSIGNED = {"psx_u32", "unsigned", "unsigned int", "unsigned short", "unsigned char", "char",
@@ -172,6 +173,10 @@ class Body:
                 break
         decls = {}
         for m in DECL.finditer(full):
+            # RA58: a call statement after a keyword ("else\n f(1, 2);") has
+            # the shape of a declaration; a type never starts with one
+            if m.group(1).split()[0] in STMT_KEYWORDS:
+                continue
             name = f"func_{m.group(2)}{m.group(3) or ''}"
             decls[name] = Proto(m.group(1), name, parse_params(m.group(4)))
         hd = header_decls()

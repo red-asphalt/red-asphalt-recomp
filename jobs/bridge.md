@@ -1927,6 +1927,84 @@ ending2, menus, ending, equip, cards, scripted race): digests kept, every
 forced resume came back, 0 declined; `800765B0` 292 forced at `0x8007697C`
 and 113 at `0x800769FC`.
 
+## RA58 - A call after `else` read as a declaration (RA57 follow-up)
+
+Status: Review (2026-12-14).
+
+`thunk_gen.py report` after RA57: 60 of 82. Menus `0x800710F0` was
+refused with "func_800194C8_guest: unsupported prototype", although the
+body declares that callee as `void func_800194C8_guest(int x, int y,
+psx_u32 s)`.
+
+Acceptance: `0x800710F0` wired with every callee prototype read from its
+real declaration, and every rule of AGENTS.md for decomp body ports met.
+
+### Findings
+
+- The body ends an `if` with `else\n    func_800194C8_guest(0x28, 0x6A,
+  ADDR_D_8005FB78);`. The tool's declaration pattern (a type, a callee name,
+  a parameter list, `;`) matches that call statement too, with "else" as
+  the type and the call's arguments as parameters; being later in the file
+  it replaced the real declaration.
+- Menus `0x800710F0` draws one frame of the title menu's hidden car display
+  (its loop is `0x80070D1C`, entered from the title menu's `0x8006CAC4` when
+  `func_8006C994(pad, 9)` returns 2: hold L2 + R1 and press Triangle,
+  Triangle, Up, Up, Left, Right, Down, Down, Cross, Cross, the code at
+  MENUS `D_800785BC`). The screen shows a car name with "Press X to
+  Display Car" and "To exit press Triangle"; Left / Right step the name
+  (each step redraws through `0x800710F0`), Triangle leaves. No coverage
+  scenario reached it; a scratch route over `menu_tour.py` does.
+- Each call ends with `func_80022050` (draws the frame) and
+  `func_80022220(1)` (waits for the next one); both switch guest threads, so
+  every call has two real resumes (the calls at `0x8007128C` and
+  `0x80071294`).
+  The record is 16 bytes at `$sp` + 0x14, above the outgoing stack argument
+  of `func_800195B4`.
+- Found on the way: pressing Cross on that screen (load and show the car,
+  `0x800712B4`) stops the game thread in the heap allocator `0x80012704`,
+  in Vanilla as well, so it is not caused by any port. The pad ring keeps
+  filling but is no longer read; the allocator's free-list walk is at a
+  null link. The heap list is sound when the screen opens (two free blocks
+  in a ring). The view branch of `0x800710F0` (view active) is therefore
+  not reached in these runs; nor is the caption chosen by `D_80056470`
+  (`0x800711B8`), which the title menu leaves at 0.
+
+### Change
+
+- `thunk_gen.Body`: a declaration match whose type begins with a statement
+  keyword (`else`, `return`, `do`, `case`, `goto`, `default`) is skipped.
+- Report 60 -> 61 of 82 (only `0x800710F0` changed). Tool tests 73 (one
+  new: the body's `func_800194C8_guest` prototype is the declared void one
+  with three known parameters, and the body is accepted).
+- Wired opt-in: `DecompMenus800710F0` (resume points at `0x80071100`,
+  `0x80071168`, `0x8007118C`, `0x800711B0`, `0x800711CC`, `0x80071234`,
+  `0x8007125C`, `0x80071278`, `0x8007128C`, `0x80071294`; record of 16
+  bytes at `$sp` + 0x14).
+
+### Results
+
+The car route (scratch, over `menu_tour.py`): enter the code on the title
+screen, step the car name Right then Left (20 or 40 presses each), leave
+with Triangle.
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (car route, 40 steps each way) | 81 / 81 checked and matched, all 81 across a guest thread switch; 891 callee calls recorded |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (car route) | 81 / 81 and 81 / 81 diverged (caught) |
+| all ports, the first 4,096 calls of each then every 50th (car route, DEMO0) | car: 14 ports, 452,927 checks, `800710F0` 41 / 41; DEMO0: 46 ports, 261,591 checks; 0 diverged, 0 abandoned, 0 skipped; DEMO0 in its recorded digest |
+| `RA_RESUME_FORCE=1` (car route, DEMO0) | car: per call four forced resumes on the caption path (the calls at `0x80071100`, `0x80071168`, `0x8007118C`, `0x800711CC`) all came back, and two real resumes; 7,300 forced in all, all came back; DEMO0: 63,503 forced, all came back, in its recorded digest; 0 declined, 0 dropped |
+| `all` plus `800710F0`, checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip, car route) | 41 calls (car route); DEMO0..2 in their recorded digests; every route finished; 0 declined, 0 dropped |
+
+Credit from the checks: 87 cycles (`self_avg`, 81 samples). Tool tests 73,
+host tests 5 / 5.
+
+### Open
+
+- Pin `0x800710F0` (credit 87) on the owner's decision, then the post-pin
+  runs.
+- The Cross stall on the car display (Vanilla too): find whether the
+  original does the same or the recompiled build differs.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
