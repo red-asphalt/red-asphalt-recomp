@@ -81,7 +81,8 @@
 # resumable, record at $sp+0x2C above its phase-table frame record) in;
 # checked on every call (credit 42 from those checks), accepted.
 # RA58: menus 0x800710F0 (the title menu's hidden car display; a call after
-# `else` is no longer read as a declaration; resumable) in, opt-in.
+# `else` is no longer read as a declaration; resumable) in; checked on every
+# call (credit 87 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -242,7 +243,8 @@ accepted = "D89260439F2C59FC"
 [[body]]
 file = "menus/menus_800710F0.c"
 name = "DecompMenus800710F0"
-credit = 0
+credit = 87
+accepted = "96366E35E8BF86DF"
 
 [[body]]
 file = "menus/menus_800761C8.c"

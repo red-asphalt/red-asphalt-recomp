@@ -1929,7 +1929,7 @@ and 113 at `0x800769FC`.
 
 ## RA58 - A call after `else` read as a declaration (RA57 follow-up)
 
-Status: Review (2026-12-14).
+Status: Done (2026-12-15). User accepted.
 
 `thunk_gen.py report` after RA57: 60 of 82. Menus `0x800710F0` was
 refused with "func_800194C8_guest: unsupported prototype", although the
@@ -1998,12 +1998,18 @@ with Triangle.
 Credit from the checks: 87 cycles (`self_avg`, 81 samples). Tool tests 73,
 host tests 5 / 5.
 
-### Open
+### Accepted (2026-12-15)
 
-- Pin `0x800710F0` (credit 87) on the owner's decision, then the post-pin
-  runs.
-- The Cross stall on the car display (Vanilla too): find whether the
-  original does the same or the recompiled build differs.
+`DecompMenus800710F0` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 87 from the checks; on by default in Modernized. Post-pin
+runs, defaults only: DEMO0..2 in their recorded digests; scripted race,
+menus, ending, ending2, ARENA, cards, pause, equip and the car route
+finished; 0 declined, 0 dropped; `800710F0` ran its 41 calls on the car
+route. `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus, ending, equip, cards,
+scripted race, car route): digests kept, every forced resume came back
+(582,177), 0 declined; `800710F0` 41 forced at each of its four
+caption-path calls. The Cross stall on the car display is taken up on its
+own.
 
 ## RA14 - Impure port validation
 

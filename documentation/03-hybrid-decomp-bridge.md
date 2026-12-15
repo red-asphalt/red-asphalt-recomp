@@ -359,7 +359,7 @@ accepted. RA57 menus
 format, so the `$a2` it is left is not read), checked on every call and
 accepted. RA58 menus `0x800710F0`, one frame of the title menu's hidden car
 display (a call after `else` was read as a declaration of its callee),
-opt-in.
+checked on every call and accepted.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
