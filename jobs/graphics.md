@@ -248,3 +248,61 @@ Modernized and measure the cost.
 
 Accepted by the owner, 2026-12-03, after testing the v0.1.0 release and the
 run.py options.
+
+## RA61 - HD texture pack from the disc
+
+The HD Texture Packs mod's dumper (framework,
+`recomp/psxrecomp/docs/HD_TEXTURE_PACKS.md`) writes one PNG per texture
+identity it sees: the same texture comes out once per palette the game
+computes and once per crop size, under hash names. A pack built from the
+disc's own images instead needs no gameplay and has one readable image per
+texture.
+
+Acceptance: a tool that writes every disc texture once, named after its
+file, and makes replacements with those names load in the game.
+
+### Findings
+
+- All 87 textures behind 189 dumped images of one session are TIMs on the
+  disc (standalone, sprite ANM frames, `.TX` / `.TK` pack entries, a
+  track's back-to-back sprite ANMs in TK chunk 7). 0 of the 189 PNGs are
+  byte-identical: they differ in palette (`C_TIG/TIGER3`: 36 palettes) or
+  crop size (`FONT/COPYFONT`: 244 x 39, 256 x 26, 256 x 39).
+- Palettes of those dumps: 36 exactly a disc palette, 152 a per-channel
+  function of a disc palette's colours (tints computed at run time), 1
+  neither. `TIGER3.TIM`, `TIGER4.TIM` and `TIGERTIM.TIM` share pixels with
+  different palettes; the race drew them in tints of `TIGERTIM`'s.
+
+### Change
+
+- `recomp/tools/local/xxh3.py`: XXH3-64 in plain Python (the loader's
+  hash), from xxHash v0.8.3's algorithm and default secret.
+- `recomp/tools/local/texture_pack.py`: `extract` (originals/ and
+  textures.json from the disc; dumps, when present, pick each texture's
+  palette and name), `link` (an Aliases block in the pack's config.yaml for
+  every replacement with an original's name; other lines kept), `enhance
+  --cmd` (run an upscaler into replacements/, then link), `status`.
+- documentation/13-texture-packs.md: the workflow and the palette limits.
+- Tool tests: `test_texture_pack.py` (11: the format document's hash
+  vectors and every length path, identities, names, ANM chunks, palette
+  choice from dumps, PNG filters, config.yaml block).
+
+### Results
+
+- `extract` on the disc: 822 textures (299 P8, 269 P4, 254 C16) in about
+  10 s; with the session's dumps, 87 textures have a palette from their
+  draws, one from another file (`C_TIG/TIGERTIM.png`).
+- In game (OpenGL window, `--no-launcher`, a scratch pack; the player's mod
+  state restored afterwards): with every texture replaced by a checkerboard
+  through the aliases, the title screen's menu item and the player's car
+  drew the checkerboard (1,432 replaced draws by the title, 132,236 by
+  600 frames into a race); the track scenery, the HUD and the menu screens
+  kept their original art. `replacement_count` matched the alias count in
+  every run (2, 29, 822).
+
+### Open
+
+- Draws with computed palettes (most race art) need the framework's OpenGL
+  HD path to recolour a replacement from its base palette to the drawn one.
+- Colourings that are not tints of each other need one image each, or a
+  recolour by palette index.
