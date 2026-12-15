@@ -25,6 +25,64 @@ index cff9a429da582f1525e2224c035729b9407583dd..02004300e7b692cf0357b3492c6ab793
    psx_shared_core(recomp-persistence-core)
  endif()
  
+diff --git a/docs/DUCKSTATION_TEXTURE_FORMAT.md b/docs/DUCKSTATION_TEXTURE_FORMAT.md
+index 855804182a6e03a17a78ae57d4979e2eff6b4723..c7b00d9f3657ccfb08e05d4f153ba8af22f3d009 100644
+--- a/docs/DUCKSTATION_TEXTURE_FORMAT.md
++++ b/docs/DUCKSTATION_TEXTURE_FORMAT.md
+@@ -158,6 +158,23 @@ features are outside the subset. Absolute paths and `..` traversal are
+ rejected. A direct canonical replacement takes precedence over its alias.
+ Unknown top-level options are reported by name and are not applied.
+ 
++`Palettes:` is an extension of this runtime (DuckStation does not read it).
++Each entry maps a palette hash (16 hex digits, as in a `texupload` name) to
++that palette's 16 or 256 words, 4 hex digits each, in VRAM order; an entry
++whose words do not hash to its key is reported and ignored. An upload
++replacement for a 4- or 8-bit texture whose name covers the full palette
++range (`P0-15` or `P0-255`) and whose palette is listed then also matches a
++draw of the same texture with another palette, when every colour the
++texture uses is a fixed function of its base colour, channel by channel
++(5-bit values; colour 0 stays 0, and in a semi-transparent draw the STP bit
++stays as it is). The image is then recoloured with that
++function: values between the known points interpolate linearly, values
++outside them keep the nearest point's offset. A replacement named for the
++drawn palette itself always wins. Recoloured images have their own 256 MiB
++cache; `recoloured_draws` in `hd_textures` counts them and
++`recolour_rejects` counts draws that could not be recoloured, by reason. This lets a pack
++keep one image per texture while the game draws it in tinted palettes.
++
+ The root-level authoring keys and defaults are:
+ 
+ | Key | Default | Behavior |
+diff --git a/docs/HD_TEXTURE_PACKS.md b/docs/HD_TEXTURE_PACKS.md
+index c0a7a211ee65504d8beb5d2064c2628fb3acb28e..cad17963b1663fb3c63fbf1fe1d6a545905a9a50 100644
+--- a/docs/HD_TEXTURE_PACKS.md
++++ b/docs/HD_TEXTURE_PACKS.md
+@@ -74,8 +74,10 @@ The Tomba example includes an inactive `config.yaml.example`. Copy it to
+ `config.yaml` at the pack root to choose authoring settings. Option keys go
+ directly at the YAML root, without an `Options:` section. `Aliases:` can map a
+ canonical identity to a friendly PNG/JPEG/WebP filename relative to
+-`replacements`; aliases do not alter the matching identity. See the format
+-guide for the supported keys and their bounds.
++`replacements`; aliases do not alter the matching identity. A `Palettes:`
++block (an extension) lists base palettes, so one image per texture also
++covers the palettes the game tints it with. See the format guide for the
++supported keys and their bounds.
+ 
+ ## Compatibility and diagnostics
+ 
+diff --git a/docs/TCP_COMMANDS.md b/docs/TCP_COMMANDS.md
+index 59839bc5e40550a917b65994cee6899a2628f4cd..2e631bbeb85e756b1067eaa941b2b55a7ee5abd9 100644
+--- a/docs/TCP_COMMANDS.md
++++ b/docs/TCP_COMMANDS.md
+@@ -85,7 +85,7 @@ Columns: **N** = native, **D** = DuckStation oracle.
+ | `bloom` | ✓ |   | `strength` (0..2), `threshold`, `time` (0/1), all optional | Read or set bloom live (`[video] bloom`). Replies the settings, `passes` and, while `time` is on, `us_mean`: the mean `glFinish`-fenced pass time over `timed` passes since the last query |
+ | `dithering` | ✓ |   | `mode` (optional: 0 off, 1 on (default, native grid), 2 fine (internal pixels)) | Read or set `[video] dithering` live. Replies `mode` |
+ | `post_aa` | ✓ |   | `mode` (optional: 0 off, 1 fxaa, 2 fxaa_hq) | Read or set post-process anti-aliasing live (`[video] antialiasing_mode`). Replies `mode`, `passes` (filtered presents so far) and `gpu_us`: the mean pass time since the last query when the run has `PSX_POST_AA_TIME=N` (N passes per present between `glFinish` fences, a measurement mode), else 0 |
+-| `hd_textures` | ✓ |   | optional `replacements`, `dump` (0 or 1), `reload` (1) | HD pack root, switches, backend support, replacement count, matched/ready/applied draw counts, queued/pending dumps, composition hits/builds/pixels, GL uploads/evictions, decoded images/evictions/bytes. Optional controls update the configured host pack on the emulation thread; no configured root is an error. Reload retains unchanged upload identities. OpenGL displays replacements; software/Vulkan retain original artwork. Pair with `present_shot` for visual evidence and native VRAM probes for architectural data |
++| `hd_textures` | ✓ |   | optional `replacements`, `dump` (0 or 1), `reload` (1) | HD pack root, switches, backend support, replacement count, matched/ready/applied draw counts, queued/pending dumps, composition hits/builds/pixels, GL uploads/evictions, decoded images/evictions/bytes, recoloured draws, recolour rejects by reason (`no_base`, `range`, `transparency`, `stp`, `not_function`). Optional controls update the configured host pack on the emulation thread; no configured root is an error. Reload retains unchanged upload identities. OpenGL displays replacements; software/Vulkan retain original artwork. Pair with `present_shot` for visual evidence and native VRAM probes for architectural data |
+ | `gl_interp` | ✓ |   | — | OpenGL frame-rate presenter ([FRAME_RATE.md](FRAME_RATE.md)): enabled/suspended, host and target Hz, swaps, `source` (`vblank`/`flip`), `flip_period`, `captures` (new source frames) and `duplicates` (VBlanks that re-presented the same frame) |
+ | `render_pass_stats` | ✓ |   | — | Render passes ([RENDER_PASSES.md](RENDER_PASSES.md)): plans, phases wanted/planned (shedding), passes, rollbacks (`nesting_repairs`: watchdog aborts whose skipped frame exits the restore undid), dropped device stores by class, `verify_mismatch` under `PSX_RENDER_PASS_VERIFY=1`, host-time split per pass, smoothed pass cost (`cost_us`; `cost_rewarms`: estimates no pass had run on for a while, measured again), presents made from pass images (`late_presents`: held past the frame's planned end because the next flip was late; `expired`: frames whose images stopped showing after several frame lengths without a flip), pass image textures allocated (`image_textures`, `image_bytes`), `status` (`psx_mod_render_pass_status`: 0 ready, 1 no presenter, 2 backend, 3 disabled, 4 session, 5 fast-forward, 6 busy), `backups_reused` (passes that reused the previous pass's VRAM backup), `spans` / `span_failures` and the last failure `span_fail` (`psx_mod_run_guest_span`: reason, exit PC, `$ra`, PC after a call that did not return) |
+ | `window_size` | ✓ |   | `w`, `h` | Resize the game window as a player would (Fit / adaptive widescreen follow it): window-shaped checks in `--hidden-window` runs. Pair with `present_shot` |
 diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
 index 2cddb1f68d44c715f586d7f5bef49022f8badd64..8e9faf53fa3841fd0ef64d35a8fc077ca368b424 100644
 --- a/runtime/CMakeLists.txt
@@ -100,6 +158,60 @@ index 87ec5e19e5d63f410f8f596067c022acdd87bd09..28773d827801c667f0659d16aaa2ca38
  } CDROMDebugState;
  
  typedef struct CDROMSectorDebugState {
+diff --git a/runtime/include/duckstation_texture_pack.h b/runtime/include/duckstation_texture_pack.h
+index d0569139bfd4618ae1e9ef7691f33d1c137cf595..f9a9c5bb55d9c5827099cd198a29f25dd5a2a73e 100644
+--- a/runtime/include/duckstation_texture_pack.h
++++ b/runtime/include/duckstation_texture_pack.h
+@@ -42,8 +42,19 @@ typedef struct DuckTexturePackInfo {
+     size_t snapshot_bytes;
+     uint64_t decoded_images, decode_evictions;
+     size_t decoded_bytes;
++    /* Draws of a replaced upload with another palette that could not be
++     * recoloured, by reason (enum DuckRecolourReject). */
++    uint64_t recolour_rejects[5];
+ } DuckTexturePackInfo;
+ 
++enum DuckRecolourReject {
++    DUCK_RECOLOUR_NO_BASE = 0,      /* base palette not listed (Palettes) */
++    DUCK_RECOLOUR_RANGE = 1,        /* reduced range, CLUT outside VRAM */
++    DUCK_RECOLOUR_TRANSPARENCY = 2, /* a used colour becomes or stops being 0 */
++    DUCK_RECOLOUR_STP = 3,          /* semi-transparent draw changes an STP bit */
++    DUCK_RECOLOUR_NOT_FUNCTION = 4  /* one base value maps to two drawn values */
++};
++
+ typedef struct DuckTextureMatch {
+     DuckTextureKey key;
+     uint64_t entry_id;
+@@ -60,6 +71,16 @@ typedef struct DuckTextureMatch {
+     int32_t clip_v;
+     uint16_t clip_width;
+     uint16_t clip_height;
++    /* Recolour (an extension beyond the DuckStation format): the draw's
++     * palette is not the replacement's base palette (config.yaml Palettes),
++     * but every colour the source uses is a fixed function of its base
++     * colour, channel by channel. recolour_known[c] bit v set: 5-bit base
++     * value v of channel c (0 red, 1 green, 2 blue) is drawn as
++     * recolour_map[c][v]. recolour_palette hashes the drawn palette. */
++    uint8_t recolour;
++    uint8_t recolour_map[3][32];
++    uint32_t recolour_known[3];
++    uint64_t recolour_palette;
+ } DuckTextureMatch;
+ 
+ typedef struct DuckTextureConfig {
+@@ -92,7 +113,11 @@ typedef struct DuckTexturePixels {
+  * replacements directory itself. Missing folders are valid empty packs, so
+  * a new pack can start by dumping. Recursive image scan; no game assets bundled.
+  * PNG, JPEG and WebP payloads; unsupported options and invalid names are
+- * diagnosed. Upstream config.yaml keys are root-level scalar options. */
++ * diagnosed. Upstream config.yaml keys are root-level scalar options.
++ * Extension: a Palettes: block maps a palette hash (16 hex digits) to its 16
++ * or 256 words (4 hex digits each, in order); an upload replacement whose
++ * full-range palette is listed there also matches draws with a recolourable
++ * palette (DuckTextureMatch.recolour). */
+ int duck_texture_pack_create(const char* root, DuckTexturePack** out_pack,
+                              char* error, size_t error_capacity);
+ void duck_texture_pack_destroy(DuckTexturePack* pack);
 diff --git a/runtime/include/fntrace.h b/runtime/include/fntrace.h
 index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab45894706997d847e36 100644
 --- a/runtime/include/fntrace.h
@@ -157,6 +269,21 @@ index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..c9e05bff95f7374730fb16a1afc1e630
  /* Install the dispatcher hook. Call once at startup AFTER registering (the
   * mod runtime calls it again after arming package-gated overrides — safe).
   * Cheap with nothing registered — it leaves the hook NULL, so dispatch is
+diff --git a/runtime/include/gpu_hd_textures.h b/runtime/include/gpu_hd_textures.h
+index eb2f0c17c72b68bca27e97aad0904b2799d454a8..bf5085562d5fb3512c983330ca7a3011a47530be 100644
+--- a/runtime/include/gpu_hd_textures.h
++++ b/runtime/include/gpu_hd_textures.h
+@@ -34,6 +34,10 @@ typedef struct GpuHdTextureDiag {
+     uint64_t composition_hits, composition_builds, composition_pixels;
+     uint64_t gl_uploads, gl_evictions;
+     uint64_t decoded_images, decode_evictions, decoded_bytes;
++    /* Ready draws that used a replacement recoloured to the drawn palette. */
++    uint64_t recoloured_draws;
++    /* DuckTexturePackInfo.recolour_rejects (enum DuckRecolourReject). */
++    uint64_t recolour_rejects[5];
+ } GpuHdTextureDiag;
+ void gpu_hd_textures_get_diag(GpuHdTextureDiag* out);
+ void gpu_hd_textures_note_applied(void);
 diff --git a/runtime/include/gpu_render.h b/runtime/include/gpu_render.h
 index 3cc0ff493127ff6a73e3694ae7758e2685064045..e24153faeaed27895ffbf63c6cff9e91365d36dd 100644
 --- a/runtime/include/gpu_render.h
@@ -325,7 +452,7 @@ index 921b6e01947e26289aa2b69188ece9c7e715c060..16f27c108b0c4a2fb3fa85a86f45d801
  
  uint64_t cdrom_debug_get_trace(const CDROMTraceEntry** out_entries) {
 diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
-index 45ed18ad069cef752772975ccc94630c5fda33ce..3dd7a59524f982217b923374394e9cde97384007 100644
+index 45ed18ad069cef752772975ccc94630c5fda33ce..1371bccc575ba993a0068b7382acdee3e238b06b 100644
 --- a/runtime/src/debug_server.c
 +++ b/runtime/src/debug_server.c
 @@ -6375,6 +6375,8 @@ static void handle_cdrom_state(int id, const char *json)
@@ -347,6 +474,220 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3dd7a59524f982217b923374394e9cde
               s.i_stat);
  }
  
+@@ -10954,6 +10959,8 @@ static void handle_hd_textures(int id, const char *json)
+              "\"composition_hits\":%llu,\"composition_builds\":%llu,\"composition_pixels\":%llu,"
+              "\"gl_uploads\":%llu,\"gl_evictions\":%llu,"
+              "\"decoded_images\":%llu,\"decode_evictions\":%llu,\"decoded_bytes\":%llu,"
++             "\"recoloured_draws\":%llu,\"recolour_rejects\":{\"no_base\":%llu,\"range\":%llu,"
++             "\"transparency\":%llu,\"stp\":%llu,\"not_function\":%llu},"
+              "\"diagnostic\":\"%s\"}",
+              id, root_json, info.active ? "true" : "false",
+              info.replacements ? "true" : "false", info.dump ? "true" : "false", info.format,
+@@ -10969,7 +10976,11 @@ static void handle_hd_textures(int id, const char *json)
+              (unsigned long long)info.composition_pixels,
+              (unsigned long long)info.gl_uploads, (unsigned long long)info.gl_evictions,
+              (unsigned long long)info.decoded_images, (unsigned long long)info.decode_evictions,
+-             (unsigned long long)info.decoded_bytes, diagnostic_json);
++             (unsigned long long)info.decoded_bytes,
++             (unsigned long long)info.recoloured_draws,
++             (unsigned long long)info.recolour_rejects[0], (unsigned long long)info.recolour_rejects[1],
++             (unsigned long long)info.recolour_rejects[2], (unsigned long long)info.recolour_rejects[3],
++             (unsigned long long)info.recolour_rejects[4], diagnostic_json);
+ }
+ 
+ /* Dynamic internal resolution ([video] dynamic_resolution; docs/TCP_COMMANDS.md).
+diff --git a/runtime/src/duckstation_texture_pack.cpp b/runtime/src/duckstation_texture_pack.cpp
+index 246f9ede0c8a7299e33302449b95f51d987dee95..e7c8a87bb7226fd242e44d7dcfe6d1502faa7b6d 100644
+--- a/runtime/src/duckstation_texture_pack.cpp
++++ b/runtime/src/duckstation_texture_pack.cpp
+@@ -163,6 +163,10 @@ struct Source {
+     uint8_t kind = DUCK_TEXTURE_UPLOAD;
+     bool used = false;
+     bool dump_dirty = false;
++    /* Palette indices the words use, read as P4 [0] / P8 [1]; filled on the
++     * first recolour query (bit 0 / 1 of used_known). */
++    std::array<std::array<uint64_t,4>,2> used_indices{};
++    uint8_t used_known = 0;
+ };
+ struct Upload { std::shared_ptr<Source> source; Rect active{}; unsigned splits = 0; };
+ struct PageSource { std::shared_ptr<Source> source; uint8_t depth = 0; uint16_t clut_x = 0, clut_y = 0; };
+@@ -357,6 +361,10 @@ struct DuckTexturePack {
+     bool copy_pending = false;
+     std::vector<RectHash> rect_cache;
+     std::vector<MatchCache> match_cache;
++    /* Recolour rejections by DuckRecolourReject (render thread only). */
++    std::array<uint64_t,5> recolour_rejects{};
++    /* config.yaml Palettes: base palette words by their XXH3 (recolour). */
++    std::unordered_map<uint64_t, std::vector<uint16_t>> base_palettes;
+     std::shared_ptr<DumpHistory> dump_history = std::make_shared<DumpHistory>();
+     DuckTextureConfig config{0,0,0,16,16,128,128,0,0,0,1,0,1,0,0};
+     size_t snapshot_bytes = 0, palette_records = 0;
+@@ -461,11 +469,80 @@ bool option(DuckTexturePack& p, const std::string& key, const std::string& value
+     }
+     return false;
+ }
++/* Palettes: entry: `HASH: "WWWW..."`, 16 or 256 words as 4 hex digits each.
++ * The key must be the words' own hash, so a stale entry cannot recolour. */
++void base_palette(DuckTexturePack& p, const std::string& key, const std::string& value) {
++    uint64_t hash = 0;
++    if (key.size() != 16 || !number(key, hash, 16)) { note(p, "invalid palette key"); return; }
++    if (value.size() != 16 * 4 && value.size() != 256 * 4) { note(p, "invalid palette length"); return; }
++    std::vector<uint16_t> words(value.size() / 4);
++    for (size_t i = 0; i < words.size(); ++i)
++        if (!number(value.substr(i * 4, 4), words[i], 16)) { note(p, "invalid palette word"); return; }
++    if (duck_texture_hash_words_le(words.data(), words.size()) != hash) { note(p, "palette hash mismatch"); return; }
++    p.base_palettes[hash] = std::move(words);
++}
++/* The palette indices a source's words use, as P4 (depth 0) or P8 (1). */
++const std::array<uint64_t,4>* used_indices(Source& source, unsigned depth) {
++    if (depth > 1 || source.words.size() != size_t(source.rect.w) * source.rect.h) return nullptr;
++    auto& mask = source.used_indices[depth];
++    if (!(source.used_known & (1u << depth))) {
++        mask = {};
++        const unsigned bits = depth == 0 ? 4 : 8, per = 16 / bits, low = (1u << bits) - 1;
++        for (const uint16_t word : source.words)
++            for (unsigned n = 0; n < per; ++n) {
++                const unsigned index = (word >> (n * bits)) & low;
++                mask[index >> 6] |= UINT64_C(1) << (index & 63);
++            }
++        source.used_known |= uint8_t(1u << depth);
++    }
++    return &mask;
++}
++/* A full-range upload replacement drawn with another palette: accept it when
++ * every colour the source uses maps from its base colour (Palettes) to the
++ * drawn colour by one function per 5-bit channel. Transparency (word 0) must
++ * stay as it is; so must the STP bit in a semi-transparent draw (it selects
++ * which texels blend; an opaque draw ignores it). Fills match.recolour*. */
++bool recolour_match(DuckTexturePack& p, const HdTextureDrawQuery& q, const DuckTextureKey& k,
++                    Source* source, bool semi, DuckTextureMatch& match) {
++    if (!source || k.kind != DUCK_TEXTURE_UPLOAD || k.depth > 1) return false;
++    const auto reject = [&](DuckRecolourReject why) { ++p.recolour_rejects[why]; return false; };
++    const unsigned n = k.depth == 0 ? 16 : 256;
++    const auto base = p.base_palettes.find(k.palette_hash);
++    if (base == p.base_palettes.end() || base->second.size() != n) return reject(DUCK_RECOLOUR_NO_BASE);
++    if (k.palette_min != 0 || k.palette_max != n - 1 || q.clut_x % 16 || q.clut_x + n > 1024 || q.clut_y >= 512)
++        return reject(DUCK_RECOLOUR_RANGE);
++    const auto* used = used_indices(*source, k.depth);
++    if (!used) return reject(DUCK_RECOLOUR_RANGE);
++    const uint16_t* drawn = q.vram + size_t(q.clut_y) * 1024 + q.clut_x;
++    std::memset(match.recolour_map, 0, sizeof(match.recolour_map));
++    std::memset(match.recolour_known, 0, sizeof(match.recolour_known));
++    bool any = false;
++    for (unsigned i = 0; i < n; ++i) {
++        if (!(((*used)[i >> 6] >> (i & 63)) & 1)) continue;
++        const uint16_t b = base->second[i], d = drawn[i];
++        if (!b || !d) { if (b != d) return reject(DUCK_RECOLOUR_TRANSPARENCY); continue; }
++        if (semi && ((b ^ d) & 0x8000u)) return reject(DUCK_RECOLOUR_STP);
++        for (unsigned c = 0; c < 3; ++c) {
++            const unsigned from = (b >> (5 * c)) & 31, to = (d >> (5 * c)) & 31;
++            if ((match.recolour_known[c] >> from) & 1) {
++                if (match.recolour_map[c][from] != to) return reject(DUCK_RECOLOUR_NOT_FUNCTION);
++            } else {
++                match.recolour_known[c] |= 1u << from;
++                match.recolour_map[c][from] = uint8_t(to);
++            }
++        }
++        any = true;
++    }
++    if (!any) return reject(DUCK_RECOLOUR_TRANSPARENCY);
++    match.recolour = 1;
++    match.recolour_palette = duck_texture_hash_words_le(drawn, n);
++    return true;
++}
+ void load_config(DuckTexturePack& p, const fs::path& path) {
+     std::error_code ec;
+     if (!fs::exists(path, ec)) return;
+     if (fs::file_size(path, ec) > 1024 * 1024 || ec) { note(p, "config.yaml exceeds 1 MiB"); return; }
+-    std::ifstream file(path); std::string line; bool aliases = false;
++    std::ifstream file(path); std::string line; std::string section;
+     while (std::getline(file, line)) {
+         const std::string text = trim(line);
+         if (text.empty() || text.front() == '#') continue;
+@@ -476,11 +553,12 @@ void load_config(DuckTexturePack& p, const fs::path& path) {
+         std::string value = unquote(text.substr(colon + 1));
+         const bool indented = line.front() == ' ' || line.front() == '\t';
+         if (!indented) {
+-            aliases = key == "Aliases";
+-            if (!aliases && !option(p,key,value)) note(p,"unsupported config.yaml option: " + key);
++            section = key == "Aliases" || key == "Palettes" ? key : "";
++            if (section.empty() && !option(p,key,value)) note(p,"unsupported config.yaml option: " + key);
+             continue;
+         }
+-        if (!aliases) { note(p,"unsupported nested config.yaml option: " + key); continue; }
++        if (section.empty()) { note(p,"unsupported nested config.yaml option: " + key); continue; }
++        if (section == "Palettes") { base_palette(p, key, value); continue; }
+         DuckTextureKey parsed{};
+         if (!duck_texture_parse_name(key.c_str(), &parsed)) { note(p, "invalid alias key"); continue; }
+         if (value == "|" || value == "|-" || value == ">" || value == ">-") {
+@@ -815,6 +893,7 @@ void duck_texture_pack_get_info(const DuckTexturePack* p, DuckTexturePackInfo* o
+         out->root = p->root.c_str(); out->diagnostic = p->reported_diagnostic.c_str(); out->replacement_count = p->entries.size();
+         out->ambiguous_count = p->ambiguous; out->ignored_count = p->ignored; out->queued_dump_count = p->queued_dumps;
+         out->snapshot_bytes = p->snapshot_bytes;
++        std::copy(p->recolour_rejects.begin(),p->recolour_rejects.end(),out->recolour_rejects);
+         for (const auto& source : p->sources) if (source->dump_owner == p && source->dump_dirty && !source->records.empty()) {
+             ++out->pending_dump_sources; out->pending_palette_records += source->records.size();
+         }
+@@ -1042,17 +1121,19 @@ int duck_texture_pack_match_parts(DuckTexturePack* p, const HdTextureDrawQuery*
+         const unsigned ppw = expansion(q->depth);
+         std::vector<DuckTextureMatch> candidates;
+         bool over_budget = false; size_t checked = 0;
+-        const auto consider = [&](size_t index, int u, int v, Rect surviving) {
++        const auto consider = [&](size_t index, int u, int v, Rect surviving, Source* source) {
+             if (candidates.size() >= kMaxParts*4) { over_budget = true; return; }
+             const Entry& e = p->entries[index]; const auto& k = e.key;
+             bool valid = false;
+-            if (palette_hash(*q,k.palette_min,k.palette_max,valid) != k.palette_hash || !valid) return;
++            DuckTextureMatch part{};
++            if ((palette_hash(*q,k.palette_min,k.palette_max,valid) != k.palette_hash || !valid) &&
++                !recolour_match(*p,*q,k,source,st != 0,part)) return;
+             const int left = std::max({u,(int(surviving.x)-q->page_x)*int(ppw),int(q->u_first)});
+             const int top = std::max({v,int(surviving.y)-q->page_y,int(q->v_first)});
+             const int right = std::min({u+k.width,(int(surviving.x+surviving.w)-q->page_x)*int(ppw),int(q->u_last)+1});
+             const int bottom = std::min({v+k.height,int(surviving.y+surviving.h)-q->page_y,int(q->v_last)+1});
+             if (right <= left || bottom <= top) return;
+-            DuckTextureMatch part{}; part.key = k; part.entry_id = index+1; part.replacement_path = e.path.c_str();
++            part.key = k; part.entry_id = index+1; part.replacement_path = e.path.c_str();
+             part.origin_u = u; part.origin_v = v; part.source_width = k.width; part.source_height = k.height;
+             part.clip_u = left; part.clip_v = top; part.clip_width = static_cast<uint16_t>(right-left); part.clip_height = static_cast<uint16_t>(bottom-top);
+             candidates.push_back(part);
+@@ -1069,7 +1150,7 @@ int duck_texture_pack_match_parts(DuckTexturePack* p, const HdTextureDrawQuery*
+                 if (source.w != k.source_width_words || source.h != k.source_height) continue;
+                 Rect rect{source.x+k.offset_x/ppw,source.y+k.offset_y,unsigned(k.width)/ppw,k.height};
+                 if (intersects(rect,wanted)) consider(index,(int(source.x)-q->page_x)*int(ppw)+k.offset_x,
+-                                                     int(source.y)-q->page_y+k.offset_y,upload.active);
++                                                     int(source.y)-q->page_y+k.offset_y,upload.active,upload.source.get());
+                 if (over_budget) break;
+             }
+             if (over_budget) break;
+@@ -1087,7 +1168,7 @@ int duck_texture_pack_match_parts(DuckTexturePack* p, const HdTextureDrawQuery*
+             const auto found = group.hashes.find(cached_hash(*p,*q,rect));
+             if (found != group.hashes.end()) for (const size_t index : found->second) {
+                 if (++checked > 4096) { over_budget = true; break; }
+-                consider(index,r.x,r.y,rect);
++                consider(index,r.x,r.y,rect,nullptr);
+             }
+             if (over_budget) break;
+         }
+@@ -1102,6 +1183,18 @@ int duck_texture_pack_match_parts(DuckTexturePack* p, const HdTextureDrawQuery*
+                 a.source_width == b.source_width && a.source_height == b.source_height && a.clip_u == b.clip_u && a.clip_v == b.clip_v &&
+                 a.clip_width == b.clip_width && a.clip_height == b.clip_height;
+         };
++        /* A replacement for the drawn palette itself wins over a recoloured
++         * one covering the same source rectangle. */
++        const auto same_place = [](const DuckTextureMatch& a, const DuckTextureMatch& b) {
++            return a.key.kind == b.key.kind && a.key.source_hash == b.key.source_hash && a.origin_u == b.origin_u &&
++                a.origin_v == b.origin_v && a.source_width == b.source_width && a.source_height == b.source_height;
++        };
++        std::vector<DuckTextureMatch> kept;
++        for (const auto& c : candidates)
++            if (!c.recolour || std::none_of(candidates.begin(),candidates.end(),[&](const DuckTextureMatch& x) {
++                    return !x.recolour && same_place(c,x); }))
++                kept.push_back(c);
++        candidates.swap(kept);
+         std::vector<DuckTextureMatch> parts;
+         for (const auto& candidate : candidates) {
+             auto previous = std::find_if(parts.begin(),parts.end(),[&](const DuckTextureMatch& a) { return same_coverage(a,candidate); });
 diff --git a/runtime/src/fntrace.c b/runtime/src/fntrace.c
 index 6aca77e14e0a37fc5a63e96ce7f5cb8d5f1c0503..b5e89aba07a8306a4d0595a8b9cae49c1a45e46d 100644
 --- a/runtime/src/fntrace.c
@@ -576,6 +917,208 @@ index ac8635cf845fc12575eef842ec744c77e2408429..d71c9563674d4a72a2305601a7f39ed1
      case RTH_WIDE_FEEDBACK:
          glb_wide_feedback_rect(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
                                 v[10], v[11]);
+diff --git a/runtime/src/gpu_hd_textures.cpp b/runtime/src/gpu_hd_textures.cpp
+index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84c54eff52 100644
+--- a/runtime/src/gpu_hd_textures.cpp
++++ b/runtime/src/gpu_hd_textures.cpp
+@@ -32,6 +32,10 @@ constexpr size_t kMaxParts = 64;
+  * beyond decodes on demand under the normal budget. */
+ constexpr size_t kPreloadMaxBytes = size_t{512} * 1024u * 1024u;
+ constexpr unsigned kPreloadThreads = 4;
++/* Recoloured whole-texture replacements (a pack's one image drawn in another
++ * palette, config.yaml Palettes): their own byte and entry budget. */
++constexpr size_t kRecolourBudget = size_t{256} * 1024u * 1024u;
++constexpr size_t kRecolourCount = 256;
+ struct Composition {
+     std::vector<uint64_t> signature;
+     std::vector<uint8_t> rgba;
+@@ -49,6 +53,8 @@ struct Session {
+     bool copy_pending = false;
+     std::vector<std::shared_ptr<Composition>> compositions;
+     size_t composition_bytes = 0;
++    std::vector<std::shared_ptr<Composition>> recolours;
++    size_t recolour_bytes = 0;
+     uint64_t composition_clock = 0;
+     std::string dump_error;
+     std::deque<std::string> diagnostics;
+@@ -149,6 +155,82 @@ void replacement_pixel(const DuckTexturePixels& image, bool semi, bool linear,
+     for (int channel = 0; channel < 3; ++channel)
+         output[channel] = weight > 0 ? static_cast<uint8_t>(std::clamp(sum[channel] / weight + 0.5, 0.0, 255.0)) : nearest[channel];
+ }
++/* A recolour match maps 5-bit base values to drawn values per channel at the
++ * values the source uses. Replacement colours between them interpolate;
++ * outside them they keep the nearest point's offset. */
++using RecolourLut = std::array<std::array<uint8_t,256>,3>;
++RecolourLut recolour_lut(const DuckTextureMatch& match) {
++    RecolourLut lut{};
++    for (int c = 0; c < 3; ++c) {
++        std::vector<std::pair<double,double>> points;
++        for (int v = 0; v < 32; ++v)
++            if ((match.recolour_known[c] >> v) & 1u) points.emplace_back(v, match.recolour_map[c][v]);
++        for (int i = 0; i < 256; ++i) {
++            const double x = i * 31.0 / 255.0;
++            double y = x;
++            if (points.size() == 1 || (!points.empty() && x <= points.front().first))
++                y = x + points.front().second - points.front().first;
++            else if (!points.empty() && x >= points.back().first)
++                y = x + points.back().second - points.back().first;
++            else if (!points.empty()) {
++                size_t k = 1;
++                while (points[k].first < x) ++k;
++                const auto& a = points[k - 1]; const auto& b = points[k];
++                y = a.second + (b.second - a.second) * (x - a.first) / (b.first - a.first);
++            }
++            lut[c][i] = static_cast<uint8_t>(std::clamp(std::lround(y * 255.0 / 31.0), 0L, 255L));
++        }
++    }
++    return lut;
++}
++/* In place. ST replacements encode "transparent" as black at high alpha, so
++ * a colour that recolours to black there keeps one 5-bit step of red. */
++void recolour_pixel(const RecolourLut& lut, bool semi, uint8_t* pixel) {
++    if (!pixel[3] || !(pixel[0] | pixel[1] | pixel[2])) return;
++    for (int c = 0; c < 3; ++c) pixel[c] = lut[c][pixel[c]];
++    if (semi && !(pixel[0] | pixel[1] | pixel[2])) pixel[0] = 8;
++}
++uint64_t recolour_key(uint64_t entry_id, uint64_t palette) {
++    uint64_t z = entry_id * UINT64_C(0x9E3779B97F4A7C15) ^ palette;
++    z = (z ^ (z >> 30)) * UINT64_C(0xBF58476D1CE4E5B9);
++    z = (z ^ (z >> 27)) * UINT64_C(0x94D049BB133111EB);
++    z ^= z >> 31;
++    /* Bit 63 marks compositions; bit 62 marks recolours; entry ids are small. */
++    return (UINT64_C(1) << 62) | (z & ((UINT64_C(1) << 62) - 1));
++}
++std::shared_ptr<Composition> find_recolour(uint64_t key, uint64_t entry_id, uint64_t palette) {
++    for (auto& cached : session->recolours)
++        if (cached->cache_key == key && cached->signature.size() == 2 &&
++            cached->signature[0] == entry_id && cached->signature[1] == palette) {
++            cached->last_use = ++session->composition_clock; return cached;
++        }
++    return {};
++}
++std::shared_ptr<Composition> recolour(const DuckTextureMatch& match, const DuckTexturePixels& image, uint64_t key) {
++    const size_t bytes = static_cast<size_t>(image.width) * image.height * 4u;
++    if (!image.rgba || !bytes || bytes > kRecolourBudget) return {};
++    while (!session->recolours.empty() && (session->recolours.size() >= kRecolourCount ||
++           session->recolour_bytes + bytes > kRecolourBudget)) {
++        auto oldest = std::min_element(session->recolours.begin(), session->recolours.end(),
++            [](const auto& a, const auto& b) { return a->last_use < b->last_use; });
++        session->recolour_bytes -= (*oldest)->rgba.size(); session->recolours.erase(oldest);
++    }
++    auto result = std::make_shared<Composition>();
++    result->signature = {match.entry_id, match.recolour_palette};
++    result->width = image.width; result->height = image.height;
++    result->rgba.resize(bytes);
++    const auto lut = recolour_lut(match);
++    const bool semi = match.key.semitransparent != 0;
++    for (uint32_t y = 0; y < image.height; ++y) {
++        uint8_t* row = result->rgba.data() + static_cast<size_t>(y) * image.width * 4u;
++        std::memcpy(row, image.rgba + static_cast<size_t>(y) * image.stride, image.width * 4u);
++        for (uint32_t x = 0; x < image.width; ++x) recolour_pixel(lut, semi, row + x * 4u);
++    }
++    result->cache_key = key;
++    result->last_use = ++session->composition_clock;
++    session->recolours.push_back(result); session->recolour_bytes += bytes;
++    return result;
++}
+ void native_pixel(const HdTextureDrawQuery& query, const std::array<uint16_t,256>& palette,
+                   int u, int v, uint8_t* output) {
+     const unsigned per_word = 4u >> query.depth;
+@@ -237,6 +319,8 @@ std::shared_ptr<Composition> compose(const HdTextureDrawQuery& query,
+     for (size_t i = 0; i < count; ++i) {
+         const auto& image = decoded.pixels[i]; const auto& match = matches[i];
+         if (!image.rgba) continue;
++        RecolourLut lut{};
++        if (match.recolour) lut = recolour_lut(match);
+         const int x0 = std::clamp(static_cast<int>(std::floor((match.clip_u - query.u_first) * static_cast<double>(width) / native_width)), 0, static_cast<int>(width));
+         const int y0 = std::clamp(static_cast<int>(std::floor((match.clip_v - query.v_first) * static_cast<double>(height) / native_height)), 0, static_cast<int>(height));
+         const int x1 = std::clamp(static_cast<int>(std::ceil((match.clip_u + match.clip_width - query.u_first) * static_cast<double>(width) / native_width)), 0, static_cast<int>(width));
+@@ -246,10 +330,12 @@ std::shared_ptr<Composition> compose(const HdTextureDrawQuery& query,
+             const double v = query.v_first + (y + 0.5) * native_height / height;
+             if (u < match.clip_u || u >= match.clip_u + match.clip_width ||
+                 v < match.clip_v || v >= match.clip_v + match.clip_height) continue;
++            uint8_t* out = result->rgba.data() + (static_cast<size_t>(y) * width + x) * 4;
+             replacement_pixel(image, match.key.semitransparent != 0, linear,
+                 (u - match.origin_u) * image.width / match.source_width,
+-                (v - match.origin_v) * image.height / match.source_height,
+-                result->rgba.data() + (static_cast<size_t>(y) * width + x) * 4);
++                (v - match.origin_v) * image.height / match.source_height, out);
++            /* The composition carries explicit alpha classes (mode 4). */
++            if (match.recolour) recolour_pixel(lut, false, out);
+         }
+     }
+     result->cache_key = (UINT64_C(1) << 63) | ++composition_serial;
+@@ -417,6 +503,7 @@ extern "C" void gpu_hd_textures_get_diag(GpuHdTextureDiag* out) {
+     out->decoded_images = info.decoded_images;
+     out->decode_evictions = info.decode_evictions;
+     out->decoded_bytes = info.decoded_bytes;
++    std::copy(std::begin(info.recolour_rejects), std::end(info.recolour_rejects), out->recolour_rejects);
+     out->dumped_textures = info.queued_dump_count; out->pending_dump_sources = info.pending_dump_sources;
+     if (session->beetle) { HdTexturePackInfo beetle_info{}; hd_texture_pack_get_info(session->beetle, &beetle_info); out->replacement_count = beetle_info.unique_key_count; }
+     else out->replacement_count = info.replacement_count;
+@@ -447,6 +534,7 @@ extern "C" void gpu_hd_textures_reset_tracking(void) {
+     if (!session) return;
+     gl_renderer_clear_hd_texture_cache();
+     session->compositions.clear(); session->composition_bytes = 0;
++    session->recolours.clear(); session->recolour_bytes = 0;
+     session->copy_pending = false;
+     hd_texture_pack_reset_tracking(session->beetle);
+     duck_texture_pack_reset_tracking(session->duck);
+@@ -580,6 +668,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+     /* The lease is made only for a draw that matched: most textured draws
+      * (world geometry) miss, thousands per frame on the render thread. */
+     std::unique_ptr<Lease> lease;
++    bool recoloured = false;
+     if (session->beetle) {
+         HdTextureMatch match{};
+         if (hd_texture_pack_match(session->beetle, &query, &match) != HD_TEXTURE_LOOKUP_FOUND) return 0;
+@@ -605,14 +694,28 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+             lease.reset(new (std::nothrow) Lease);
+             if (!lease) return 0;
+             ++session->diag.matched_draws;
++            for (size_t i = 0; i < count; ++i) recoloured |= matches[i].recolour != 0;
+             const auto& match = matches[0];
+             if (count == 1 && match.clip_u <= query.u_first && match.clip_v <= query.v_first &&
+                 match.clip_u + match.clip_width > query.u_last && match.clip_v + match.clip_height > query.v_last) {
+                 /* The GPU copy outlives the decoder's smaller CPU LRU. A draw
+                  * using that copy must not queue another PNG decode. */
+-                if (allow_gl_cache && gl_renderer_hd_texture_cached(match.entry_id, generation,
++                const uint64_t key = match.recolour ? recolour_key(match.entry_id, match.recolour_palette) : match.entry_id;
++                if (allow_gl_cache && gl_renderer_hd_texture_cached(key, generation,
+                         &image->width, &image->height)) {
+                     image->stride = image->width * 4u;
++                } else if (match.recolour) {
++                    lease->composition = find_recolour(key, match.entry_id, match.recolour_palette);
++                    if (!lease->composition) {
++                        duck_texture_pack_request_decode(session->duck, match.entry_id);
++                        if (duck_texture_pack_acquire_decoded(session->duck, match.entry_id, &lease->duck) != HD_TEXTURE_LOOKUP_FOUND) return 0;
++                        lease->composition = recolour(match, lease->duck, key);
++                        duck_texture_pixels_release(&lease->duck);
++                        if (!lease->composition) return 0;
++                    }
++                    const auto& recoloured = *lease->composition;
++                    image->rgba = recoloured.rgba.data(); image->width = recoloured.width;
++                    image->height = recoloured.height; image->stride = recoloured.width * 4u;
+                 } else {
+                     duck_texture_pack_request_decode(session->duck, match.entry_id);
+                     if (duck_texture_pack_acquire_decoded(session->duck, match.entry_id, &lease->duck) != HD_TEXTURE_LOOKUP_FOUND) return 0;
+@@ -621,7 +724,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+                 }
+                 image->source_width = match.source_width; image->source_height = match.source_height;
+                 image->origin_u = match.origin_u; image->origin_v = match.origin_v;
+-                image->cache_key = match.entry_id;
++                image->cache_key = key;
+                 image->alpha_mode = match.key.semitransparent ? 3 : 2;
+             } else {
+                 std::array<uint16_t,256> palette{};
+@@ -653,6 +756,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+     }
+     image->generation = generation; image->lease = lease.release();
+     ++session->diag.ready_draws;
++    if (recoloured) ++session->diag.recoloured_draws;
+     return 1;
+ }
+ extern "C" int gpu_hd_textures_acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
 diff --git a/runtime/src/gpu_render.c b/runtime/src/gpu_render.c
 index 5572f25f51ab97cc4215043906d750c4ed6b8786..0edaba08355003cfa34c7b8f54fc6bc25fcd688e 100644
 --- a/runtime/src/gpu_render.c
@@ -814,6 +1357,89 @@ index 0000000000000000000000000000000000000000..937ea32be0624794c1826b8dcc008f0c
 +    puts("cdrom movie pacing: ok");
 +    return 0;
 +}
+diff --git a/runtime/tests/test_duckstation_texture_pack.cpp b/runtime/tests/test_duckstation_texture_pack.cpp
+index 181e4e99fb9adb3c02dd363660a3ded9a2c035e2..a4db5e0bf7a35f9b0cf4a0e81f04e38e56e16b67 100644
+--- a/runtime/tests/test_duckstation_texture_pack.cpp
++++ b/runtime/tests/test_duckstation_texture_pack.cpp
+@@ -712,6 +712,70 @@ void copied_pack_ownership(const fs::path& root) {
+ }
+ } // namespace
+ 
++void recolour_palettes(const fs::path& root) {
++    /* Indices 0..3 used; base colours 1 (1,1,1), 2 (1,2,2), 3 (31,31,31). */
++    const auto rgb = [](unsigned r, unsigned g, unsigned b) { return uint16_t(r | g << 5 | b << 10); };
++    std::vector<uint16_t> vram(1024*512); place(vram,0,0,4,std::vector<uint16_t>(4*16,0x3210));
++    std::vector<uint16_t> base(16,0x1234); base[0] = 0; base[1] = rgb(1,1,1); base[2] = rgb(1,2,2); base[3] = rgb(31,31,31);
++    place(vram,0,400,16,base);
++    auto tinted = base; tinted[1] = rgb(3,1,1); tinted[2] = rgb(3,2,4); tinted[4] = 0x5555; /* 4 is unused */
++    place(vram,0,401,16,tinted);
++    auto clash = tinted; clash[2] = rgb(4,2,4); place(vram,0,402,16,clash);  /* red 1 -> 3 and 4 */
++    auto hole = tinted; hole[1] = 0; place(vram,0,403,16,hole);
++    auto stp = tinted; stp[1] |= 0x8000; place(vram,0,404,16,stp);
++    DuckTextureKey key{}; key.depth = 0; key.source_width_words = 4; key.source_height = 16; key.width = 16; key.height = 16;
++    key.source_hash = duck_texture_hash_rect(vram.data(),vram.size(),0,0,4,16);
++    key.palette_hash = duck_texture_hash_words_le(base.data(),16); key.palette_max = 15;
++    char hash[17]{}; std::snprintf(hash,sizeof(hash),"%016llX",static_cast<unsigned long long>(key.palette_hash));
++    std::string words_hex; char word[5]{};
++    for (const uint16_t w : base) { std::snprintf(word,sizeof(word),"%04X",w); words_hex += word; }
++    png(root/"plain"/"replacements"/filename(key),16,16);
++    png(root/"listed"/"replacements"/filename(key),16,16);
++    config(root/"listed",("Palettes:\n  "+std::string(hash)+": \""+words_hex+"\"\n").c_str());
++    std::string wrong = words_hex; wrong[7] = wrong[7] == '1' ? '2' : '1';
++    png(root/"stale"/"replacements"/filename(key),16,16);
++    config(root/"stale",("Palettes:\n  "+std::string(hash)+": \""+wrong+"\"\n").c_str());
++    auto q = query(vram,0,0,0,0,15,0,15,0,400); DuckTextureMatch match{};
++    auto plain = create(root/"plain"); duck_texture_pack_track_upload(plain.get(),0,0,4,16,vram.data(),vram.size());
++    auto listed = create(root/"listed"); duck_texture_pack_track_upload(listed.get(),0,0,4,16,vram.data(),vram.size());
++    auto stale = create(root/"stale"); duck_texture_pack_track_upload(stale.get(),0,0,4,16,vram.data(),vram.size());
++    check(duck_texture_pack_match(listed.get(),&q,&match) == HD_TEXTURE_LOOKUP_FOUND && !match.recolour,
++          "base palette draw matches without recolour");
++    q.clut_y = 401;
++    check(duck_texture_pack_match(plain.get(),&q,&match) == HD_TEXTURE_LOOKUP_NONE,"tinted draw needs a listed base palette");
++    check(duck_texture_pack_match(stale.get(),&q,&match) == HD_TEXTURE_LOOKUP_NONE,"palette entry with a wrong hash is ignored");
++    DuckTexturePackInfo info{}; duck_texture_pack_get_info(stale.get(),&info);
++    check(info.diagnostic && std::strstr(info.diagnostic,"palette hash mismatch"),"wrong palette hash is reported");
++    match = {};
++    check(duck_texture_pack_match(listed.get(),&q,&match) == HD_TEXTURE_LOOKUP_FOUND && match.recolour,
++          "tinted draw recolours the base replacement");
++    check(match.recolour_known[0] == ((1u << 1) | (1u << 31)) && match.recolour_map[0][1] == 3 && match.recolour_map[0][31] == 31 &&
++          match.recolour_known[2] == ((1u << 1) | (1u << 2) | (1u << 31)) && match.recolour_map[2][2] == 4 &&
++          match.recolour_map[1][2] == 2, "recolour map holds the used colours channel by channel");
++    check(match.recolour_palette == duck_texture_hash_words_le(tinted.data(),16),"recolour names the drawn palette");
++    q.clut_y = 402;
++    check(duck_texture_pack_match(listed.get(),&q,&match) == HD_TEXTURE_LOOKUP_NONE,"no channel function: native artwork");
++    q.clut_y = 403;
++    check(duck_texture_pack_match(listed.get(),&q,&match) == HD_TEXTURE_LOOKUP_NONE,"transparency change: native artwork");
++    q.clut_y = 404;
++    check(duck_texture_pack_match_draw(listed.get(),&q,1,&match) == HD_TEXTURE_LOOKUP_NONE,"STP change in a semi-transparent draw: native artwork");
++    check(duck_texture_pack_match_draw(listed.get(),&q,0,&match) == HD_TEXTURE_LOOKUP_FOUND && match.recolour,
++          "STP change in an opaque draw still recolours");
++    info = {}; duck_texture_pack_get_info(listed.get(),&info);
++    check(info.recolour_rejects[DUCK_RECOLOUR_NOT_FUNCTION] == 1 && info.recolour_rejects[DUCK_RECOLOUR_TRANSPARENCY] == 1 &&
++          info.recolour_rejects[DUCK_RECOLOUR_STP] == 1 && info.recolour_rejects[DUCK_RECOLOUR_NO_BASE] == 0,
++          "recolour rejects are counted by reason");
++    duck_texture_pack_get_info(plain.get(),&info);
++    check(info.recolour_rejects[DUCK_RECOLOUR_NO_BASE] == 1,"unlisted base palette is counted");
++    /* A replacement for the drawn palette itself wins over the recolour. */
++    auto own = key; own.palette_hash = duck_texture_hash_words_le(tinted.data(),16);
++    png(root/"listed"/"replacements"/filename(own),16,16);
++    auto both = create(root/"listed"); duck_texture_pack_track_upload(both.get(),0,0,4,16,vram.data(),vram.size());
++    q.clut_y = 401; match = {};
++    check(duck_texture_pack_match(both.get(),&q,&match) == HD_TEXTURE_LOOKUP_FOUND && !match.recolour &&
++          match.key.palette_hash == own.palette_hash,"own palette replacement wins over recolour");
++}
++
+ int main(int argc, char** argv) {
+     const fs::path root = fs::temp_directory_path()/fs::u8path("psx-duck-texture-\xCE\xA9-"+
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+@@ -722,6 +786,7 @@ int main(int argc, char** argv) {
+         immutable_palettes_and_pages(root/"snapshots"); split_coalesce_copy_parts(root/"lifecycle"); copied_pack_ownership(root/"ownership");
+         resident_checkpoint(root/"resident"); preload(root/"preload"); preload_pool();
+         release_while_another_source_splits(root/"release-split");
++        recolour_palettes(root/"recolour");
+         /* Every artifact is created beneath this fresh, explicitly named test
+          * root. No user-provided paths participate in recursive cleanup. */
+         if (argc > 1 && !std::strcmp(argv[1],"--keep-artifacts")) std::printf("ARTIFACT_ROOT: %s\n",psx_path::utf8(root).c_str());
 diff --git a/runtime/tests/test_func_override.c b/runtime/tests/test_func_override.c
 index 3ad9a6a35a98728885bb885a967e1484c5efdd91..f3c25172839f398775f2b4d9c46d453e257f82ae 100644
 --- a/runtime/tests/test_func_override.c

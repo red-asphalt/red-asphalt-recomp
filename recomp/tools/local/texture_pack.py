@@ -18,7 +18,7 @@ the launcher's HD Texture Packs mod opens) gets:
   originals/<DIR>/<FILE>[/<entry>].png   the disc textures (never read by the game)
   replacements/<same name>.png            your enhanced images, same names
   textures.json                           what each name is (sizes, hashes, palette)
-  config.yaml                             a generated Aliases block (link)
+  config.yaml                             generated Aliases and Palettes blocks (link)
 
 `link` maps each replacement to the name the loader matches
 (recomp/psxrecomp/docs/DUCKSTATION_TEXTURE_FORMAT.md): the texture's upload
@@ -31,8 +31,11 @@ draws with the palette it uploads, and also with palettes it computes
 (tinted copies of a disc palette). If the pack has gameplay dumps (dumps/, from the mod's
 Dump textures switch), `extract` picks for each texture the disc palette its
 dumped draws used, exactly or as the base of a tint, and draws the original
-in it. Without dumps each texture uses its own file's palette. Draws with
-computed palettes keep the original artwork (RA61, open).
+in it. Without dumps each texture uses its own file's palette. `link` also
+lists each replaced texture's palette (config.yaml Palettes, a runtime
+extension), so the runtime recolours the one replacement for draws in tinted
+palettes: every colour the texture uses must be a fixed function of its
+palette colour, channel by channel.
 
 documentation/13-texture-packs.md describes the workflow.
 """
@@ -343,6 +346,11 @@ def choose_palettes(texs: list[Texture], palettes: list[tuple[str, bytes]], dump
 
 
 # ---- commands ----------------------------------------------------------------
+def palette_hex(pal: bytes) -> str:
+    """Palette words as config.yaml Palettes writes them: 4 hex digits each, in order."""
+    return "".join(f"{w:04X}" for w in struct.unpack(f"<{len(pal) // 2}H", pal))
+
+
 def image_name(name: str) -> str:
     """Disc location to a relative image path: C_TIG/TIGER3.TIM -> C_TIG/TIGER3.png."""
     head, _, last = name.rpartition("/")
@@ -364,7 +372,8 @@ def cmd_extract(args) -> int:
                  "width": tex.t["width"], "height": tex.t["h"], "source": tex.source,
                  "identity": tex.identity()}
         if tex.t["bpp"] != 16:
-            entry["palette"] = {"from": tex.base_from, "hash": words_hash(tex.base)}
+            entry["palette"] = {"from": tex.base_from, "hash": words_hash(tex.base),
+                                "words": palette_hex(tex.base)}
         if tex.also:
             entry["also"] = tex.also
         if tex.seen:
@@ -407,16 +416,20 @@ def replacement_for(rep: Path, image: str) -> Path | None:
     return None
 
 
-def aliases(pack: Path, index: list[dict]) -> tuple[list[str], list[str]]:
-    """Alias lines for every replacement present; and replacement files no texture names."""
+def aliases(pack: Path, index: list[dict]) -> tuple[list[str], list[str], list[str]]:
+    """Alias lines for every replacement present, Palettes lines for their base
+    palettes, and replacement files no texture names."""
     rep = pack / "replacements"
-    lines, named = [], set()
+    lines, named, palettes = [], set(), {}
     for e in index:
         p = replacement_for(rep, e["image"])
         if p:
             rel = p.relative_to(rep).as_posix()
             named.add(rel.lower())
             lines.append(f"  {e['identity']}: \"{rel}\"")
+            pal = e.get("palette", {})
+            if pal.get("words"):
+                palettes[pal["hash"]] = pal["words"]
     stray = []
     if rep.is_dir():
         for p in sorted(rep.rglob("*")):
@@ -424,10 +437,10 @@ def aliases(pack: Path, index: list[dict]) -> tuple[list[str], list[str]]:
             if (p.is_file() and p.suffix.lower() in IMAGE_EXT and rel.lower() not in named
                     and not p.name.startswith(("texupload-", "texpage-", "vram-write-"))):
                 stray.append(rel)
-    return lines, stray
+    return lines, [f"  {h}: \"{w}\"" for h, w in sorted(palettes.items())], stray
 
 
-def write_config(pack: Path, lines: list[str]) -> None:
+def write_config(pack: Path, lines: list[str], palettes: list[str] = ()) -> None:
     """Replace only the generated block of config.yaml; keep everything else."""
     path = pack / "config.yaml"
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -441,17 +454,23 @@ def write_config(pack: Path, lines: list[str]) -> None:
             kept.append(ln)
     while kept and not kept[-1].strip():
         kept.pop()
-    block = [BEGIN, "Aliases:"] + lines + [END] if lines else []
+    block = ([BEGIN, "Aliases:"] + lines + (["Palettes:"] + list(palettes) if palettes else [])
+             + [END] if lines else [])
     out = "\n".join(kept + ([""] if kept and block else []) + block)
-    path.write_text(out + "\n" if out else "", encoding="utf-8", newline="\n")
+    if out or path.is_file():
+        path.write_text(out + "\n" if out else "", encoding="utf-8", newline="\n")
 
 
 def cmd_link(args) -> int:
     pack = Path(args.pack)
     index = load_index(pack)
-    lines, stray = aliases(pack, index)
-    write_config(pack, lines)
+    lines, palettes, stray = aliases(pack, index)
+    write_config(pack, lines, palettes)
     print(f"{len(lines)} of {len(index)} textures have a replacement; aliases in {pack / 'config.yaml'}")
+    if lines:
+        print(f"{len(palettes)} base palettes listed: tinted draws recolour the replacement")
+    if any("palette" in e and "words" not in e["palette"] for e in index):
+        print("textures.json predates palette words: run `extract` again to list palettes")
     for s in stray[:20]:
         print(f"  not a texture name: replacements/{s}")
     if len(stray) > 20:
@@ -484,7 +503,7 @@ def cmd_enhance(args) -> int:
 def cmd_status(args) -> int:
     pack = Path(args.pack)
     index = load_index(pack)
-    lines, stray = aliases(pack, index)
+    lines, _, stray = aliases(pack, index)
     by_dir = Counter(e["image"].split("/")[0] for e in index)
     done = Counter(ln.split('"')[1].split("/")[0] for ln in lines)
     for d in sorted(by_dir):

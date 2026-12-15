@@ -171,26 +171,40 @@ class Dumps(unittest.TestCase):
 
 
 class Link(unittest.TestCase):
+    def test_palette_words_are_the_hashed_words(self):
+        pal = struct.pack("<4H", 0x0000, 0x7FFF, 0x8001, 0x03E0)
+        self.assertEqual(tp.palette_hex(pal), "00007FFF800103E0")
+        words = bytes.fromhex(tp.palette_hex(pal))
+        # big-endian hex digits back to the little-endian words the hash reads
+        self.assertEqual(tp.words_hash(b"".join(words[i:i + 2][::-1] for i in range(0, len(words), 2))),
+                         tp.words_hash(pal))
+
     def test_config_keeps_user_lines_and_replaces_the_block(self):
         with tempfile.TemporaryDirectory() as tmp:
             pack = Path(tmp)
             (pack / "replacements" / "FONT").mkdir(parents=True)
-            index = [{"image": "FONT/A.png", "identity": "texupload-P4-1-2-3"},
-                     {"image": "FONT/B.png", "identity": "texupload-P4-4-5-6"}]
+            pal = {"hash": "00000000000000AA", "words": "0000" * 16}
+            index = [{"image": "FONT/A.png", "identity": "texupload-P4-1-2-3", "palette": pal},
+                     {"image": "FONT/B.png", "identity": "texupload-P4-4-5-6",
+                      "palette": {"hash": "00000000000000BB", "words": "1111" * 16}}]
             (pack / "replacements" / "FONT" / "A.webp").write_bytes(b"x")
             (pack / "replacements" / "FONT" / "typo.png").write_bytes(b"x")
             (pack / "config.yaml").write_text("ReplacementScaleLinearFilter: true\n", encoding="utf-8")
-            lines, stray = tp.aliases(pack, index)
+            lines, palettes, stray = tp.aliases(pack, index)
             self.assertEqual(lines, ['  texupload-P4-1-2-3: "FONT/A.webp"'])
+            self.assertEqual(palettes, ['  00000000000000AA: "' + "0000" * 16 + '"'])  # replaced ones only
             self.assertEqual(stray, ["FONT/typo.png"])
-            tp.write_config(pack, lines)
-            tp.write_config(pack, lines)                       # idempotent
+            tp.write_config(pack, lines, palettes)
+            tp.write_config(pack, lines, palettes)             # idempotent
             text = (pack / "config.yaml").read_text(encoding="utf-8")
             self.assertEqual(text, "ReplacementScaleLinearFilter: true\n\n" + tp.BEGIN + "\nAliases:\n"
-                             + lines[0] + "\n" + tp.END + "\n")
+                             + lines[0] + "\nPalettes:\n" + palettes[0] + "\n" + tp.END + "\n")
             tp.write_config(pack, [])
             self.assertEqual((pack / "config.yaml").read_text(encoding="utf-8"),
                              "ReplacementScaleLinearFilter: true\n")
+            (pack / "config.yaml").unlink()
+            tp.write_config(pack, [])                          # nothing to keep: no file
+            self.assertFalse((pack / "config.yaml").exists())
 
 
 if __name__ == "__main__":

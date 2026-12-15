@@ -300,9 +300,49 @@ file, and makes replacements with those names load in the game.
   kept their original art. `replacement_count` matched the alias count in
   every run (2, 29, 822).
 
+### Recolour at draw time (2026-12-15)
+
+Most race art (track, walls, signs, HUD) is drawn with palettes the game
+computes from a disc palette, so step 1's aliases left it native.
+
+- Framework (`recomp/patches/red-asphalt-framework.patch`):
+  `duckstation_texture_pack.cpp` reads a `Palettes:` block in config.yaml
+  (an extension: palette hash -> its 16 or 256 words; an entry whose words
+  do not hash to its key is ignored). A full-range upload replacement whose
+  palette is listed also matches a draw of its texture with another
+  palette when every colour the texture uses maps from base to drawn by
+  one function per 5-bit channel, colour 0 stays 0, and, in a
+  semi-transparent draw only, STP bits stay. A replacement for the drawn
+  palette itself wins. `gpu_hd_textures.cpp` recolours the image with that
+  function (piecewise linear between the known values, the nearest offset
+  outside) for whole-texture draws (own cache, 256 MiB; GL key per image
+  and drawn palette) and inside compositions. `hd_textures` reports
+  `recoloured_draws` and `recolour_rejects` by reason. Framework docs:
+  DUCKSTATION_TEXTURE_FORMAT.md, HD_TEXTURE_PACKS.md, TCP_COMMANDS.md.
+- `texture_pack.py`: `extract` stores each texture's palette words in
+  textures.json; `link` writes the `Palettes:` block for replaced
+  textures; `link` no longer creates an empty config.yaml.
+- First in-game run: 0 recoloured draws. The new reject counters showed
+  every candidate failing the STP check: the game sets STP in its
+  computed palettes, also for opaque draws, where it has no effect. The
+  STP check now applies to semi-transparent draws only.
+- Results (same route and checkerboard pack, 475 palettes listed): the
+  track, walls, signs, armor gauge and speedometer draw the checkerboard,
+  shaded with distance like the original art; 1,525,873 replaced draws by
+  600 frames into the race (was 132,236), 1,399,245 of them recoloured;
+  10,985 `not_function` rejections, no other reason. With the originals at
+  2x as replacements, a replaced race frame and the next native frame look
+  the same (mean difference 5 of 765 per pixel: frames a few ticks apart,
+  texture filter).
+- Tests: framework `duckstation_texture_pack_test` passes with the
+  recolour cases (built standalone against the build's decode library;
+  `BUILD_TESTING` is off in recomp/build) and fails with the function and
+  STP checks removed; tool tests 87; host tests 5 / 5; framework patch
+  applies to the pinned psxrecomp.
+
 ### Open
 
-- Draws with computed palettes (most race art) need the framework's OpenGL
-  HD path to recolour a replacement from its base palette to the drawn one.
 - Colourings that are not tints of each other need one image each, or a
-  recolour by palette index.
+  recolour by palette index (the race's `not_function` draws).
+- Switching Load replacements off and on in a running game loses the
+  upload identities seen so far (existing framework behaviour).

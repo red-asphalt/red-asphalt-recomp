@@ -22,7 +22,7 @@ flowchart LR
     orig --> edit["edit or upscale (enhance --cmd)"]
     edit --> rep["replacements/ (same names)"]
     rep --> link["texture_pack.py link"]
-    link --> cfg["config.yaml Aliases"]
+    link --> cfg["config.yaml Aliases + Palettes"]
     cfg --> game["game: HD Texture Packs, OpenGL"]
 ```
 
@@ -51,8 +51,10 @@ another, for example a release's `mods/texture-packs/SLUS-00282`).
    limits it), then links.
 3. `link` writes an `Aliases:` block into the pack's `config.yaml` (between
    marker comments; other lines are kept) that maps each replacement to the
-   identity the loader matches, and lists files in `replacements/` that
-   name no texture.
+   identity the loader matches, a `Palettes:` block with the palette each
+   replaced image is drawn in (see Palettes), and lists files in
+   `replacements/` that name no texture. A pack extracted before palettes
+   were listed needs `extract` once more (`link` says so).
 4. In the launcher: enable **HD Texture Packs**, keep **Load replacements**
    on, select **OpenGL**, Play. Restart the game after changing the pack.
 
@@ -84,7 +86,19 @@ image after that file (`C_TIG/TIGERTIM.png`, yellow, rather than
 palette.
 
 An alias matches draws whose palette is exactly the image's disc palette.
-Draws with a computed palette keep the original artwork.
+For the computed palettes, `link` lists each replaced image's palette words
+in `config.yaml` (`Palettes:`, an extension of the framework's loader,
+[DUCKSTATION_TEXTURE_FORMAT.md](../recomp/psxrecomp/docs/DUCKSTATION_TEXTURE_FORMAT.md)).
+When the game draws the texture with another palette, the loader compares
+the two palettes at every colour the texture uses. If each drawn colour is
+a fixed function of the listed colour, channel by channel, the replacement
+is recoloured with that function (values between the texture's own colours
+interpolate, values outside keep the nearest one's offset) and drawn. So
+one image also covers the tinted, faded and depth-shaded copies the game
+computes. The rule ignores the STP bit unless the draw is semi-transparent:
+the game sets it in its computed palettes, and it only selects which texels
+blend. A replacement named for the drawn palette itself (a dumped name)
+still wins.
 
 ## Checked
 
@@ -99,15 +113,33 @@ Draws with a computed palette keep the original artwork.
   kept their original artwork (computed palettes, or not drawn from a TIM).
 - The pack's `replacement_count` equals the alias count (2, 29, 822 in the
   runs), so the loader accepted every alias.
+- Recolour (same route, same 822 checkerboards, 475 palettes listed): the
+  track, walls, signs, armor gauge and speedometer are now drawn with the
+  checkerboard as well, shaded with distance like the original art.
+  Replaced draws 600 frames into the race: 1,525,873 (was 132,236), of
+  them 1,399,245 recoloured; 10,985 draws were not a channel function and
+  kept their art; no other rejection reason occurred.
+- Colour fidelity: with every replacement the original image at 2x, a
+  race frame with replacements and the next native frame look the same
+  (track, walls, HUD, car; mean difference 5 of 765 per pixel, from the
+  frames being a few ticks apart and the texture filter).
+- `hd_textures` reports `recoloured_draws` and `recolour_rejects` by reason
+  (`no_base`, `range`, `transparency`, `stp`, `not_function`). Before the
+  STP rule ignored opaque draws, every candidate was an `stp` rejection.
+- Framework test `duckstation_texture_pack_test` (recolour cases: listed and
+  unlisted base palette, stale palette entry, tint, clash, transparency,
+  STP in semi-transparent and opaque draws, own-palette replacement wins,
+  reject counts); a build of it with the matcher's function and STP checks
+  removed fails.
 
 ## Open
 
-- Computed palettes: a replacement drawn in its base palette could be
-  recoloured at draw time to the palette the game uploaded (the
-  per-channel function above, from the base palette's colours to the
-  drawn palette's). That is a change to the framework's OpenGL HD path.
 - Colourings that are not a tint of each other (`TIGER3` purple and
   `TIGERTIM` yellow) need one image per colouring, or a recolour by
-  palette index.
+  palette index (the race's `not_function` draws).
+- Switching **Load replacements** off and on in a running game (TCP
+  `hd_textures replacements=0/1`) loses the upload identities seen so far;
+  replacements return only for textures uploaded again. Existing framework
+  behaviour, not part of RA61.
 - MDEC stills and movies (`.BS`, `.STR`, MDEC ANMs) are not textures; the
   loader's `vram-write` identities for them are not supported.
