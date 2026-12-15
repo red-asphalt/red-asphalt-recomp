@@ -323,7 +323,7 @@ renames) and the marked regions of `ports.def` and `callees.def`;
 The runtime is in `decomp_bodies.c`; the journal nests, since a body's
 callee can be another body.
 
-Wired: 53 bodies (every accepted body the coverage scenarios reach, except
+Wired: 54 bodies (every accepted body the coverage scenarios reach, except
 the four RA13 leaves wired by hand; RA43 added the resumable main
 `0x8001FE40`, `0x8001947C` and `0x800194C8`; RA44 main `0x80019950`,
 `0x800195B4`, `0x80019698`, `0x8001AD28`, menus `0x80063628` and race
@@ -359,7 +359,9 @@ accepted. RA57 menus
 format, so the `$a2` it is left is not read), checked on every call and
 accepted. RA58 menus `0x800710F0`, one frame of the title menu's hidden car
 display (a call after `else` was read as a declaration of its callee),
-checked on every call and accepted.
+checked on every call and accepted. RA60 menus `0x8006C590`, one frame of a
+character's story page (a cut feature; its call in a `for` loop's first
+clause is a resume point), opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

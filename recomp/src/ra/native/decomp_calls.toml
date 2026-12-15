@@ -83,6 +83,8 @@
 # RA58: menus 0x800710F0 (the title menu's hidden car display; a call after
 # `else` is no longer read as a declaration; resumable) in; checked on every
 # call (credit 87 from those checks), accepted.
+# RA60: menus 0x8006C590 (one frame of a character's story page; resumable,
+# its call in a for loop's first clause is a resume point) in, opt-in.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -228,6 +230,11 @@ file = "menus/menus_8006A728.c"
 name = "DecompMenus8006A728"
 credit = 599
 accepted = "93CCE8965704C737"
+
+[[body]]
+file = "menus/menus_8006C590.c"
+name = "DecompMenus8006C590"
+credit = 0
 
 [[body]]
 file = "menus/menus_8006C994.c"

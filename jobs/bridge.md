@@ -2011,6 +2011,83 @@ scripted race, car route): digests kept, every forced resume came back
 caption-path calls. The Cross stall on the car display: RA59 (the
 original game's own buffer overrun).
 
+## RA60 - A switching call in a for loop's first clause (RA58 follow-up)
+
+Status: Review (2026-12-15).
+
+`thunk_gen.py report` after RA58, with the decomp's newer bodies: 67 of 90.
+Menus `0x8006C590` was refused with "not resumable: a call to
+func_80023224 in a condition": it ends with `for (r = func_80023224(); r <
+7; r++) func_80031804(0);`, and the resume transform treated all three
+clauses of a `for` as conditions.
+
+Acceptance: `0x8006C590` wired with its call in the loop's first clause as
+a resume point, and every rule of AGENTS.md for decomp body ports met.
+
+### Findings
+
+- The first clause of `for (I; C; S) B` runs once, before the first test
+  of C, so a call there can resume as `{ I; } for (; C; S) B` would: the
+  call and its resume label go in a block before the loop, and the loop
+  keeps its condition and step. A call in C or S still runs on every pass
+  and stays refused.
+- Menus `0x8006C590` draws one frame of a character's story page (the
+  driver's story scrolls up; six pages, one per driver, in MENUS
+  `D_800782F0` / `D_80078308` / `D_80078320`). Its caller `0x8006C2C8`
+  calls it every frame until the text has gone or Cross / Start is pressed.
+  `func_80022050` (draws the frame) and `func_80022220(1)` (waits for the
+  next one) switch guest threads, so every call has two real resumes; the
+  first-clause call `func_80023224` does not switch in practice.
+- The page is opened by Cross on the CHARACTERS screen when its cursor
+  (MENUS `D_80054AB4`) is 0x10 (`0x80061B18`), and the screen then shows a
+  STORY item beside SELECT and MAIN. No code in the shipped game sets the
+  cursor to 0x10: the screen opens at 0x12 (`0x8006747C`), the direction
+  handlers (`0x800615F8`, `0x800616A8`, `0x800618A8`, `0x80061764`) move it
+  among 0x11 .. 0x15 (0x13 .. 0x15 are the experience rows, once a driver
+  is chosen) and only ever move it away from 0x10, and nothing else writes
+  it. The page is a cut feature,
+  so no coverage scenario reaches it; the checks use a scratch route that
+  starts a career, selects the first driver, writes 0x10 to the cursor
+  through the debug server and presses Cross. Everything after the write is
+  the game's own code.
+
+### Change
+
+- `resume_xform.py`: the parser marks a `for`'s first clause as `init`;
+  `plan` takes a switching call there like one in an expression statement
+  (one call, at most a plain assignment to a variable beside it); its
+  liveness is what is live at the loop's head; `rewrite` emits
+  `{ save; [tmp =] call; ra_resume_n: [x = tmp;] } for (; C; S) B`.
+  `thunk_gen`'s C call anchors treat the first clause as always run, as
+  before for statements.
+- Report 67 -> 68 of 90 (only `0x8006C590` changed). Tool tests 75 (two
+  new: a first-clause call with an assignment and a bare one, with calls
+  in the condition and the step still refused; `0x8006C590`'s analysis with
+  `func_80023224` as a first-clause resume point).
+- Wired opt-in: `DecompMenus8006C590` (resume points at `0x8006C5B0`,
+  `0x8006C66C`, `0x8006C704`, `0x8006C70C`, `0x8006C734`; record of 28
+  bytes at `$sp` + 0).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `RA_NATIVE_CHECK=1` (story route, the page opened twice) | 565 / 565 checked and matched, all 565 across a guest thread switch; 9,157 callee calls recorded |
+| `RA_NATIVE_CHECK_FAULT=1` / `=3` (story route) | 584 / 584 and 576 / 576 diverged (caught) |
+| all ports, the first 4,096 calls of each then every 50th (story route, DEMO0) | every callee recorder registered; story: 18 ports, 297,046 checks, `8006C590` 288 / 288; DEMO0: 46 ports, 261,843 checks; 0 diverged, 0 abandoned, 0 skipped; DEMO0 in its recorded digest |
+| `RA_RESUME_FORCE=1` (story route, DEMO0) | story: per call three forced resumes (the calls at `0x8006C5B0`, `0x8006C66C` per line drawn, and the first-clause call at `0x8006C70C`) all came back, and two real resumes; 81,796 forced in all, all came back; DEMO0: 63,523 forced, all came back, in its recorded digest; 0 declined, 0 dropped |
+| `all` plus `8006C590`, checks off (DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip, car and story routes) | DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped; `8006C590` ran 297 calls on the story route (two real resumes each) and none elsewhere |
+
+Credit from the checks: 317 cycles (`self_avg`, 565 samples). Tool tests
+75, host tests 5 / 5.
+
+### Open
+
+- Pin `0x8006C590` (credit 317) on the owner's decision, then the post-pin
+  runs.
+- Optional Modernized change: let Left / Right reach the STORY item, so the
+  six driver stories can be read in play.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

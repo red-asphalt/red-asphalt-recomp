@@ -21,12 +21,13 @@ committed):
 It accepts only the plain C the decomp's model bodies use and refuses the
 rest with a reason (`Refused`): declarations only at the top of the body,
 integer scalar variables, no switch / goto / labels, a switching call only
-in an expression statement or a return (never in a condition or a
-declaration), one per statement, with no other call, assignment or
+in an expression statement, a return or the first clause of a `for` (never
+in a condition or a declaration), one per statement, with no other call, assignment or
 increment beside it in that statement except the calls that enclose it.
 Lifting it out of such a statement keeps C's evaluation order: what
 encloses the call runs after it either way, and nothing else in the
-statement has an effect.
+statement has an effect. RA60: `for (I; C; S) B` runs I once, before the
+first C, so a call in I resumes as `{ I; } for (; C; S) B` would.
 """
 from __future__ import annotations
 
@@ -153,7 +154,7 @@ class Parser:
             b = self.until(a + 1, {";"})
             c = self.until(b + 1, {")"})
             body = self.statement(c + 1)
-            return Stmt("for", i, body.last, exprs=[("cond", j, a), ("cond", a + 1, b), ("cond", b + 1, c)],
+            return Stmt("for", i, body.last, exprs=[("init", j, a), ("cond", a + 1, b), ("cond", b + 1, c)],
                         kids=[body])
         if s == "do":
             body = self.statement(i + 1)
@@ -211,6 +212,9 @@ class Point:
     callee: str
     stmt: Stmt
     call: tuple                   # (name, name index, close index)
+    lo: int = 0                   # the expression holding the call: [lo, hi)
+    hi: int = 0
+    init: bool = False            # RA60: in the first clause of a `for`
 
 
 def declarators(toks, lo, hi):
@@ -297,6 +301,7 @@ class _Liveness:
     def __init__(self, toks, names):
         self.toks, self.names = toks, set(names)
         self.out = {}                       # id(stmt) -> live after it
+        self.init_out = {}                  # id(for stmt) -> live after its first clause
 
     def expr(self, lo, hi, out):
         x = _lead(self.toks, lo, hi, self.names)
@@ -352,6 +357,7 @@ class _Liveness:
                 b = self.stmt(s.kids[0], step, out, step)
                 new = c | leave | b
                 if new == head:
+                    self.init_out[id(s)] = head
                     return self.expr(ilo, ihi, head)
                 head = new
         raise Refused(f"liveness: unexpected statement {k}")
@@ -376,14 +382,15 @@ def point_live(toks, body, points, vars_):
     for pt in points:
         s = pt.stmt
         _, a, b = pt.call
-        lo, hi = s.exprs[0][1], s.exprs[0][2]
-        x = _lead(toks, lo, hi, set(names)) if s.kind == "expr" else None
+        lo, hi = pt.lo, pt.hi
+        x = _lead(toks, lo, hi, set(names)) if s.kind == "expr" or pt.init else None
         start = lo + 2 if x is not None else lo
         rest = _uses(toks, start, a, lv.names) | _uses(toks, b + 1, hi, lv.names)
+        after = lv.init_out[id(s)] if pt.init else lv.out.get(id(s), set())
         if s.kind == "return":
             live = rest
         else:
-            live = rest | (lv.out[id(s)] - ({x} if x else set()))
+            live = rest | (after - ({x} if x else set()))
         live |= addr
         out[pt.n] = [v for v in vars_ if v.name in live]
     return out
@@ -432,7 +439,7 @@ def plan(text: str, fn_name: str, hazardous: set[str]) -> Plan:
             hz = [c for c in calls_in(toks, lo, hi) if c[0] in hazardous]
             if not hz:
                 continue
-            if kind != "expr":
+            if kind not in ("expr", "init"):
                 raise Refused(f"a call to {hz[0][0]} in a {('condition' if kind == 'cond' else 'declaration')}")
             if len(hz) > 1:
                 raise Refused(f"two calls that can switch threads in one statement ({hz[0][0]}, {hz[1][0]})")
@@ -451,10 +458,10 @@ def plan(text: str, fn_name: str, hazardous: set[str]) -> Plan:
                 if toks[j].text in ASSIGN_OPS:
                     inside = call[1] < j < call[2]
                     lead = (j == lo + 1 and toks[j].text == "=" and toks[lo].kind == "id" and
-                            toks[lo].text in names and s.kind == "expr")
+                            toks[lo].text in names and (s.kind == "expr" or kind == "init"))
                     if inside or not lead:
                         raise Refused(f"the statement with {call[0]} assigns or increments beside the call")
-            points.append(Point(len(points) + 1, call[0], s, call))
+            points.append(Point(len(points) + 1, call[0], s, call, lo, hi, kind == "init"))
     if not points:
         raise Refused("no call that can switch threads in the C")
     vars_ = params + locals_
@@ -471,8 +478,12 @@ def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, 
     for pt in pl.points:
         s = pt.stmt
         name, a, b = pt.call
-        lo, hi = s.exprs[0][1], s.exprs[0][2]
+        lo, hi = pt.lo, pt.hi
         stmt_start, stmt_end = toks[s.first].start, toks[s.last].end
+        if pt.init:
+            # RA60: `for (I; C; S) B` -> `{ I; } for (; C; S) B`: the edit
+            # covers `for (` and I, and leaves I's `;` to the loop
+            stmt_end = toks[hi].start
         call_txt = text[toks[a].start:toks[b].end]
         live = pl.live[pt.n]
         if live:
@@ -480,16 +491,19 @@ def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, 
             save = f"ra_dbody_rsave({pt.n}u, (const unsigned int[]){{ {spill} }}, {len(live)}u);"
         else:
             save = f"ra_dbody_rsave({pt.n}u, 0, 0u);"
-        whole = (a == lo and b == hi - 1 and s.kind == "expr")
+        whole = (a == lo and b == hi - 1 and (s.kind == "expr" or pt.init))
+        head = text[toks[lo].start:toks[a].start] if pt.init else text[stmt_start:toks[a].start]
+        tail = (text[toks[b].end:toks[hi - 1].end] + ";") if pt.init else text[toks[b].end:stmt_end]
+        loop = " for (" if pt.init else ""
         if whole:
-            new = f"{{ {save} {call_txt}; ra_resume_{pt.n}: ; }}"
+            new = f"{{ {save} {call_txt}; ra_resume_{pt.n}: ; }}{loop}"
         else:
             if ret_kind[name] == "void":
                 raise Refused(f"the void call {name} is used inside an expression")
             tmp = f"ra_rt_{pt.n}"
             temps.append((tmp, ret_types[name], name))
-            rest = text[stmt_start:toks[a].start] + tmp + text[toks[b].end:stmt_end]
-            new = f"{{ {save} {tmp} = {call_txt}; ra_resume_{pt.n}: {rest} }}"
+            rest = head + tmp + tail
+            new = f"{{ {save} {tmp} = {call_txt}; ra_resume_{pt.n}: {rest} }}{loop}"
         edits.append((stmt_start, stmt_end, new))
     lines = []
     for tmp, ctype, _ in temps:

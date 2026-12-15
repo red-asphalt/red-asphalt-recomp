@@ -138,6 +138,15 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(P.callee_live(self.F), {A1, A2})
         self.assertEqual(P.callee_live(self.G), {A1, A2, A3})
 
+    def test_for_init_call_is_a_resume_point(self):
+        # RA60: menus 0x8006C590 waits with `for (r = func_80023224(); r <
+        # 7; r++)`; the call in the first clause is a resume point
+        b = tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_8006C590.c")
+        a = tg.Analysis(b)
+        self.assertTrue(a.ok, a.errors)
+        pts = [p for p in a.plan.points if p.init]
+        self.assertEqual([p.callee for p in pts], ["func_80023224"])
+
     def test_call_after_else_is_not_a_declaration(self):
         # RA58: menus 0x800710F0 ends an if with "else\n
         # func_800194C8_guest(0x28, 0x6A, ADDR_D_8005FB78);", which has the
@@ -983,9 +992,28 @@ class ResumeXform(unittest.TestCase):
         self.assertIn("ra_rt_1 = func_80000100(a); ra_resume_1: psx_w32(1u, a + 4u, ra_rt_1); }", out)
         self.assertIn("ra_rt_1 = (psx_u32)ra_dbody_resume_v0();", out)
 
+    def test_call_in_for_init(self):
+        # RA60: the first clause of a for runs once, before the loop, so a
+        # call there resumes like `{ I; } for (; C; S)`; i is written by
+        # the call's result, a is read by the loop
+        src = "{\n    psx_u32 i;\n    for (i = func_80000100(a); i < 7u; i++)\n        psx_w32(1u, a, i);\n}\n"
+        pl = self.plan(src)
+        self.assertTrue(pl.points[0].init)
+        self.assertEqual([v.name for v in pl.live[1]], ["a"])
+        out = rx.rewrite(self.HEAD + src, pl, {"func_80000100": "psx_u32"}, {"func_80000100": "unsigned"})
+        self.assertIn("{ ra_dbody_rsave(1u, (const unsigned int[]){ (unsigned int)(a) }, 1u); "
+                      "ra_rt_1 = func_80000100(a); ra_resume_1: i = ra_rt_1; } for (; i < 7u; i++)", out)
+        src = "{\n    for (func_80000100(a); a < 3u; a++)\n        ;\n}\n"
+        pl = self.plan(src)
+        out = rx.rewrite(self.HEAD + src, pl, {}, {"func_80000100": "void"})
+        self.assertIn("func_80000100(a); ra_resume_1: ; } for (; a < 3u; a++)", out)
+
     def test_refusals(self):
         cases = {
             "{\n    if (func_80000100(a)) a = 1u;\n}\n": "condition",
+            "{\n    for (a = 0u; func_80000100(a); a++) ;\n}\n": "condition",
+            "{\n    for (a = 0u; a < 3u; a = func_80000100(a)) ;\n}\n": "condition",
+            "{\n    for (a = func_80000100(a), a++; a < 3u; ) ;\n}\n": "assigns or increments",
             "{\n    psx_w32(1u, psx_r32(2u, a), func_80000100(a));\n}\n": "also calls psx_r32",
             "{\n    a = func_80000100(a++);\n}\n": "assigns or increments",
             "{\n    a = 1u;\n    { psx_u32 b; func_80000100(b); }\n}\n": "nested block",
