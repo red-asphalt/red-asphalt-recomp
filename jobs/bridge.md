@@ -2013,7 +2013,7 @@ original game's own buffer overrun).
 
 ## RA60 - A switching call in a for loop's first clause (RA58 follow-up)
 
-Status: Review (2026-12-15).
+Status: Done (2026-12-15). User accepted.
 
 `thunk_gen.py report` after RA58, with the decomp's newer bodies: 67 of 90.
 Menus `0x8006C590` was refused with "not resumable: a call to
@@ -2081,10 +2081,20 @@ a resume point, and every rule of AGENTS.md for decomp body ports met.
 Credit from the checks: 317 cycles (`self_avg`, 565 samples). Tool tests
 75, host tests 5 / 5.
 
+### Accepted (2026-12-15)
+
+`DecompMenus8006C590` pinned with `thunk_gen.py accept` on the owner's
+decision, credit 317 from the checks; on by default in Modernized. Post-pin
+runs, defaults only: DEMO0..2 in their recorded digests; scripted race,
+menus, ending, ending2, ARENA, cards, pause, equip, car and story routes
+finished; 0 declined, 0 dropped; `8006C590` ran its 294 calls on the story
+route and none elsewhere. `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus,
+ending, equip, cards, scripted race, car and story routes): digests kept,
+every forced resume came back (655,217), 0 declined; `8006C590` 281 forced
+at each of its two once-per-call sites and 2,014 at the per-line call.
+
 ### Open
 
-- Pin `0x8006C590` (credit 317) on the owner's decision, then the post-pin
-  runs.
 - Optional Modernized change: let Left / Right reach the STORY item, so the
   six driver stories can be read in play.
 

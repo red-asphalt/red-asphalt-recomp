@@ -261,6 +261,8 @@ texture.
 Acceptance: a tool that writes every disc texture once, named after its
 file, and makes replacements with those names load in the game.
 
+Status: Done (2026-12-15). User accepted.
+
 ### Findings
 
 - All 87 textures behind 189 dumped images of one session are TIMs on the
@@ -344,6 +346,8 @@ computes from a disc palette, so step 1's aliases left it native.
 
 - Colourings that are not tints of each other need one image each, or a
   recolour by palette index (the race's `not_function` draws).
+- Seams where two separately upscaled images meet on one model (the car's
+  grille): upscale each texture with a border of its neighbours.
 
 ### Real upscales (2026-12-15)
 
