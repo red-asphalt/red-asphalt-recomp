@@ -345,6 +345,20 @@ computes from a disc palette, so step 1's aliases left it native.
 - Colourings that are not tints of each other need one image each, or a
   recolour by palette index (the race's `not_function` draws).
 
+### Real upscales (2026-12-15)
+
+- `enhance` with Real-ESRGAN (`realesrgan-x4plus`, 4x) over all 822
+  textures: about 50 minutes on a GTX 1060; 19 results were empty or
+  noise, all from images 1 to 11 texels high. `enhance` now removes and
+  reports a result that is transparent where the original is opaque or
+  whose block-averaged colours differ by more than 48 of 255 per channel
+  (Pillow when installed, else its own PNG reader); it catches exactly
+  those 19. Tool tests: 2 new cases.
+- Race with the other 803 (scratch pack, mod state restored): 1,775,728
+  replaced draws by 600 frames, 1,626,881 recoloured, colours as native,
+  sharper art; a faint seam where two separately upscaled images meet on
+  one model (the car's grille).
+
 ### Replacements switch keeps tracking (2026-12-15)
 
 - The TCP `hd_textures replacements=0/1` control rebuilt the session; with

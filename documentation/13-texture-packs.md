@@ -48,7 +48,14 @@ another, for example a release's `mods/texture-packs/SLUS-00282`).
    128 is cut out, as in the originals (colour 0 is transparent).
    `enhance --cmd` runs an upscaler of your choice on every original that
    has no replacement yet (`{in}`, `{out}` are the paths; `--only 'C_*/*'`
-   limits it), then links.
+   limits it), then links. It removes and reports a result that is
+   transparent where the original is opaque, or whose colours (averaged
+   back to the original's size) differ by more than 48 of 255 per channel:
+   such an image would make the texture vanish or turn to noise, so the
+   original art stays. Real-ESRGAN produces them for images a few texels
+   high. For example, with Real-ESRGAN's ncnn build:
+   `enhance --cmd "realesrgan-ncnn-vulkan -i {in} -o {out} -n realesrgan-x4plus -s 4 -m <models>"`
+   ([Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)).
 3. `link` writes an `Aliases:` block into the pack's `config.yaml` (between
    marker comments; other lines are kept) that maps each replacement to the
    identity the loader matches, a `Palettes:` block with the palette each
@@ -123,6 +130,15 @@ still wins.
   race frame with replacements and the next native frame look the same
   (track, walls, HUD, car; mean difference 5 of 765 per pixel, from the
   frames being a few ticks apart and the texture filter).
+- Real upscales: `enhance` with Real-ESRGAN (`realesrgan-x4plus`, 4x, ncnn
+  build) over all 822 textures took about 50 minutes on a GTX 1060.
+  19 results were empty or noise, all images 1 to 11 texels high (sprite
+  pieces, menu glyphs, `FONT/ATTRINUM`); the check removes exactly those
+  19, and no other result comes near its limits (largest colour
+  difference at most 40). With the other 803 in a race: 1,775,728 replaced
+  draws by 600 frames, 1,626,881 recoloured; colours match the native
+  frame, the art is sharper. Seen artefact: a faint seam where a model is
+  textured from two separately upscaled images (the car's grille).
 - Switching replacements in a running game (TCP `hd_textures
   replacements=0/1`, a development control; players set them on Play) used
   to rebuild the session and stop upload tracking, so after switching back

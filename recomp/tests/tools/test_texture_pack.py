@@ -170,6 +170,25 @@ class Dumps(unittest.TestCase):
         self.assertEqual(self.tex.base_from, "C_X/A.TIM")
 
 
+class Enhance(unittest.TestCase):
+    def test_empty_upscale_is_a_problem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            orig, out = Path(tmp) / "o.png", Path(tmp) / "u.png"
+            df.write_png(orig, 2, 1, bytes([10, 20, 30, 255, 0, 0, 0, 0]))
+            df.write_png(out, 8, 4, bytes(8 * 4 * 4))                     # all transparent
+            self.assertIn("transparent", tp.coverage_problem(orig, out))
+            df.write_png(out, 8, 4, bytes([9, 9, 9, 255]) * 32)          # covers it
+            self.assertIsNone(tp.coverage_problem(orig, out))
+            half = (bytes([9, 9, 9, 255]) * 4 + bytes(4 * 4)) * 4         # left half opaque
+            df.write_png(out, 8, 4, half)
+            self.assertIsNone(tp.coverage_problem(orig, out))           # the opaque texel's area
+            df.write_png(out, 8, 4, bytes([200, 220, 240, 255]) * 32)    # covered, wrong colour
+            self.assertIn("colours", tp.coverage_problem(orig, out))
+            half = bytes([9, 9, 9, 255]) * 16 + bytes(16 * 4)              # top half only
+            df.write_png(out, 8, 4, half)
+            self.assertIsNone(tp.coverage_problem(orig, out))           # block mean alpha 128
+
+
 class Link(unittest.TestCase):
     def test_palette_words_are_the_hashed_words(self):
         pal = struct.pack("<4H", 0x0000, 0x7FFF, 0x8001, 0x03E0)

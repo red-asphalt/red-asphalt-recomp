@@ -242,6 +242,66 @@ def read_png(path: Path) -> tuple[int, int, bytes]:
     return w, h, bytes(out)
 
 
+def load_rgba(path: Path) -> tuple[int, int, bytes]:
+    """Any image as (w, h, RGBA): Pillow when installed, else PNGs via read_png."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return read_png(path)
+    with Image.open(path) as im:
+        return im.width, im.height, im.convert("RGBA").tobytes()
+
+
+def shrink(w: int, h: int, px: bytes, ow: int, oh: int) -> bytes:
+    """RGBA scaled down to ow x oh, each texel the mean of its block (Pillow's
+    box filter when installed, else 4 x 4 samples per texel)."""
+    try:
+        from PIL import Image
+        return Image.frombytes("RGBA", (w, h), px).resize((ow, oh), Image.BOX).tobytes()
+    except ImportError:
+        pass
+    out = bytearray()
+    for y in range(oh):
+        for x in range(ow):
+            acc = [0, 0, 0, 0]
+            for j in range(4):
+                sy = min(h - 1, int((y + (j + 0.5) / 4) * h / oh))
+                for i in range(4):
+                    sx = min(w - 1, int((x + (i + 0.5) / 4) * w / ow))
+                    for c in range(4):
+                        acc[c] += px[(sy * w + sx) * 4 + c]
+            out += bytes(v // 16 for v in acc)
+    return bytes(out)
+
+
+MAX_COLOUR_DIFF = 48    # mean |difference| per channel; real upscales stayed at 40 or less
+
+
+def coverage_problem(original: Path, output: Path) -> str | None:
+    """Why an enhanced image would spoil its texture, or None. An upscaler can
+    return an empty or noise image (Real-ESRGAN does for images a few texels
+    high); the texture would vanish or turn to noise in the game."""
+    try:
+        ow, oh, orig = load_rgba(original)
+        w, h, px = load_rgba(output)
+    except (ValueError, OSError, zlib.error):
+        return None                                 # a format this check cannot read
+    small = shrink(w, h, px, ow, oh)
+    opaque = covered = diff = 0
+    for i in range(0, len(orig), 4):
+        if orig[i + 3] < 128:
+            continue
+        opaque += 1
+        if small[i + 3] >= 128:
+            covered += 1
+            diff += sum(abs(orig[i + c] - small[i + c]) for c in range(3))
+    if opaque and covered * 2 < opaque:
+        return f"transparent where the original is opaque ({covered} of {opaque} texels covered)"
+    if covered and diff / (3 * covered) > MAX_COLOUR_DIFF:
+        return f"colours far from the original (mean difference {diff / (3 * covered):.0f} of 255)"
+    return None
+
+
 def parse_dump(name: str) -> dict | None:
     """A paletted texupload dump name; None for anything else."""
     parts = name.split("-")
@@ -492,9 +552,12 @@ def cmd_enhance(args) -> int:
         cmd = args.cmd.format(**{"in": shlex.quote(str(src)) if os.name != "nt" else f'"{src}"',
                                  "out": shlex.quote(str(dst)) if os.name != "nt" else f'"{dst}"'})
         r = subprocess.run(cmd, shell=True)
+        problem = None if r.returncode or not dst.is_file() else coverage_problem(src, dst)
+        if problem:
+            dst.unlink()                            # keep the original art instead
         if r.returncode or not dst.is_file():
             failed += 1
-            print(f"[{n}/{len(todo)}] failed: {e['image']}")
+            print(f"[{n}/{len(todo)}] failed: {e['image']}" + (f": {problem}" if problem else ""))
     print(f"enhanced {len(todo) - failed} of {len(todo)}")
     cmd_link(args)
     return 1 if failed else 0
