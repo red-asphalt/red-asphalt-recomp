@@ -2098,6 +2098,76 @@ at each of its two once-per-call sites and 2,014 at the per-line call.
 - Optional Modernized change: let Left / Right reach the STORY item, so the
   six driver stories can be read in play.
 
+## RA62 - Bodies new in the decomp since RA60 (RA60 follow-up)
+
+Status: Review (2026-12-16).
+
+`thunk_gen.py report` after RA60: 68 of 90 can be wired, 54 were. Of the
+14 accepted but not wired, main `0x8001A394` and race `0x8006F100` have no
+caller (RA47) and race `0x8007DAF4` no track that loads it; the other seven
+are new in the decomp (B204, 2026-12-14, and B205, 2026-12-15): race
+`0x80065588` and six callee access models that B205 wrote for its race
+`0x80064584` pilot.
+
+Acceptance: the seven wired, and every rule of AGENTS.md for decomp body
+ports met.
+
+### Findings
+
+| Body | What it does | Reach |
+| --- | --- | --- |
+| race `0x80065588` | applies a driver set-up record to a slot's car (colour, flags, both weapon records through `0x80081DA0`, the local player's sound range); resumable, resume points at its two `0x80081DA0` calls | every race start, 6 calls in a race |
+| main `0x8001AC00` | walks a model bank's primitive groups and colours each through `0x8001B0EC` | race and ARENA, 9 to 462 calls |
+| main `0x8001B0EC` | writes up to four RGB triples into one primitive (leaf) | through `0x8001AC00` |
+| main `0x8001B5B0` | links a primitive into the ordering table at a scaled depth (leaf) | menus and race, thousands a run |
+| race `0x8007F0D0` | switches the ordering-table mode (two bases) through `0x8001B588` | tens of thousands a run |
+| race `0x80067AC8` | one step of a 7-byte sine oscillator (`rsin`) | race and menus |
+| race `0x80060074` | sets the colour of a light primitive pair and links both | see below |
+
+- Race `0x80060074` is called only by the update functions of the timed
+  car effects, spawn types 23 (`0x800640F4`) and 26 (`0x80064880`), 210
+  frames each, and only while the camera (`D_800999F0`) is in mode 0 (the
+  in-car view, Select during a race) and follows the affected car;
+  otherwise the effect only plays its sound. No coverage scenario uses
+  that view. Scratch route `light_view.py`: the pause route's career race,
+  Select until the camera byte is 0, then drive with nitro and weapons.
+  The effect lands on the player's car in some runs and on others in
+  others, by how the route's inputs fall: in the three checked runs it did
+  (209 calls each), in the four checks-off runs it landed on other cars
+  (also with only the default ports: not caused by these ports).
+- None of the seven needs a framework or tool change.
+
+### Change
+
+- `decomp_calls.toml`: the seven listed, opt-in (`DecompMain8001AC00`,
+  `DecompMain8001B0EC`, `DecompMain8001B5B0`, `DecompRace80060074`,
+  `DecompRace80065588`, `DecompRace80067AC8`, `DecompRace8007F0D0`);
+  `thunk_gen.py write`: 61 bodies wired, report 68 of 90 unchanged.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the seven, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race, ARENA, menus) | DEMO0..2 in their recorded digests; every checked call matched: `8007F0D0` 68,981, `8001B5B0` 40,676, `80067AC8` 11,407, `8001AC00` 653, `80065588` 41; 0 diverged, 0 abandoned, 0 skipped; every callee recorder registered (the ones missing are ports themselves) |
+| `8001B0EC`, `8001B5B0`, `8007F0D0` on their own (they ran inside `8001AC00` / `80060074` / `80060CE0` above) | `8007F0D0` 57,483, `8001B5B0` 36,169, `8001B0EC` 18,572, all matched; DEMO0..2 in their digests |
+| `80060074`, `RA_NATIVE_CHECK=1` (camera route) | 209 / 209 matched |
+| `RA_NATIVE_CHECK_FAULT=1` (the seven: race, DEMO1; the three on their own: race; `80060074`: camera route) | every checked call diverged (caught): 60,065 |
+| `all` plus the seven, first 4,096 calls of each then every 50th (race, DEMO0, camera route) | 74 ports; race 391,042 and DEMO0 270,784 checks, 0 diverged; `80060074` 209 / 209; DEMO0 in its digest |
+| `RA_RESUME_FORCE=1`, `all` plus the seven (race, DEMO0, DEMO1) | 236,392 forced resumes, all came back, 0 declined; `80065588` 6 forced at each of its two sites per run, all came back; DEMO0 / DEMO1 in their digests |
+| `all` plus the seven, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car and story routes; camera route three times) | DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped; calls `8007F0D0` 171,825, `8001B5B0` 99,982, `80067AC8` 28,753, `8001B0EC` 26,968, `8001AC00` 940, `80065588` 81; `80060074` none (the effect fell on other cars) |
+
+Credits from the checks (weighted `self_avg`): `8001AC00` 338, `8001B0EC`
+83, `8001B5B0` 36, `80060074` 46, `80065588` 151, `80067AC8` 53,
+`8007F0D0` 20. Tool tests 88, host tests 5 / 5.
+
+### Open
+
+- Pin the seven with those credits on the owner's decision, then the
+  post-pin runs. `80060074` has no checks-off run that reaches it (see
+  above); it may stay opt-in instead.
+- Race `0x80064584` (B205's pilot, type 25's update) is refused: its call
+  to `0x80067AC8` leaves `$a2` from an `lhu` the callee reads.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

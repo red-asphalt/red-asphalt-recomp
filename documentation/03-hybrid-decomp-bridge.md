@@ -361,7 +361,11 @@ accepted. RA58 menus `0x800710F0`, one frame of the title menu's hidden car
 display (a call after `else` was read as a declaration of its callee),
 checked on every call and accepted. RA60 menus `0x8006C590`, one frame of a
 character's story page (a cut feature; its call in a `for` loop's first
-clause is a resume point), checked on every call and accepted.
+clause is a resume point), checked on every call and accepted. RA62 race
+`0x80065588` (a car's set-up at race start) and the callee access models
+main `0x8001AC00`, `0x8001B0EC`, `0x8001B5B0`, race `0x80060074`,
+`0x80067AC8`, `0x8007F0D0`, new in the decomp, checked on every call,
+opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`
