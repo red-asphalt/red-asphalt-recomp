@@ -344,5 +344,17 @@ computes from a disc palette, so step 1's aliases left it native.
 
 - Colourings that are not tints of each other need one image each, or a
   recolour by palette index (the race's `not_function` draws).
-- Switching Load replacements off and on in a running game loses the
-  upload identities seen so far (existing framework behaviour).
+
+### Replacements switch keeps tracking (2026-12-15)
+
+- The TCP `hd_textures replacements=0/1` control rebuilt the session; with
+  replacements off the renderer went back to GPU authority and stopped
+  tracking uploads, so switching on again replaced only textures uploaded
+  afterwards (230 draws in 40 race frames instead of about 46,000).
+- Framework: `gpu_hd_textures_set_replacements_enabled` switches in place;
+  once replacements were on, a session keeps tracking (and native
+  authority) while they are off. Reload carries that state. Players are
+  unaffected: the launcher sets replacements on Play.
+- Check: three off / on cycles in a race, each on window about 46,000
+  replaced draws, off windows none; on / off frame pairs differ as little
+  after a cycle as before (mean 5.2 to 5.5 of 765).

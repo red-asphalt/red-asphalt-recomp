@@ -54,7 +54,7 @@ index 855804182a6e03a17a78ae57d4979e2eff6b4723..c7b00d9f3657ccfb08e05d4f153ba8af
  
  | Key | Default | Behavior |
 diff --git a/docs/HD_TEXTURE_PACKS.md b/docs/HD_TEXTURE_PACKS.md
-index c0a7a211ee65504d8beb5d2064c2628fb3acb28e..cad17963b1663fb3c63fbf1fe1d6a545905a9a50 100644
+index c0a7a211ee65504d8beb5d2064c2628fb3acb28e..de2a7625cb8975adc8ddcf27403cedf80f83f9a9 100644
 --- a/docs/HD_TEXTURE_PACKS.md
 +++ b/docs/HD_TEXTURE_PACKS.md
 @@ -74,8 +74,10 @@ The Tomba example includes an inactive `config.yaml.example`. Copy it to
@@ -70,8 +70,19 @@ index c0a7a211ee65504d8beb5d2064c2628fb3acb28e..cad17963b1663fb3c63fbf1fe1d6a545
  
  ## Compatibility and diagnostics
  
+@@ -106,7 +108,9 @@ Development builds expose the [TCP `hd_textures` command](TCP_COMMANDS.md).
+ It reports the selected root, switches, backend support, pack size, and matched,
+ ready, and applied draw counts. Optional integer fields `replacements: 0|1`,
+ `dump: 0|1`, and `reload: 1` control an already configured pack during a test
+-session. `pending_dump_sources` counts sources with capture usage awaiting
++session. `replacements` switches in place: once on, upload tracking continues
++while they are off, so switching them on again restores every replacement at
++once and a frame can be compared with and without them. `pending_dump_sources` counts sources with capture usage awaiting
+ publication; `dumped_textures` counts queued PNG jobs, which can precede files
+ appearing. Exit the game to finish capture. Use `present_shot` to capture the composed OpenGL window; native VRAM
+ screenshots retain the original artwork.
 diff --git a/docs/TCP_COMMANDS.md b/docs/TCP_COMMANDS.md
-index 59839bc5e40550a917b65994cee6899a2628f4cd..2e631bbeb85e756b1067eaa941b2b55a7ee5abd9 100644
+index 59839bc5e40550a917b65994cee6899a2628f4cd..79cae1d873e3ac79553cb0d9934aae7c1a34650a 100644
 --- a/docs/TCP_COMMANDS.md
 +++ b/docs/TCP_COMMANDS.md
 @@ -85,7 +85,7 @@ Columns: **N** = native, **D** = DuckStation oracle.
@@ -79,7 +90,7 @@ index 59839bc5e40550a917b65994cee6899a2628f4cd..2e631bbeb85e756b1067eaa941b2b55a
  | `dithering` | ✓ |   | `mode` (optional: 0 off, 1 on (default, native grid), 2 fine (internal pixels)) | Read or set `[video] dithering` live. Replies `mode` |
  | `post_aa` | ✓ |   | `mode` (optional: 0 off, 1 fxaa, 2 fxaa_hq) | Read or set post-process anti-aliasing live (`[video] antialiasing_mode`). Replies `mode`, `passes` (filtered presents so far) and `gpu_us`: the mean pass time since the last query when the run has `PSX_POST_AA_TIME=N` (N passes per present between `glFinish` fences, a measurement mode), else 0 |
 -| `hd_textures` | ✓ |   | optional `replacements`, `dump` (0 or 1), `reload` (1) | HD pack root, switches, backend support, replacement count, matched/ready/applied draw counts, queued/pending dumps, composition hits/builds/pixels, GL uploads/evictions, decoded images/evictions/bytes. Optional controls update the configured host pack on the emulation thread; no configured root is an error. Reload retains unchanged upload identities. OpenGL displays replacements; software/Vulkan retain original artwork. Pair with `present_shot` for visual evidence and native VRAM probes for architectural data |
-+| `hd_textures` | ✓ |   | optional `replacements`, `dump` (0 or 1), `reload` (1) | HD pack root, switches, backend support, replacement count, matched/ready/applied draw counts, queued/pending dumps, composition hits/builds/pixels, GL uploads/evictions, decoded images/evictions/bytes, recoloured draws, recolour rejects by reason (`no_base`, `range`, `transparency`, `stp`, `not_function`). Optional controls update the configured host pack on the emulation thread; no configured root is an error. Reload retains unchanged upload identities. OpenGL displays replacements; software/Vulkan retain original artwork. Pair with `present_shot` for visual evidence and native VRAM probes for architectural data |
++| `hd_textures` | ✓ |   | optional `replacements`, `dump` (0 or 1), `reload` (1) | HD pack root, switches, backend support, replacement count, matched/ready/applied draw counts, queued/pending dumps, composition hits/builds/pixels, GL uploads/evictions, decoded images/evictions/bytes, recoloured draws, recolour rejects by reason (`no_base`, `range`, `transparency`, `stp`, `not_function`). Optional controls update the configured host pack on the emulation thread; no configured root is an error. `replacements` switches in place: once on, upload tracking continues while they are off, so a frame can be compared with and without them. Reload retains unchanged upload identities. OpenGL displays replacements; software/Vulkan retain original artwork. Pair with `present_shot` for visual evidence and native VRAM probes for architectural data |
  | `gl_interp` | ✓ |   | — | OpenGL frame-rate presenter ([FRAME_RATE.md](FRAME_RATE.md)): enabled/suspended, host and target Hz, swaps, `source` (`vblank`/`flip`), `flip_period`, `captures` (new source frames) and `duplicates` (VBlanks that re-presented the same frame) |
  | `render_pass_stats` | ✓ |   | — | Render passes ([RENDER_PASSES.md](RENDER_PASSES.md)): plans, phases wanted/planned (shedding), passes, rollbacks (`nesting_repairs`: watchdog aborts whose skipped frame exits the restore undid), dropped device stores by class, `verify_mismatch` under `PSX_RENDER_PASS_VERIFY=1`, host-time split per pass, smoothed pass cost (`cost_us`; `cost_rewarms`: estimates no pass had run on for a while, measured again), presents made from pass images (`late_presents`: held past the frame's planned end because the next flip was late; `expired`: frames whose images stopped showing after several frame lengths without a flip), pass image textures allocated (`image_textures`, `image_bytes`), `status` (`psx_mod_render_pass_status`: 0 ready, 1 no presenter, 2 backend, 3 disabled, 4 session, 5 fast-forward, 6 busy), `backups_reused` (passes that reused the previous pass's VRAM backup), `spans` / `span_failures` and the last failure `span_fail` (`psx_mod_run_guest_span`: reason, exit PC, `$ra`, PC after a call that did not return) |
  | `window_size` | ✓ |   | `w`, `h` | Resize the game window as a player would (Fit / adaptive widescreen follow it): window-shaped checks in `--hidden-window` runs. Pair with `present_shot` |
@@ -270,10 +281,20 @@ index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..c9e05bff95f7374730fb16a1afc1e630
   * mod runtime calls it again after arming package-gated overrides — safe).
   * Cheap with nothing registered — it leaves the hook NULL, so dispatch is
 diff --git a/runtime/include/gpu_hd_textures.h b/runtime/include/gpu_hd_textures.h
-index eb2f0c17c72b68bca27e97aad0904b2799d454a8..bf5085562d5fb3512c983330ca7a3011a47530be 100644
+index eb2f0c17c72b68bca27e97aad0904b2799d454a8..e6bcae34fabe46c45faf605f2a4959cc88271ca4 100644
 --- a/runtime/include/gpu_hd_textures.h
 +++ b/runtime/include/gpu_hd_textures.h
-@@ -34,6 +34,10 @@ typedef struct GpuHdTextureDiag {
+@@ -21,6 +21,9 @@ int gpu_hd_textures_validate_install(const char* input, const char* game_id,
+ void gpu_hd_textures_shutdown(void);
+ int gpu_hd_textures_reload(char* error, size_t capacity);
+ void gpu_hd_textures_set_dump_enabled(int enabled);
++/* Switch replacements in the running session (no reload). Once on, upload
++ * tracking continues while they are off, so they return at once. */
++void gpu_hd_textures_set_replacements_enabled(int enabled);
+ int gpu_hd_textures_replacements_enabled(void);
+ int gpu_hd_textures_dump_enabled(void);
+ int gpu_hd_textures_active(void);
+@@ -34,6 +37,10 @@ typedef struct GpuHdTextureDiag {
      uint64_t composition_hits, composition_builds, composition_pixels;
      uint64_t gl_uploads, gl_evictions;
      uint64_t decoded_images, decode_evictions, decoded_bytes;
@@ -452,7 +473,7 @@ index 921b6e01947e26289aa2b69188ece9c7e715c060..16f27c108b0c4a2fb3fa85a86f45d801
  
  uint64_t cdrom_debug_get_trace(const CDROMTraceEntry** out_entries) {
 diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
-index 45ed18ad069cef752772975ccc94630c5fda33ce..1371bccc575ba993a0068b7382acdee3e238b06b 100644
+index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd78df9a05 100644
 --- a/runtime/src/debug_server.c
 +++ b/runtime/src/debug_server.c
 @@ -6375,6 +6375,8 @@ static void handle_cdrom_state(int id, const char *json)
@@ -474,7 +495,30 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..1371bccc575ba993a0068b7382acdee3
               s.i_stat);
  }
  
-@@ -10954,6 +10959,8 @@ static void handle_hd_textures(int id, const char *json)
+@@ -10925,16 +10930,12 @@ static void handle_hd_textures(int id, const char *json)
+             send_err(id, "no texture pack is configured; enable the mod and click Play"); return;
+         }
+         char error[512] = "";
+-        if (replacements != -1) {
+-            if (!gpu_hd_textures_configure(info.root, replacements,
+-                    dump == -1 ? info.dump : dump, error, sizeof(error))) {
+-                send_err(id, error); return;
+-            }
+-        } else {
+-            if (dump != -1) gpu_hd_textures_set_dump_enabled(dump);
+-            if (reload && !gpu_hd_textures_reload(error, sizeof(error))) {
+-                send_err(id, error); return;
+-            }
++        /* In place: the session keeps its upload tracking, so switching
++         * replacements off and on compares the same frame's residency. */
++        if (replacements != -1) gpu_hd_textures_set_replacements_enabled(replacements);
++        if (dump != -1) gpu_hd_textures_set_dump_enabled(dump);
++        if (reload && !gpu_hd_textures_reload(error, sizeof(error))) {
++            send_err(id, error); return;
+         }
+         gpu_hd_textures_get_diag(&info);
+     }
+@@ -10954,6 +10955,8 @@ static void handle_hd_textures(int id, const char *json)
               "\"composition_hits\":%llu,\"composition_builds\":%llu,\"composition_pixels\":%llu,"
               "\"gl_uploads\":%llu,\"gl_evictions\":%llu,"
               "\"decoded_images\":%llu,\"decode_evictions\":%llu,\"decoded_bytes\":%llu,"
@@ -483,7 +527,7 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..1371bccc575ba993a0068b7382acdee3
               "\"diagnostic\":\"%s\"}",
               id, root_json, info.active ? "true" : "false",
               info.replacements ? "true" : "false", info.dump ? "true" : "false", info.format,
-@@ -10969,7 +10976,11 @@ static void handle_hd_textures(int id, const char *json)
+@@ -10969,7 +10972,11 @@ static void handle_hd_textures(int id, const char *json)
               (unsigned long long)info.composition_pixels,
               (unsigned long long)info.gl_uploads, (unsigned long long)info.gl_evictions,
               (unsigned long long)info.decoded_images, (unsigned long long)info.decode_evictions,
@@ -918,7 +962,7 @@ index ac8635cf845fc12575eef842ec744c77e2408429..d71c9563674d4a72a2305601a7f39ed1
          glb_wide_feedback_rect(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9],
                                 v[10], v[11]);
 diff --git a/runtime/src/gpu_hd_textures.cpp b/runtime/src/gpu_hd_textures.cpp
-index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84c54eff52 100644
+index d5a8ab8a038838c5bf1667e9422838bd9b44169b..6a0d60b96453e18b3f2d7552c6c27bf66e53022c 100644
 --- a/runtime/src/gpu_hd_textures.cpp
 +++ b/runtime/src/gpu_hd_textures.cpp
 @@ -32,6 +32,10 @@ constexpr size_t kMaxParts = 64;
@@ -932,7 +976,15 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
  struct Composition {
      std::vector<uint64_t> signature;
      std::vector<uint8_t> rgba;
-@@ -49,6 +53,8 @@ struct Session {
+@@ -45,10 +49,16 @@ struct Session {
+     DuckTexturePack* duck = nullptr;
+     bool replacements = false;
+     bool dump = false;
++    /* Once replacements were on, upload tracking (and native authority)
++     * continues for the session's life, also while they are switched off,
++     * so switching them on again finds every resident upload. */
++    bool tracking = false;
+     bool dump_failed = false;
      bool copy_pending = false;
      std::vector<std::shared_ptr<Composition>> compositions;
      size_t composition_bytes = 0;
@@ -941,7 +993,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
      uint64_t composition_clock = 0;
      std::string dump_error;
      std::deque<std::string> diagnostics;
-@@ -149,6 +155,82 @@ void replacement_pixel(const DuckTexturePixels& image, bool semi, bool linear,
+@@ -149,6 +159,82 @@ void replacement_pixel(const DuckTexturePixels& image, bool semi, bool linear,
      for (int channel = 0; channel < 3; ++channel)
          output[channel] = weight > 0 ? static_cast<uint8_t>(std::clamp(sum[channel] / weight + 0.5, 0.0, 255.0)) : nearest[channel];
  }
@@ -1024,7 +1076,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
  void native_pixel(const HdTextureDrawQuery& query, const std::array<uint16_t,256>& palette,
                    int u, int v, uint8_t* output) {
      const unsigned per_word = 4u >> query.depth;
-@@ -237,6 +319,8 @@ std::shared_ptr<Composition> compose(const HdTextureDrawQuery& query,
+@@ -237,6 +323,8 @@ std::shared_ptr<Composition> compose(const HdTextureDrawQuery& query,
      for (size_t i = 0; i < count; ++i) {
          const auto& image = decoded.pixels[i]; const auto& match = matches[i];
          if (!image.rgba) continue;
@@ -1033,7 +1085,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
          const int x0 = std::clamp(static_cast<int>(std::floor((match.clip_u - query.u_first) * static_cast<double>(width) / native_width)), 0, static_cast<int>(width));
          const int y0 = std::clamp(static_cast<int>(std::floor((match.clip_v - query.v_first) * static_cast<double>(height) / native_height)), 0, static_cast<int>(height));
          const int x1 = std::clamp(static_cast<int>(std::ceil((match.clip_u + match.clip_width - query.u_first) * static_cast<double>(width) / native_width)), 0, static_cast<int>(width));
-@@ -246,10 +330,12 @@ std::shared_ptr<Composition> compose(const HdTextureDrawQuery& query,
+@@ -246,10 +334,12 @@ std::shared_ptr<Composition> compose(const HdTextureDrawQuery& query,
              const double v = query.v_first + (y + 0.5) * native_height / height;
              if (u < match.clip_u || u >= match.clip_u + match.clip_width ||
                  v < match.clip_v || v >= match.clip_v + match.clip_height) continue;
@@ -1048,7 +1100,65 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
          }
      }
      result->cache_key = (UINT64_C(1) << 63) | ++composition_serial;
-@@ -417,6 +503,7 @@ extern "C" void gpu_hd_textures_get_diag(GpuHdTextureDiag* out) {
+@@ -282,6 +372,7 @@ extern "C" int gpu_hd_textures_configure(const char* root, int replacements,
+     try {
+         auto next = std::make_unique<Session>();
+         next->root = root; next->replacements = replacements != 0; next->dump = dump != 0;
++        next->tracking = next->replacements;
+         const bool beetle = is_beetle_root(std::filesystem::u8path(root));
+         if (beetle) {
+             if (!hd_texture_pack_create(root, &next->beetle, error, capacity)) return 0;
+@@ -333,7 +424,8 @@ extern "C" int gpu_hd_textures_configure(const char* root, int replacements,
+                 fail(error, capacity, dump_error); return 0;
+             }
+         }
+-        if (session && (session->replacements || session->dump) && session->root == next->root) {
++        if (session && gpu_hd_textures_active() && session->root == next->root) {
++            next->tracking |= session->tracking;
+             if (!duck_texture_pack_copy_tracking(next->duck, session->duck)) {
+                 fail(error, capacity, "Could not preserve texture-upload tracking during reload."); return 0;
+             }
+@@ -385,24 +477,36 @@ extern "C" int gpu_hd_textures_reload(char* error, size_t capacity) {
+     const std::string root = session->root;
+     return gpu_hd_textures_configure(root.c_str(), session->replacements, session->dump, error, capacity);
+ }
++extern "C" void gpu_hd_textures_set_replacements_enabled(int enabled) {
++    if (!session || session->replacements == (enabled != 0)) return;
++    /* The render thread may be matching draws or tracking residency. */
++    gl_renderer_render_thread_sync("hd_set_replacements");
++    /* Untracked until now: uploads before this point are unknown. */
++    if (enabled && !session->tracking && !session->dump) gpu_hd_textures_reset_tracking();
++    session->replacements = enabled != 0;
++    session->tracking |= session->replacements;
++    gl_renderer_set_hd_texture_mode(session->tracking || session->dump);
++}
+ extern "C" void gpu_hd_textures_set_dump_enabled(int enabled) {
+     if (!session || session->dump == (enabled != 0)) return;
+     /* The render thread may be dumping (dump_draw) or tracking residency. */
+     gl_renderer_render_thread_sync("hd_set_dump");
+-    if (enabled && !session->replacements) gpu_hd_textures_reset_tracking();
++    if (enabled && !session->tracking) gpu_hd_textures_reset_tracking();
+     if (!enabled) {
+         char error[256]{};
+         if (duck_texture_pack_flush_dumps(session->duck, error, sizeof(error)) < 0) {
+             session->dump_error = error; session->dump_failed = true; return;
+         }
+     }
+-    gl_renderer_set_hd_texture_mode(session->replacements || enabled);
++    gl_renderer_set_hd_texture_mode(session->tracking || enabled);
+     session->dump = enabled != 0;
+     session->dump_failed = false;
+ }
+ extern "C" int gpu_hd_textures_replacements_enabled(void) { return session && session->replacements; }
+ extern "C" int gpu_hd_textures_dump_enabled(void) { return session && session->dump; }
+-extern "C" int gpu_hd_textures_active(void) { return session && (session->replacements || session->dump); }
++extern "C" int gpu_hd_textures_active(void) {
++    return session && (session->replacements || session->dump || session->tracking);
++}
+ extern "C" void gpu_hd_textures_get_diag(GpuHdTextureDiag* out) {
+     if (!out) return;
+     *out = {};
+@@ -417,6 +521,7 @@ extern "C" void gpu_hd_textures_get_diag(GpuHdTextureDiag* out) {
      out->decoded_images = info.decoded_images;
      out->decode_evictions = info.decode_evictions;
      out->decoded_bytes = info.decoded_bytes;
@@ -1056,7 +1166,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
      out->dumped_textures = info.queued_dump_count; out->pending_dump_sources = info.pending_dump_sources;
      if (session->beetle) { HdTexturePackInfo beetle_info{}; hd_texture_pack_get_info(session->beetle, &beetle_info); out->replacement_count = beetle_info.unique_key_count; }
      else out->replacement_count = info.replacement_count;
-@@ -447,6 +534,7 @@ extern "C" void gpu_hd_textures_reset_tracking(void) {
+@@ -447,6 +552,7 @@ extern "C" void gpu_hd_textures_reset_tracking(void) {
      if (!session) return;
      gl_renderer_clear_hd_texture_cache();
      session->compositions.clear(); session->composition_bytes = 0;
@@ -1064,7 +1174,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
      session->copy_pending = false;
      hd_texture_pack_reset_tracking(session->beetle);
      duck_texture_pack_reset_tracking(session->duck);
-@@ -580,6 +668,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+@@ -580,6 +686,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
      /* The lease is made only for a draw that matched: most textured draws
       * (world geometry) miss, thousands per frame on the render thread. */
      std::unique_ptr<Lease> lease;
@@ -1072,7 +1182,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
      if (session->beetle) {
          HdTextureMatch match{};
          if (hd_texture_pack_match(session->beetle, &query, &match) != HD_TEXTURE_LOOKUP_FOUND) return 0;
-@@ -605,14 +694,28 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+@@ -605,14 +712,28 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
              lease.reset(new (std::nothrow) Lease);
              if (!lease) return 0;
              ++session->diag.matched_draws;
@@ -1102,7 +1212,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
                  } else {
                      duck_texture_pack_request_decode(session->duck, match.entry_id);
                      if (duck_texture_pack_acquire_decoded(session->duck, match.entry_id, &lease->duck) != HD_TEXTURE_LOOKUP_FOUND) return 0;
-@@ -621,7 +724,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+@@ -621,7 +742,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
                  }
                  image->source_width = match.source_width; image->source_height = match.source_height;
                  image->origin_u = match.origin_u; image->origin_v = match.origin_v;
@@ -1111,7 +1221,7 @@ index d5a8ab8a038838c5bf1667e9422838bd9b44169b..497bc288d186edab83a1f09347c25d84
                  image->alpha_mode = match.key.semitransparent ? 3 : 2;
              } else {
                  std::array<uint16_t,256> palette{};
-@@ -653,6 +756,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
+@@ -653,6 +774,7 @@ static int acquire_draw(uint16_t tp, uint16_t cx, uint16_t cy,
      }
      image->generation = generation; image->lease = lease.release();
      ++session->diag.ready_draws;

@@ -123,6 +123,14 @@ still wins.
   race frame with replacements and the next native frame look the same
   (track, walls, HUD, car; mean difference 5 of 765 per pixel, from the
   frames being a few ticks apart and the texture filter).
+- Switching replacements in a running game (TCP `hd_textures
+  replacements=0/1`, a development control; players set them on Play) used
+  to rebuild the session and stop upload tracking, so after switching back
+  on only textures uploaded again were replaced (230 draws in 40 frames).
+  The switch now works in place and tracking continues while replacements
+  are off: three off / on cycles in a race each resumed at about 46,000
+  replaced draws per 40 frames, and every on / off pair differs as little
+  as the first (mean 5.2 to 5.5 of 765).
 - `hd_textures` reports `recoloured_draws` and `recolour_rejects` by reason
   (`no_base`, `range`, `transparency`, `stp`, `not_function`). Before the
   STP rule ignored opaque draws, every candidate was an `stp` rejection.
@@ -137,9 +145,5 @@ still wins.
 - Colourings that are not a tint of each other (`TIGER3` purple and
   `TIGERTIM` yellow) need one image per colouring, or a recolour by
   palette index (the race's `not_function` draws).
-- Switching **Load replacements** off and on in a running game (TCP
-  `hd_textures replacements=0/1`) loses the upload identities seen so far;
-  replacements return only for textures uploaded again. Existing framework
-  behaviour, not part of RA61.
 - MDEC stills and movies (`.BS`, `.STR`, MDEC ANMs) are not textures; the
   loader's `vram-write` identities for them are not supported.
