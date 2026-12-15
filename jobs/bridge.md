@@ -2008,8 +2008,8 @@ finished; 0 declined, 0 dropped; `800710F0` ran its 41 calls on the car
 route. `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus, ending, equip, cards,
 scripted race, car route): digests kept, every forced resume came back
 (582,177), 0 declined; `800710F0` 41 forced at each of its four
-caption-path calls. The Cross stall on the car display is taken up on its
-own.
+caption-path calls. The Cross stall on the car display: RA59 (the
+original game's own buffer overrun).
 
 ## RA14 - Impure port validation
 

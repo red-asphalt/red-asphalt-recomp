@@ -362,3 +362,55 @@ runs (coverage counts), each name backed by decomp evidence or a live test.
 ### Status (2026-12-08): Done
 
 User accepted.
+
+## RA59 - Hidden car display freezes on Cross (RA58 follow-up)
+
+Status: Review (2026-12-15).
+
+RA58 found that pressing Cross on the title menu's hidden car display
+(hold L2 + R1, then Triangle Triangle Up Up Left Right Down Down Cross
+Cross; menus `0x80070D1C`) stops the game thread in the heap allocator
+`0x80012704`, in Vanilla as well as Modernized.
+
+Acceptance: the cause found, and shown to be either the original game's
+own behaviour or a difference in the recompiled build.
+
+### Findings
+
+- Cross calls `0x800712B4(car)`, which loads the car through
+  `func_80016C64` -> `func_80017924`. For car 0 that reads
+  `C_BOM/BOMBACK.CDF` (26,916 bytes) into a heap block of exactly that size
+  (the reader `0x80024410` allocates the file's size when no destination is
+  given), then `func_80017C08` reads `C_BOM/GUNS.PMD` (12,472 bytes) to the
+  position the loader has reached inside the CDF (`D_80054488`, here the
+  CDF + 0x4F4C). That needs 0x8004 bytes; the block holds 0x6924, so the
+  last 0x16D4 bytes land past it: over the ordering table that follows and
+  the next free block's header at `0x80197640` (its size and link become
+  vertex data, 0x0044001E and 0x0000FFEE). The next allocation walks into
+  that link and never leaves the loop.
+- The writes are the CD-ROM DMA (channel 3) of the game's own sector
+  callback, seen with `wtrace_range` / `wtrace_dump`. The file sizes are
+  the disc's (`disc_files.py list`), and the reader's last partial sector
+  is cut to its word count (`D_80093F64`; the CDF's last DMA ends at its
+  last word), so neither the file system nor the CD emulation adds bytes.
+- The garage screen loads cars the same way (`func_80016C64(model, record,
+  1, 0, 0)` at menus `0x80069AE4`) but first calls `func_80017918` with
+  `D_8005636C`, a 48 KB buffer the menu block allocates (menus `0x8005FFE8`,
+  0xC000 bytes), so the CDF and its guns fit. The hidden display does not
+  make that call, and from the title menu `D_8005636C` is still 0 (read on
+  the screen), so the loader allocates the CDF's exact size.
+- The overrun follows from the game's code and the heap layout the game's
+  own allocations leave, which the recompiled build reproduces; it is the
+  original game's behaviour (a leftover development screen), not a
+  difference of this build. Not run on a reference emulator (none is
+  built in this workspace).
+- Left / Right (car names) and Triangle (leave) work; only Cross, which
+  loads a car, stops. The view branch of menus `0x800710F0` (RA58) is
+  therefore not reachable in the game as shipped.
+
+### Open
+
+- Optional Modernized fix: give the display the buffer the garage uses
+  (allocate 0xC000 with the game's allocator and pass it through
+  `func_80017918` before the load, free it when the screen closes);
+  Vanilla keeps the original behaviour.
