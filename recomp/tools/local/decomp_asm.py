@@ -15,6 +15,8 @@ The listings (decomp/asm/<unit>/**/*.s) give every instruction as
                         entry or from the previous call's return
 """
 import bisect
+import hashlib
+import json
 import math
 import re
 from pathlib import Path
@@ -54,6 +56,15 @@ BIOS_ARGS = {
     (0xB0, 0x5B): 1, (0xC0, 0x02): 2, (0xC0, 0x03): 2, (0xC0, 0x0A): 2,
 }
 
+
+# RA63: library functions with a reviewed stub contract in the decomp
+# (decomp/config/stub-contracts.json, its tools/stub_contract.py) read the
+# argument words the contract names (`stub.args`). A function's own listing
+# can say more: rsin (main 0x80038EE4) reads $a1 or $a2 only on its fifth
+# arms, which the contract shows unreachable (the angle reduced to 0..4095
+# meets one of the four quadrant tests). A contract counts only when the
+# listing's bytes at its address hash to its `original_sha256`.
+STUB_CONTRACTS = Path("config") / "stub-contracts.json"
 
 # RA49: calls through a pointer whose targets a structure field fixes. The
 # Stream `wait` method (+0x14; main.h struct Stream) is set only by main
@@ -321,10 +332,11 @@ class Program:
     """Every function of the units given (the first holding an address wins:
     list the overlay that shares the address range first)."""
 
-    def __init__(self, asm_root: Path, units):
+    def __init__(self, asm_root: Path, units, contracts=None):
         self.funcs, self.unit_of, self._live, self._flow = {}, {}, {}, {}
         self._writes = {}
         self._root, self._units = asm_root, list(units)
+        self._contracts_path = (asm_root.parent / STUB_CONTRACTS) if contracts is None else contracts
         for u in units:
             for a, v in load_unit(asm_root, u).items():
                 if a not in self.funcs:
@@ -1190,15 +1202,44 @@ class Program:
             return (w0 & 0xFFFF, w2 & 0xFFFF)
         return None
 
+    def contract_args(self, a):
+        """The argument words a reviewed stub contract gives the function at
+        a (RA63), or None: no contract, one for an image not among the units,
+        or one whose original bytes are not the listing's."""
+        if not hasattr(self, "_contract_args"):
+            self._contract_args = {}
+            p = self._contracts_path
+            doc = json.loads(p.read_text(encoding="utf-8")) if p and p.exists() else {}
+            for c in doc.get("contracts", []):
+                try:
+                    at, size = int(c["address"], 16), int(c["size"])
+                    n, image, want = int(c["stub"]["args"]), c["image"], c["original_sha256"]
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if image not in self._units or size <= 0 or size % 4 or not 0 <= n <= 4:
+                    continue
+                words = [self.word_at(at + 4 * k) for k in range(size // 4)]
+                if None in words:
+                    continue
+                h = hashlib.sha256(b"".join(w.to_bytes(4, "little") for w in words)).hexdigest()
+                if h == str(want).lower():
+                    self._contract_args[at] = n
+        return self._contract_args.get(a)
+
     def callee_live(self, target, _stack=()):
         """Tracked registers ($v0, $a0-$a3) the function reads before
         writing them, through its own calls. A BIOS stub reads the argument
-        registers of its function (BIOS_ARGS; RA46)."""
+        registers of its function (BIOS_ARGS; RA46); a function with a
+        reviewed stub contract the argument words of its contract (RA63)."""
         if target in self._live:
             return self._live[target]
         stub = self.bios_stub(target)
         if stub in BIOS_ARGS:
             self._live[target] = frozenset(ARGS[:BIOS_ARGS[stub]])
+            return self._live[target]
+        n = self.contract_args(target)
+        if n is not None:
+            self._live[target] = frozenset(ARGS[:n])
             return self._live[target]
         if not self.known(target):
             return ALL_TRACKED

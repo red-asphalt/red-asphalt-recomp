@@ -365,7 +365,10 @@ clause is a resume point), checked on every call and accepted. RA62 race
 `0x80065588` (a car's set-up at race start) and the callee access models
 main `0x8001AC00`, `0x8001B0EC`, `0x8001B5B0`, race `0x80060074`,
 `0x80067AC8`, `0x8007F0D0`, new in the decomp, checked on every call and
-accepted.
+accepted. RA63: a function with a reviewed stub contract in the decomp
+(`decomp/config/stub-contracts.json`, matched by its original bytes) reads
+the argument registers its contract names; with rsin's, main `0x800171F8`
+and race `0x80064584` are wired, checked on every call, opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

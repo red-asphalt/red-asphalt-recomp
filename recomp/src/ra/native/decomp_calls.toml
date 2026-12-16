@@ -91,6 +91,8 @@
 # 0x80060074, 0x80067AC8, 0x8007F0D0 (new in the decomp since the last
 # wiring, B204/B205) in; checked on every call (credits 338 / 83 / 36 /
 # 151 / 46 / 53 / 20 from those checks), accepted.
+# RA63: main 0x800171F8 and race 0x80064584 (each calls 0x80067AC8 with a
+# leftover $a2: rsin's reviewed stub contract reads $a0 only) in, opt-in.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -104,6 +106,11 @@ file = "main/main_80015FC4.c"
 name = "DecompMain80015FC4"
 credit = 14
 accepted = "83A3815ACB6FF607"
+
+[[body]]
+file = "main/main_800171F8.c"
+name = "DecompMain800171F8"
+credit = 0
 
 [[body]]
 file = "main/main_80019950.c"
@@ -338,6 +345,11 @@ file = "race/race_8006442C.c"
 name = "DecompRace8006442C"
 credit = 120
 accepted = "CBDB9F737FE487E1"
+
+[[body]]
+file = "race/race_80064584.c"
+name = "DecompRace80064584"
+credit = 0
 
 [[body]]
 file = "race/race_80064A30.c"

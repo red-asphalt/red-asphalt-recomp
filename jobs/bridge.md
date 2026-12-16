@@ -2176,8 +2176,76 @@ forced at each of its two resume points, all came back.
 ### Open
 
 - Race `0x80064584` (B205's pilot, type 25's update) and main
-  `0x800171F8` are refused: their call to `0x80067AC8` leaves `$a2` that
-  the analysis says the callee reads (RA63).
+  `0x800171F8` were refused: their call to `0x80067AC8` leaves `$a2` that
+  the analysis said the callee reads. Taken in RA63.
+
+## RA63 - A callee's argument count from the decomp's stub contracts (RA62 follow-up)
+
+Status: Review (2026-12-16).
+
+`thunk_gen.py report` after RA62 refused main `0x800171F8` and race
+`0x80064584` for the same reason: each calls race `0x80067AC8` (the sine
+oscillator step) with a leftover `$a2` that cannot be reproduced, and the
+analysis said the callee reads it.
+
+Acceptance: the analysis says what `0x80067AC8` really reads, the two
+bodies wired, and every rule of AGENTS.md for decomp body ports met.
+
+### Findings
+
+- `0x80067AC8` itself writes `$a2` (`mflo`) before reading it. The read
+  comes from its call to `rsin` (main `0x80038EE4`, libgte), which the
+  listing analysis follows into two fifth arms: after the four quadrant
+  tests, `return a1` for a positive angle and `return -a2` for a negative
+  one. Those arms are unreachable: the angle is reduced to 0..4095 by
+  `sra` / `sll` 12 (with the +4095 adjust for a negative value, `0x80000000`
+  included), so one quadrant test always holds.
+- The decomp says the same in its reviewed stub contract
+  `main-80038ee4-rsin` (`decomp/config/stub-contracts.json`, B205): one
+  argument word, the fifth arms a `require` that never fails, qualified
+  against rsin's original bytes (SHA-256 of 312 bytes, the CORDIC kernel
+  `0x8003901C` included).
+- The file has five contracts; all five hash to our listings' bytes. The
+  other four (`ClearOTagR`, the DMA6 OT clear, `SetDrawArea`,
+  `SetDrawOffset`) already read what their contracts say, so only rsin
+  changes.
+
+### Change
+
+- `decomp_asm.py`: `Program.contract_args`. A function with a reviewed stub
+  contract reads the contract's `stub.args` argument registers
+  (`callee_live`), like a BIOS stub (RA46). A contract counts only when
+  its image is among the program's units and the listing's bytes at its
+  address hash to its `original_sha256`; otherwise the listing decides.
+- Report 68 -> 70 of 90: main `0x800171F8` (a car's colour pulse: the
+  pack header's colour, plus the oscillator's offset while the car's flag
+  0x80000 is set) and race `0x80064584` (spawn type 25's update, the ring
+  effect: fades the ring colour, pulses the camera car's light) accepted.
+  Both listed in `decomp_calls.toml`, opt-in; `thunk_gen.py write`: 63
+  bodies wired.
+- Tests: `test_thunk_gen.py` `test_stub_contract_reads_its_arguments`
+  (the contract narrows a synthetic function's reads; a hash mismatch or
+  another image leaves the listing's) and
+  `test_rsin_contract_lets_the_oscillator_callers_in` (rsin reads `$a0`,
+  `0x80067AC8` `$a0` / `$a1`; both bodies accepted).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the two, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race, ARENA, menus, camera route) | DEMO0..2 in their recorded digests; every checked call matched: `800171F8` 20,106, `80064584` 1,358; 0 diverged, 0 abandoned, 0 skipped; every callee recorder registered |
+| `RA_NATIVE_CHECK_FAULT=1` (scripted race, camera route) | every checked call diverged (caught): 5,381 |
+| `all` plus the two, first 4,096 calls of each then every 50th (race, DEMO0, camera route) | 76 ports; 1,141,592 checks, 0 diverged; `800171F8` 6,351 and `80064584` 1,125 checked, all matched; DEMO0 in its digest; the callees without a recorder are all ports |
+| `RA_RESUME_FORCE=1`, `all` plus the two (race, DEMO1) | 170,529 forced resumes, all came back, 0 declined; DEMO1 in its digest |
+| `all` plus the two, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped; calls `800171F8` 25,065, `80064584` 1,100 |
+
+Credits from the checks (weighted `self_avg`): `800171F8` 70 (20,106
+samples), `80064584` 98 (1,358). Tool tests 90, host tests 5 / 5.
+
+### Open
+
+- Pin the two with those credits on the owner's decision, then the
+  post-pin runs.
 
 ## RA14 - Impure port validation
 

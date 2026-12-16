@@ -186,6 +186,31 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(P.callee_live(self.G), {A0, A1, A2})
         self.assertEqual(P.callee_live(self.H) & da.ALL_ARGS, da.ALL_ARGS)
 
+    def test_stub_contract_reads_its_arguments(self):
+        # RA63: a reviewed stub contract (the decomp's stub-contracts.json)
+        # names the argument words a function reads, when the listing's bytes
+        # at its address hash to the contract's; otherwise the listing says.
+        import hashlib
+        import json
+        words = [beq(A0, ZERO, 2), NOP, addu(V0, A2, ZERO), addu(V0, A0, ZERO), JR_RA, NOP]
+        P0 = self.program({self.F: words})
+        self.assertEqual(P0.callee_live(self.F), {A0, A2})              # the listing: a2 too
+        h = hashlib.sha256(b"".join(w.to_bytes(4, "little") for w in words)).hexdigest()
+
+        def with_contract(sha, image="u", args=1):
+            d = Path(tempfile.mkdtemp())
+            (d / "u").mkdir()
+            (d / "u" / "t.s").write_text(listing({self.F: words}), encoding="utf-8")
+            c = d / "contracts.json"
+            c.write_text(json.dumps({"contracts": [{
+                "image": image, "address": f"0x{self.F:08X}", "size": 4 * len(words),
+                "original_sha256": sha, "stub": {"args": args}}]}), encoding="utf-8")
+            return da.Program(d, ["u"], contracts=c)
+        self.assertEqual(with_contract(h).callee_live(self.F), {A0})
+        self.assertEqual(with_contract("00" * 32).callee_live(self.F), {A0, A2})      # other bytes
+        self.assertEqual(with_contract(h, image="race").callee_live(self.F), {A0, A2})  # other image
+        self.assertEqual(with_contract(h, args=0).callee_live(self.F), set())
+
     def test_site_graph_and_ambiguity(self):
         # beq skips the first call: after the entry the next call to F is
         # either site, so a thunk could not tell them apart
@@ -830,6 +855,19 @@ class Decomp(unittest.TestCase):
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_8001F948.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.v0, ("dead",))
+
+    def test_rsin_contract_lets_the_oscillator_callers_in(self):
+        # RA63: rsin (main 0x80038EE4) reads $a1 / $a2 only on arms its
+        # reviewed contract shows unreachable; 0x80067AC8 calls it with a
+        # leftover $a2 from main 0x800171F8 and race 0x80064584.
+        for unit in ("race", "main"):
+            P = tg.program(unit)
+            self.assertEqual(P.contract_args(0x80038EE4), 1)
+            self.assertEqual(P.callee_live(0x80038EE4), {A0})
+            self.assertEqual(P.callee_live(0x80067AC8), {A0, A1})
+        for f in ("main/main_800171F8.c", "race/race_80064584.c"):
+            a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / f))
+            self.assertTrue(a.ok, a.errors)
 
     def test_vsync_callback(self):
         # RA52: main 0x800239EC is registered with VSyncCallback 0x80031A88,
