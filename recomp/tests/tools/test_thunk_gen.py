@@ -655,7 +655,10 @@ class CSide(unittest.TestCase):
         b = self.body("#ifdef NON_MATCHING\n#include \"psx_mem.h\"\nvoid func_80020000(void *a, void *b);\n"
                       "void func_80010300(psx_u32 x)\n{\n    psx_u32 d[3];\n    func_80020000(d, &d);\n}\n#endif\n")
         self.assertIn("func_80020000", b.callees)
-        self.assertEqual(sorted(set(b.host_local_args())), [("func_80020000", "d")])
+        # RA64: by name (argument 0) or by address (no position: refused)
+        self.assertEqual(set(b.host_local_args()), {("func_80020000", "d", 0), ("func_80020000", "d", None)})
+        self.assertEqual(b.local_array("d"), ("psx_u32", 4, 3))
+        self.assertIsNone(b.local_array("x"))
 
     def test_c_call_anchors_and_literals(self):
         # RA48: an access before the call on every path bounds its jal from
@@ -868,6 +871,24 @@ class Decomp(unittest.TestCase):
         for f in ("main/main_800171F8.c", "race/race_80064584.c"):
             a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / f))
             self.assertTrue(a.ok, a.errors)
+
+    def test_local_arrays_become_frame_views(self):
+        # RA64: a local array passed to a callee is a view of the original's
+        # own-frame bytes at the `addiu rt, $sp, offset` that sets the
+        # argument; the resume record shares a view that is dead at every
+        # resume point (menus 0x80066944's stamp)
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "models" / "main_80014400.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.arrays, [("d", "psx_u32", 0x80014440, 12, 4), ("n", "psx_u32", 0x80014444, 16, 4)])
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_80066944.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.arrays, [("stamp", "unsigned char", 0x80066950, 8, 1)])
+        self.assertEqual(a.rec_off, 0x1C)
+        text = tg.array_views(tg.strip_comments(a.body.path.read_text(encoding="utf-8")), a)
+        self.assertNotIn("unsigned char stamp[8];", text)
+        self.assertIn("#define stamp ((unsigned char *)ra_dbody_host_ptr(psx_frame_record(0x80066950u, 8u, 1u)))",
+                      text)
+        self.assertTrue(text.rstrip().endswith("#undef stamp"))
 
     def test_vsync_callback(self):
         # RA52: main 0x800239EC is registered with VSyncCallback 0x80031A88,

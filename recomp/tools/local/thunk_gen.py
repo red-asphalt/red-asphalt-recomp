@@ -217,11 +217,53 @@ class Body:
                     args.append(self.nm[start:i].strip())
                     start = i + 1
                 i += 1
-            for a in args:
+            for j, a in enumerate(args):
                 base = re.sub(r"^[&(].*?\b", "", a) if a.startswith("(") else a.lstrip("&")
                 if re.fullmatch(r"\w+", base) and base in arrays:
-                    found.append((name, base))
+                    found.append((name, base, j if a == base else None))
         return found
+
+    def local_array(self, arr):
+        """RA64: (element type, element size, count) of a local array the
+        body declares alone (`T name[N];`), or None."""
+        m = re.search(r"^[ \t]*((?:unsigned\s+|signed\s+)?\w+)[ \t]+" + re.escape(arr) +
+                      r"\s*\[\s*(\d+)[uU]?\s*\]\s*;[ \t]*$", self.nm, re.M)
+        if not m or m.group(1) not in ELEM_SIZE:
+            return None
+        return m.group(1), ELEM_SIZE[m.group(1)], int(m.group(2))
+
+
+# RA64: element sizes of the local arrays a body may pass to a callee
+ELEM_SIZE = {
+    "char": 1, "unsigned char": 1, "signed char": 1, "psx_u8": 1, "psx_s8": 1,
+    "short": 2, "unsigned short": 2, "signed short": 2, "psx_u16": 2, "psx_s16": 2,
+    "int": 4, "unsigned int": 4, "signed int": 4, "unsigned": 4, "long": 4,
+    "unsigned long": 4, "psx_u32": 4, "psx_s32": 4,
+}
+
+
+def array_views(text, a):
+    """RA64: text with each local array a body passes to a callee
+    (Analysis.arrays) declared as a view of the original's own-frame bytes:
+    the declaration goes and a macro before the definition names the frame
+    record (psx_frame_record at the site's `addiu rt, $sp, offset`, through
+    the host pointer of that guest address), so element accesses read and
+    write the frame as the original does and the callee gets its address."""
+    b = a.body
+    defs = []
+    for arr, typ, site, size, align in a.arrays:
+        d = re.compile(r"^[ \t]*" + re.escape(typ) + r"[ \t]+" + re.escape(arr) +
+                       r"\s*\[\s*\d+[uU]?\s*\]\s*;[ \t]*\n", re.M)
+        if len(d.findall(text)) != 1:
+            raise SystemExit(f"transform {b.path.name}: the declaration of `{arr}` changed since the analysis")
+        text = d.sub("", text, count=1)
+        defs.append(f"#define {arr} (({typ} *)ra_dbody_host_ptr(psx_frame_record(0x{site:08X}u, "
+                    f"{size}u, {align}u)))   /* RA64 frame view */\n")
+    m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(b.self_name) + r"\s*\([^()]*\)\s*\{", text)
+    i = m.start() + (1 if text[m.start()] == "\n" else 0)
+    head = "void *ra_dbody_host_ptr(unsigned int guest);   /* RA64 */\n" + "".join(defs)
+    tail = "".join(f"#undef {arr}\n" for arr, *_ in a.arrays)
+    return text[:i] + head + text[i:].rstrip("\n") + "\n" + tail
 
 
 # ---- analysis -----------------------------------------------------------------
@@ -529,8 +571,8 @@ class Analysis:
                 # SWITCHING_BIOS). RA43: such a site is a resume point of a
                 # resumable body (_resumable below), or the body is refused.
                 s.hazard = P.thread_hazard(s.target)
-        for name, arr in body.host_local_args():
-            self.errors.append(f"{name}: passes the body's local array `{arr}` (a host object)")
+        self.arrays = []           # RA64: (name, type, site, size, align) of frame views
+        self._arrays(P, body)
         if self.errors:
             return
         if amb:
@@ -618,8 +660,13 @@ class Analysis:
                 self.errors.append(f"a frame record at $sp+{off:#x} (in the callees' home area)")
                 return
             frecs.append((off + size + 3) & ~3)
+        for arr, typ, site, size, align in self.arrays:     # RA64: frame views
+            if not self._view_dead_at_resume(arr, names):
+                w = P.word_at(site)
+                frecs.append(((w & 0xFFFF) + size + 3) & ~3)
         try:
-            pl = rx.plan(strip_comments(b.path.read_text(encoding="utf-8", errors="replace")),
+            text = strip_comments(b.path.read_text(encoding="utf-8", errors="replace"))
+            pl = rx.plan(array_views(text, self) if self.arrays else text,
                          b.self_name, names)
         except rx.Refused as e:
             self.errors.append(f"not resumable: {e}")
@@ -721,6 +768,76 @@ class Analysis:
                     self.errors.append(f"$v0 at the return is not reproducible ({v[1]}) and a caller "
                                        f"may read it")
             self.v0 = v
+
+    def _arrays(self, P, body):
+        """RA64: a local array passed to a callee becomes a view of the
+        original's own-frame bytes when every site of that callee sets the
+        argument register by one `addiu rt, $sp, offset` (the same offset),
+        the bytes lie in the frame above the callees' home area, and the
+        body uses the array only by element or by name as an argument."""
+        seen = {}
+        for name, arr, j in body.host_local_args():
+            why = None
+            dec = body.local_array(arr)
+            if j is None:
+                why = "not passed by its name"
+            elif dec is None:
+                why = "not declared alone as `T name[N];` with a known element type"
+            elif re.search(r"\bsizeof\s*\(?\s*" + re.escape(arr) + r"\b", body.nm) or \
+                    re.search(r"&\s*" + re.escape(arr) + r"\b(?!\s*\[)", body.nm):
+                why = "its size or address is taken"
+            elif re.search(r"(?:\.|->)\s*" + re.escape(arr) + r"\b", strip_comments(body.path.read_text(
+                    encoding="utf-8", errors="replace"))):
+                why = "its name is also a member name (the view is a macro)"
+            offs = set()
+            if why is None:
+                for s in self.sites:
+                    if s.name != name:
+                        continue
+                    o = list(da.at_call(self.fl, s.k, 4 + j))
+                    i = self.ins[o[0][1]] if len(o) == 1 and o[0][0] == "def" else None
+                    if i is None or i.word >> 26 != 9 or (i.word >> 21) & 31 != 29 or \
+                            (i.word >> 16) & 31 != 4 + j:
+                        why = f"${da.REG[4 + j]} at 0x{s.addr:08X} is not one addiu from $sp"
+                        break
+                    off = (i.word & 0xFFFF) - (0x10000 if i.word & 0x8000 else 0)
+                    offs.add((off, i.addr))
+                if why is None and len({o for o, _ in offs}) != 1:
+                    why = "its sites pass different frame offsets"
+            if why is None:
+                typ, es, n = dec
+                (off, site), size = min(offs), es * n
+                if off < 0x10 or off + size > self.frame or off % es:
+                    why = f"$sp+{off:#x}, {size} bytes, is not in the frame above the home area"
+                elif arr in seen and seen[arr][0] != off:
+                    why = "passed at two frame offsets"
+            if why is not None:
+                self.errors.append(f"{name}: passes the body's local array `{arr}` (a host object: {why})")
+                continue
+            if arr not in seen:
+                seen[arr] = (off, size, site)
+                self.arrays.append((arr, typ, site, size, es))
+        spans = sorted((o, o + s) for o, s, _ in seen.values())
+        for (a0, a1), (b0, b1) in zip(spans, spans[1:]):
+            if b0 < a1:
+                self.errors.append("two local arrays share frame bytes")
+
+    def _view_dead_at_resume(self, arr, names):
+        """RA64: the resume record (written just before each resume call,
+        read after it) may share a frame view's bytes when the view is dead
+        at every resume point: the definition has no loop or goto, and every
+        use of the array comes before the first call to a switching callee."""
+        b = self.body
+        m = re.search(r"\b" + re.escape(b.self_name) + r"\s*\([^()]*\)\s*\{", b.nm)
+        if m is None:
+            return False
+        fn = strip_comments(b.nm[m.end():])
+        if re.search(r"\b(?:for|while|do|goto)\b", fn):
+            return False
+        first = min((c.start() for n in names for c in re.finditer(r"\b" + re.escape(n) + r"\s*\(", fn)),
+                    default=None)
+        uses = [u.start() for u in re.finditer(r"\b" + re.escape(arr) + r"\b", fn)]
+        return first is not None and bool(uses) and max(uses) < first
 
     @property
     def ok(self):
@@ -1081,7 +1198,7 @@ def n_(n):
 def transformed(a: Analysis):
     """A body compiled from a build-time copy: resume points (RA43) or C
     call tags (RA48)."""
-    return bool(a.plan or a.tags)
+    return bool(a.plan or a.tags or a.arrays)
 
 
 def source_path(e, a: Analysis):
@@ -1120,14 +1237,18 @@ def transform(src: str, out: str) -> int:
     path = DECOMP / "src_nonmatching" / src
     a = Analysis(Body(path))
     if not a.ok or not transformed(a):
-        print(f"transform {src}: not a resumable or tagged body:", *a.errors, sep="\n    ")
+        print(f"transform {src}: not a resumable, tagged or frame-view body:", *a.errors, sep="\n    ")
         return 1
     b = a.body
     text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
     renamed = []
+    if a.arrays:
+        text = array_views(text, a)
     if a.tags:
         text, renamed = tag_calls(text, a)
     body, what = text, []
+    if a.arrays:
+        what.append("RA64 frame views")
     if a.tags:
         what.append("RA48 C call tags")
     if a.plan:

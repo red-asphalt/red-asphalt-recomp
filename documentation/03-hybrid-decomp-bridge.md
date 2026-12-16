@@ -368,7 +368,11 @@ main `0x8001AC00`, `0x8001B0EC`, `0x8001B5B0`, race `0x80060074`,
 accepted. RA63: a function with a reviewed stub contract in the decomp
 (`decomp/config/stub-contracts.json`, matched by its original bytes) reads
 the argument registers its contract names; with rsin's, main `0x800171F8`
-and race `0x80064584` are wired, checked on every call and accepted.
+and race `0x80064584` are wired, checked on every call and accepted. RA64:
+a local array a body passes to a callee is, in the build-time copy, a view
+of the original's own-frame bytes (`psx_frame_record` at the call's `addiu`
+from `$sp`); menus `0x80066944` and main `0x80014400` wired that way,
+checked on every call, opt-in.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

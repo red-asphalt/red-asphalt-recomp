@@ -2252,6 +2252,79 @@ finished; 0 declined, 0 dropped in all 14 runs; calls `800171F8` 25,129,
 `80064584` 1,051. `RA_RESUME_FORCE=1` (the same routes but ARENA and
 pause): digests kept, every forced resume came back (820,976), 0 declined.
 
+## RA64 - Local arrays passed to a callee as views of the original's frame (RA63 follow-up)
+
+Status: Review (2026-12-16).
+
+`thunk_gen.py report` refused menus `0x80066944` and main `0x80014400`
+(callee access model): each passes a C local array to a callee. A local
+array is a host object; the guest callee needs an address in guest RAM,
+where the original keeps the same bytes in its own frame.
+
+Acceptance: such an array placed at the original's frame bytes, the two
+bodies wired, and every rule of AGENTS.md for decomp body ports met.
+
+### Findings
+
+- Menus `0x80066944` is MENUS's idle hook (registered through
+  `func_80073014`, called every frame of a menu): it reads the time stamp
+  (`func_8002378C` writes 8 bytes at `$sp+0x20`), every fifth tick draws
+  the next frame of the animated image and, when a flag is pending, calls
+  `0x80063DBC`; then `0x80067D50`. Three of its calls can switch threads
+  (resumable, RA43); its frame is 0x30 bytes.
+- Main `0x80014400` returns the normal of `a - b` (`func_800393D0`,
+  libgte VectorNormal, with the difference at `$sp+0x10` and the result at
+  `$sp+0x20`); B205's model for race `0x800767EC` and `0x8007E3F0`.
+- The decomp's way for such bytes is `psx_frame_record` (RA56), which
+  these two bodies, written earlier, do not use; the decomp checkout is
+  read-only here.
+
+### Change
+
+- `thunk_gen.py`: a local array passed by name to a callee becomes a frame
+  view. The analysis (`Analysis._arrays`) requires a declaration alone
+  (`T name[N];`, a known element type), every site of that callee setting
+  the argument register by one `addiu rt, $sp, offset` (one offset), the
+  bytes inside the frame above the callees' home area and aligned, no
+  `sizeof` or `&name` use, and no member of the same name. The build-time
+  copy (`thunk_gen.py transform`, `array_views`) drops the declaration and
+  defines the name as `((T *)ra_dbody_host_ptr(psx_frame_record(site, size,
+  align)))`: element reads and writes go to the original's frame bytes and
+  the callee gets their guest address (the thunk's `ra_psx_guest_of`).
+- The resume record (RA43) starts above the views, unless a view is dead at
+  every resume point (`_view_dead_at_resume`: no loop or goto in the
+  definition, every use before the first call to a switching callee); then
+  it may share their bytes, since it is written just before each resume
+  call. `0x80066944`: record at `$sp+0x1C` (12 bytes), its view `stamp` at
+  `$sp+0x20`, used only before the first resume point.
+- Report 73 -> 75 of 94 (the decomp's 2026-12-16 bodies included). The two
+  listed in `decomp_calls.toml`, opt-in (`DecompMenus80066944`,
+  `DecompMain80014400`); `thunk_gen.py write`: 65 bodies wired.
+- Tests: `test_thunk_gen.py` `test_local_arrays_become_frame_views` (the
+  two bodies' views, the record offset, the transformed text) and
+  `test_host_local_array_is_found` (argument positions, declarations).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the two, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race, ARENA, menus, camera route) | DEMO0..2 in their recorded digests; every checked call matched: `80014400` 25,636, `80066944` 942 (each `80066944` call switches threads in its check, as RA60's `8006C590`); 0 diverged, 0 abandoned, 0 skipped; every callee recorder registered but `80014400`'s (a port itself) |
+| `RA_NATIVE_CHECK_FAULT=1` (scripted race, camera route, menus) | every checked call diverged (caught): 9,750 |
+| `all` plus the two, first 4,096 calls of each then every 50th (race, DEMO0, camera route, menus) | 78 ports; 2,767,451 checks, 0 diverged; `80014400` 8,590 and `80066944` 801 checked, all matched; DEMO0 in its digest; the callees without a recorder are all ports |
+| `RA_RESUME_FORCE=1`, `all` plus the two (race, DEMO1, menus) | 293,479 forced resumes, all came back, 0 declined; DEMO1 in its digest. `80066944`'s resume points are not forced: each of its calls there switches threads, and all 571 came back through the resume override |
+| `all` plus the two, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped; calls `80014400` 31,656, `80066944` 1,968; its 2,375 resume-point calls all came back, 0 declined |
+
+Credits from the checks (weighted `self_avg`): `80014400` 59 (25,636
+samples), `80066944` 75 (942). Tool tests 91, host tests 5 / 5.
+
+### Open
+
+- Pin the two with those credits on the owner's decision, then the
+  post-pin runs.
+- New in the decomp (2026-12-16): main `0x80017154` and `0x80017C08`
+  pass the tool; `models/main_80019950.c` is a second variant of the
+  wired `main/main_80019950.c`.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

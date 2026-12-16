@@ -94,6 +94,9 @@
 # RA63: main 0x800171F8 and race 0x80064584 (each calls 0x80067AC8 with a
 # leftover $a2: rsin's reviewed stub contract reads $a0 only) in; checked
 # on every call (credits 70 / 98 from those checks), accepted.
+# RA64: menus 0x80066944 (the menus' idle hook; resumable) and main
+# 0x80014400 (callee access model; a vector normal) pass local arrays to
+# their callees, now views of the original's own-frame bytes; in, opt-in.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -157,6 +160,11 @@ credit = 290
 accepted = "FD46679360420139"
 
 # ---- main, callee access models -------------------------------------------------
+[[body]]
+file = "models/main_80014400.c"
+name = "DecompMain80014400"
+credit = 0
+
 [[body]]
 file = "models/main_80018B58.c"
 name = "DecompMain80018B58"
@@ -257,6 +265,11 @@ file = "menus/menus_80063B04.c"
 name = "DecompMenus80063B04"
 credit = 922
 accepted = "04ECA541B127EFB2"
+
+[[body]]
+file = "menus/menus_80066944.c"
+name = "DecompMenus80066944"
+credit = 0
 
 [[body]]
 file = "menus/menus_8006A728.c"
