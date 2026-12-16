@@ -2181,7 +2181,7 @@ forced at each of its two resume points, all came back.
 
 ## RA63 - A callee's argument count from the decomp's stub contracts (RA62 follow-up)
 
-Status: Review (2026-12-16).
+Status: Done (2026-12-16). User accepted.
 
 `thunk_gen.py report` after RA62 refused main `0x800171F8` and race
 `0x80064584` for the same reason: each calls race `0x80067AC8` (the sine
@@ -2242,10 +2242,15 @@ bodies wired, and every rule of AGENTS.md for decomp body ports met.
 Credits from the checks (weighted `self_avg`): `800171F8` 70 (20,106
 samples), `80064584` 98 (1,358). Tool tests 90, host tests 5 / 5.
 
-### Open
+### Accepted (2026-12-16)
 
-- Pin the two with those credits on the owner's decision, then the
-  post-pin runs.
+The two pinned with `thunk_gen.py accept` on the owner's decision, credits
+70 and 98; on by default in Modernized (76 ports). Post-pin runs, defaults
+only: DEMO0..2 in their recorded digests; scripted race, menus, ending,
+ending2, ARENA, cards, pause, equip, car, story and camera routes
+finished; 0 declined, 0 dropped in all 14 runs; calls `800171F8` 25,129,
+`80064584` 1,051. `RA_RESUME_FORCE=1` (the same routes but ARENA and
+pause): digests kept, every forced resume came back (820,976), 0 declined.
 
 ## RA14 - Impure port validation
 
