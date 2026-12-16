@@ -2100,7 +2100,7 @@ at each of its two once-per-call sites and 2,014 at the per-line call.
 
 ## RA62 - Bodies new in the decomp since RA60 (RA60 follow-up)
 
-Status: Review (2026-12-16).
+Status: Done (2026-12-16). User accepted.
 
 `thunk_gen.py report` after RA60: 68 of 90 can be wired, 54 were. Of the
 14 accepted but not wired, main `0x8001A394` and race `0x8006F100` have no
@@ -2160,13 +2160,24 @@ Credits from the checks (weighted `self_avg`): `8001AC00` 338, `8001B0EC`
 83, `8001B5B0` 36, `80060074` 46, `80065588` 151, `80067AC8` 53,
 `8007F0D0` 20. Tool tests 88, host tests 5 / 5.
 
+### Accepted (2026-12-16)
+
+The seven pinned with `thunk_gen.py accept` on the owner's decision, with
+the credits above; on by default in Modernized (74 ports). Post-pin runs,
+defaults only: DEMO0..2 in their recorded digests; scripted race, menus,
+ending, ending2, ARENA, cards, pause, equip, car, story and camera routes
+finished; 0 declined, 0 dropped in all 14 runs. The camera route reached
+`80060074` this time with checks off (209 calls, all handled), which no
+checks-off run had before. `RA_RESUME_FORCE=1` (DEMO0..2, ending2, menus,
+ending, equip, cards, scripted race, car, story and camera routes): digests
+kept, every forced resume came back (821,031), 0 declined; `80065588` 53
+forced at each of its two resume points, all came back.
+
 ### Open
 
-- Pin the seven with those credits on the owner's decision, then the
-  post-pin runs. `80060074` has no checks-off run that reaches it (see
-  above); it may stay opt-in instead.
-- Race `0x80064584` (B205's pilot, type 25's update) is refused: its call
-  to `0x80067AC8` leaves `$a2` from an `lhu` the callee reads.
+- Race `0x80064584` (B205's pilot, type 25's update) and main
+  `0x800171F8` are refused: their call to `0x80067AC8` leaves `$a2` that
+  the analysis says the callee reads (RA63).
 
 ## RA14 - Impure port validation
 

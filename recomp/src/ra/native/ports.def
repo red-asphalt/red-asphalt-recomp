@@ -153,7 +153,7 @@ RA_PORT(ra_dbody_main_80019698, 0x80019698u, "main", "DecompMain80019698",
         "decomp/src_nonmatching/models/main_80019698.c", 58u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD | RA_PORT_HOME, 0x18u,
         0x27BDFFE8u, 0xAFB00010u)
 RA_PORT(ra_dbody_main_8001AC00, 0x8001AC00u, "main", "DecompMain8001AC00",
-        "decomp/src_nonmatching/models/main_8001AC00.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x50u,
+        "decomp/src_nonmatching/models/main_8001AC00.c", 338u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x50u,
         0x27BDFFB0u, 0xAFBF004Cu)
 RA_PORT(ra_dbody_main_8001AD28, 0x8001AD28u, "main", "DecompMain8001AD28",
         "decomp/src_nonmatching/models/main_8001AD28.c", 6650u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x68u,
@@ -162,13 +162,13 @@ RA_PORT(ra_dbody_main_8001AFB0, 0x8001AFB0u, "main", "DecompMain8001AFB0",
         "decomp/src_nonmatching/models/main_8001AFB0.c", 325u, RA_PORT_PURE | RA_PORT_V0_DEAD, 0x8u,
         0x27BDFFF8u, 0x8FB80018u)
 RA_PORT(ra_dbody_main_8001B0EC, 0x8001B0ECu, "main", "DecompMain8001B0EC",
-        "decomp/src_nonmatching/models/main_8001B0EC.c", 0u, RA_PORT_PURE | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x0u,
+        "decomp/src_nonmatching/models/main_8001B0EC.c", 83u, RA_PORT_PURE | RA_PORT_V0_DEAD, 0x0u,
         0x30A20004u, 0x14400029u)
 RA_PORT(ra_dbody_main_8001B444, 0x8001B444u, "main", "DecompMain8001B444",
         "decomp/src_nonmatching/models/main_8001B444.c", 29u, RA_PORT_CALLS, 0x20u,
         0x27BDFFE0u, 0xAFB10014u)
 RA_PORT(ra_dbody_main_8001B5B0, 0x8001B5B0u, "main", "DecompMain8001B5B0",
-        "decomp/src_nonmatching/models/main_8001B5B0.c", 0u, RA_PORT_PURE | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x0u,
+        "decomp/src_nonmatching/models/main_8001B5B0.c", 36u, RA_PORT_PURE | RA_PORT_V0_DEAD, 0x0u,
         0x8F8204B4u, 0x00000000u)
 RA_PORT(ra_dbody_main_80021CBC, 0x80021CBCu, "main", "DecompMain80021CBC",
         "decomp/src_nonmatching/models/main_80021CBC.c", 157u, RA_PORT_CALLS, 0x40u,
@@ -234,7 +234,7 @@ RA_PORT(ra_dbody_race_80064C48, 0x80064C48u, "race", "DecompRace80064C48",
         "decomp/src_nonmatching/race/race_80064C48.c", 550u, RA_PORT_CALLS, 0x80u,
         0x27BDFF80u, 0xAFB20060u)
 RA_PORT(ra_dbody_race_80065588, 0x80065588u, "race", "DecompRace80065588",
-        "decomp/src_nonmatching/race/race_80065588.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x28u,
+        "decomp/src_nonmatching/race/race_80065588.c", 151u, RA_PORT_CALLS, 0x28u,
         0x27BDFFD8u, 0xAFB20018u)
 RA_PORT(ra_dbody_race_8006A348, 0x8006A348u, "race", "DecompWheelSpinSteer",
         "decomp/src_nonmatching/race/race_8006A348.c", 200u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x38u,
@@ -264,7 +264,7 @@ RA_PORT(ra_dbody_race_80081588, 0x80081588u, "race", "DecompRace80081588",
         "decomp/src_nonmatching/race/race_80081588.c", 76u, RA_PORT_PURE | RA_PORT_V0_DEAD, 0x0u,
         0x00802821u, 0x80A40020u)
 RA_PORT(ra_dbody_race_80060074, 0x80060074u, "race", "DecompRace80060074",
-        "decomp/src_nonmatching/models/race_80060074.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x28u,
+        "decomp/src_nonmatching/models/race_80060074.c", 46u, RA_PORT_CALLS, 0x28u,
         0x27BDFFD8u, 0xAFB20018u)
 RA_PORT(ra_dbody_race_80060A88, 0x80060A88u, "race", "DecompRace80060A88",
         "decomp/src_nonmatching/models/race_80060A88.c", 64u, RA_PORT_CALLS, 0x40u,
@@ -276,13 +276,13 @@ RA_PORT(ra_dbody_race_80060CE0, 0x80060CE0u, "race", "DecompRace80060CE0",
         "decomp/src_nonmatching/models/race_80060CE0.c", 128u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x20u,
         0x27BDFFE0u, 0x00804021u)
 RA_PORT(ra_dbody_race_80067AC8, 0x80067AC8u, "race", "DecompRace80067AC8",
-        "decomp/src_nonmatching/models/race_80067AC8.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x20u,
+        "decomp/src_nonmatching/models/race_80067AC8.c", 53u, RA_PORT_CALLS, 0x20u,
         0x27BDFFE0u, 0xAFB10014u)
 RA_PORT(ra_dbody_race_8007E2F4, 0x8007E2F4u, "race", "DecompRace8007E2F4",
         "decomp/src_nonmatching/models/race_8007E2F4.c", 214u, RA_PORT_CALLS, 0x40u,
         0x27BDFFC0u, 0xAFB5002Cu)
 RA_PORT(ra_dbody_race_8007F0D0, 0x8007F0D0u, "race", "DecompRace8007F0D0",
-        "decomp/src_nonmatching/models/race_8007F0D0.c", 0u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x18u,
+        "decomp/src_nonmatching/models/race_8007F0D0.c", 20u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x18u,
         0x8F8222FCu, 0x27BDFFE8u)
 RA_PORT(ra_dbody_race_8007E3F0, 0x8007E3F0u, "race", "DecompRace8007E3F0",
         "decomp/src_nonmatching/models/race_8007E3F0.c", 39u, RA_PORT_CALLS, 0x28u,

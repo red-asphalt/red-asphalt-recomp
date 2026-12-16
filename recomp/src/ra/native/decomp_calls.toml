@@ -89,7 +89,8 @@
 # RA62: main 0x8001AC00, 0x8001B0EC, 0x8001B5B0 (callee access models), race
 # 0x80065588 (the car setup; resumable) and the race callee access models
 # 0x80060074, 0x80067AC8, 0x8007F0D0 (new in the decomp since the last
-# wiring, B204/B205) in, opt-in.
+# wiring, B204/B205) in; checked on every call (credits 338 / 83 / 36 /
+# 151 / 46 / 53 / 20 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -190,7 +191,8 @@ credit = 58
 [[body]]
 file = "models/main_8001AC00.c"
 name = "DecompMain8001AC00"
-credit = 0
+credit = 338
+accepted = "82DD11A54E18A7AB"
 
 [[body]]
 file = "models/main_8001AD28.c"
@@ -207,7 +209,8 @@ accepted = "901EC81E484DC359"
 [[body]]
 file = "models/main_8001B0EC.c"
 name = "DecompMain8001B0EC"
-credit = 0
+credit = 83
+accepted = "C31F3A2C99C3F391"
 
 [[body]]
 file = "models/main_8001B444.c"
@@ -218,7 +221,8 @@ accepted = "F349C51745FB0A11"
 [[body]]
 file = "models/main_8001B5B0.c"
 name = "DecompMain8001B5B0"
-credit = 0
+credit = 36
+accepted = "2CD376E0CA4E3D59"
 
 [[body]]
 file = "models/main_80021CBC.c"
@@ -350,7 +354,8 @@ accepted = "82456F43291C3DC2"
 [[body]]
 file = "race/race_80065588.c"
 name = "DecompRace80065588"
-credit = 0
+credit = 151
+accepted = "DD7FDFA14DC84519"
 
 [[body]]
 file = "race/race_8006A348.c"
@@ -410,7 +415,8 @@ accepted = "FFCA700940BBFA87"
 [[body]]
 file = "models/race_80060074.c"
 name = "DecompRace80060074"
-credit = 0
+credit = 46
+accepted = "24B14B174B0BBBC7"
 
 [[body]]
 file = "models/race_80060A88.c"
@@ -433,7 +439,8 @@ accepted = "F29A48E5D9C2A144"
 [[body]]
 file = "models/race_80067AC8.c"
 name = "DecompRace80067AC8"
-credit = 0
+credit = 53
+accepted = "7E5F2533BDEBF38B"
 
 [[body]]
 file = "models/race_8007E2F4.c"
@@ -444,7 +451,8 @@ accepted = "6518D3580A1E2244"
 [[body]]
 file = "models/race_8007F0D0.c"
 name = "DecompRace8007F0D0"
-credit = 0
+credit = 20
+accepted = "C5DF8E4637DBDB94"
 
 [[body]]
 file = "models/race_8007E3F0.c"
