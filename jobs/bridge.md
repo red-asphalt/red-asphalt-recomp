@@ -2254,7 +2254,7 @@ pause): digests kept, every forced resume came back (820,976), 0 declined.
 
 ## RA64 - Local arrays passed to a callee as views of the original's frame (RA63 follow-up)
 
-Status: Review (2026-12-16).
+Status: Done (2026-12-16). User accepted.
 
 `thunk_gen.py report` refused menus `0x80066944` and main `0x80014400`
 (callee access model): each passes a C local array to a callee. A local
@@ -2317,12 +2317,22 @@ bodies wired, and every rule of AGENTS.md for decomp body ports met.
 Credits from the checks (weighted `self_avg`): `80014400` 59 (25,636
 samples), `80066944` 75 (942). Tool tests 91, host tests 5 / 5.
 
+### Accepted (2026-12-16)
+
+The two pinned with `thunk_gen.py accept` on the owner's decision, credits
+75 and 59; on by default in Modernized (78 ports). Post-pin runs, defaults
+only: DEMO0..2 in their recorded digests; scripted race, menus, ending,
+ending2, ARENA, cards, pause, equip, car, story and camera routes
+finished; 0 declined, 0 dropped in all 14 runs; calls `80014400` 30,737,
+`80066944` 1,991, its 2,408 resume-point calls all came back.
+`RA_RESUME_FORCE=1` (the same routes but ARENA and pause): digests kept,
+every forced resume came back (830,499), 0 declined.
+
 ### Open
 
-- Pin the two with those credits on the owner's decision, then the
-  post-pin runs.
 - New in the decomp (2026-12-16): main `0x80017154` and `0x80017C08`
-  pass the tool; `models/main_80019950.c` is a second variant of the
+  and sixteen more pass the tool (RA65);
+  `models/main_80019950.c` is a second variant of the
   wired `main/main_80019950.c`.
 
 ## RA14 - Impure port validation

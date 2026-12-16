@@ -372,7 +372,7 @@ and race `0x80064584` are wired, checked on every call and accepted. RA64:
 a local array a body passes to a callee is, in the build-time copy, a view
 of the original's own-frame bytes (`psx_frame_record` at the call's `addiu`
 from `$sp`); menus `0x80066944` and main `0x80014400` wired that way,
-checked on every call, opt-in.
+checked on every call and accepted.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

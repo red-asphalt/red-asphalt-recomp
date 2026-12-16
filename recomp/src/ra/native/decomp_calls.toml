@@ -96,7 +96,8 @@
 # on every call (credits 70 / 98 from those checks), accepted.
 # RA64: menus 0x80066944 (the menus' idle hook; resumable) and main
 # 0x80014400 (callee access model; a vector normal) pass local arrays to
-# their callees, now views of the original's own-frame bytes; in, opt-in.
+# their callees, now views of the original's own-frame bytes; in; checked
+# on every call (credits 75 / 59 from those checks), accepted.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -163,7 +164,8 @@ accepted = "FD46679360420139"
 [[body]]
 file = "models/main_80014400.c"
 name = "DecompMain80014400"
-credit = 0
+credit = 59
+accepted = "E2D78E5E08B3C097"
 
 [[body]]
 file = "models/main_80018B58.c"
@@ -269,7 +271,8 @@ accepted = "04ECA541B127EFB2"
 [[body]]
 file = "menus/menus_80066944.c"
 name = "DecompMenus80066944"
-credit = 0
+credit = 75
+accepted = "7B14146417C04291"
 
 [[body]]
 file = "menus/menus_8006A728.c"
