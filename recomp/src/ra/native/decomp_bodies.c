@@ -299,7 +299,9 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
 #include "func_override.h"
 
 #define RA_RESUME_TAG 0x52413433u        /* "RA43" */
-#define RA_RESUME_MAX 64u
+/* RA65: resume sites with statistics and an override; thunk_gen.py refuses a
+ * list longer than this (a site past it would get no override). */
+#define RA_RESUME_MAX 256u
 
 typedef struct RaRStat { uint64_t calls, forced, resumed_forced, resumed, declined; } RaRStat;
 static RaRStat s_rstat[RA_RESUME_MAX];
@@ -411,6 +413,9 @@ void ra_resume_register(int (*is_port)(uint32_t addr))
     s_force_every = f ? (unsigned)strtoul(f, NULL, 0) : 0u;
     int n = 0;
 #ifdef RA_DECOMP_CALLS
+    if (g_ra_dresume_count > RA_RESUME_MAX)
+        ra_log("decomp ports: %u resume sites, only %u registered (RA_RESUME_MAX)",
+               g_ra_dresume_count, (unsigned)RA_RESUME_MAX);
     for (unsigned i = 0; i < resume_count(); i++) {
         const RaDResume *r = &g_ra_dresume[i];
         if (!is_port(r->port)) continue;

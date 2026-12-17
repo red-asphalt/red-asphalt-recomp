@@ -105,6 +105,23 @@ int main(void)
     fill_pattern();
     psx_w8(0x80000200u, 0x80005000u, 0x99u);           /* no journal open: plain store */
     CHECK(g_psx_ram[0x5000] == 0x99u, "stores outside a journal still write");
+    /* RA65: the report lists the stop: its site, kind, address and count. */
+    CHECK(stores_then_stop() == 0, "a second stop at the same site");
+    {
+        char buf[512] = { 0 };
+        FILE *f = tmpfile();
+        CHECK(f != NULL, "tmpfile");
+        if (f) {
+            ra_psx_write_stop_report(f);
+            rewind(f);
+            const size_t n = fread(buf, 1, sizeof buf - 1u, f);
+            buf[n] = 0;
+            fclose(f);
+        }
+        CHECK(strstr(buf, "\"site\": \"0x80000114\", \"what\": \"r32\", \"last_addr\": \"0x00800000\", \"count\": 2") != NULL,
+              "body_stops lists the stop: %s", buf);
+        CHECK(strstr(buf, "\"body_stops_other\": 0") != NULL, "no other stops: %s", buf);
+    }
 #ifdef RA_TEST_BODIES
     bodies();
 #endif

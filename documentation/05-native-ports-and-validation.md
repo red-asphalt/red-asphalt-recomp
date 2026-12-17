@@ -249,6 +249,10 @@ and a dropped guest call is counted as `dropped_guest_calls` in
 `ra_native_report.json` (and logged once). Run the attract demos with the
 ports on and checks off (they must end in their recorded digests, with no
 dropped calls) after any change to generated ports.
+RA65: a decline (a stop before the body's first guest call, rolled
+back) is listed in the report's `body_stops` by site and kind, with the
+last address and a count; the stderr message is not captured by the run
+scripts.
 
 RA43: a thread switch can also happen while a check records the original
 (its callees run for real). The long jump skips the checker's own

@@ -699,6 +699,36 @@ class CSide(unittest.TestCase):
         self.assertTrue(tg.CType("float").float)
 
 
+class Capacity(unittest.TestCase):
+    """RA65: lists that overflow a runtime table are refused, not truncated."""
+
+    def run_capacity(self, resumes, ports, callees, rmax, fmax):
+        d = Path(tempfile.mkdtemp())
+        (d / "native").mkdir()
+        (d / "patches").mkdir()
+        (d / "native" / "decomp_bodies.c").write_text(f"#define RA_RESUME_MAX {rmax}u\n", encoding="utf-8")
+        (d / "patches" / "red-asphalt-framework.patch").write_text(
+            f"-#define FO_MAX_OVERRIDES   256\n+#define FO_MAX_OVERRIDES   {fmax}\n", encoding="utf-8")
+        gen = f"const unsigned g_ra_dresume_count = {resumes}u;\n"
+        pt = "RA_PORT(x)\n" * ports
+        ct = "RA_CALLEE(x)\n" * callees
+        with mock.patch.object(tg, "NATIVE", d / "native"), mock.patch.object(tg, "RECOMP", d):
+            tg.capacity(gen, pt, ct)
+
+    def test_fits(self):
+        self.run_capacity(67, 98, 125, 256, 512)
+
+    def test_resume_sites_past_the_limit(self):
+        with self.assertRaises(SystemExit) as e:
+            self.run_capacity(70, 10, 10, 64, 512)
+        self.assertIn("RA_RESUME_MAX is 64", str(e.exception))
+
+    def test_overrides_past_the_limit(self):
+        with self.assertRaises(SystemExit) as e:
+            self.run_capacity(60, 99, 126, 256, 256)
+        self.assertIn("FO_MAX_OVERRIDES is 256", str(e.exception))
+
+
 class Accept(unittest.TestCase):
     """RA40: accepted bodies are pinned to their source; a changed source is
     reported (and left opt-in by the build)."""

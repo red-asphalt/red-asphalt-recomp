@@ -2,6 +2,7 @@
  * See native_registry.h. */
 #include "native_registry.h"
 #include "ra.h"
+#include "guest_mem.h"
 
 #include <ctype.h>
 #include <inttypes.h>
@@ -241,6 +242,7 @@ void ra_native_write_report(void)
     if (s_check_every) ra_callrec_write_report(f);
     ra_resume_write_report(f);
     fprintf(f, " \"dropped_guest_calls\": %lu,\n", ra_dbody_dropped_calls());
+    ra_psx_write_stop_report(f);
     fprintf(f, " \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
     const int n = g_ra_divergence_count < RA_DIVERGENCE_LOG ? g_ra_divergence_count : RA_DIVERGENCE_LOG;
     for (int i = 0; i < n; i++) {

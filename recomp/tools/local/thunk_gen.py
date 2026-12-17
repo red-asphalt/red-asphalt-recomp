@@ -1300,6 +1300,46 @@ def splice(text, region, path):
     return text[:i] + BEGIN + "\n" + region + text[j:]
 
 
+# RA65: the runtime tables the generated lists fill. A full table refuses the
+# rest without stopping the game (a resume site past RA_RESUME_MAX gets no
+# override, so a thread switch there loses the body's frame), so the tool
+# refuses lists that do not fit. RESERVE: the hand-written overrides
+# (camera, catch-up, draw distance, widescreen HUD, restart, ...).
+RESERVE = 32
+
+
+def _define(text, name):
+    m = re.search(r"#define\s+" + name + r"\s+(\d+)", text)
+    return int(m.group(1)) if m else None
+
+
+def capacity(gen_c, ports_text, callees_text):
+    """Raise SystemExit when the generated lists overflow RA_RESUME_MAX
+    (native/decomp_bodies.c) or FO_MAX_OVERRIDES (the framework's
+    func_override.h, as red-asphalt-framework.patch sets it)."""
+    resumes = int(re.search(r"g_ra_dresume_count = (\d+)u", gen_c).group(1))
+    rmax = _define((NATIVE / "decomp_bodies.c").read_text(encoding="utf-8"), "RA_RESUME_MAX")
+    patch = RECOMP / "patches" / "red-asphalt-framework.patch"
+    fmax = None
+    if patch.exists():
+        m = re.search(r"^\+#define\s+FO_MAX_OVERRIDES\s+(\d+)", patch.read_text(encoding="utf-8"), re.M)
+        fmax = int(m.group(1)) if m else None
+    hdr = RECOMP / "psxrecomp" / "runtime" / "include" / "func_override.h"
+    if fmax is None and hdr.exists():
+        fmax = _define(hdr.read_text(encoding="utf-8"), "FO_MAX_OVERRIDES")
+    ports = len(re.findall(r"^RA_PORT\(", ports_text, re.M))
+    callees = len(re.findall(r"^RA_CALLEE\(", callees_text, re.M))
+    errs = []
+    if rmax is None or resumes > rmax:
+        errs.append(f"{resumes} resume sites, RA_RESUME_MAX is {rmax}")
+    need = ports + callees + resumes + RESERVE
+    if fmax is None or need > fmax:
+        errs.append(f"{ports} ports + {callees} callee recorders + {resumes} resume sites + "
+                    f"{RESERVE} reserved = {need} overrides, FO_MAX_OVERRIDES is {fmax}")
+    if errs:
+        raise SystemExit("thunk_gen: the runtime tables are too small: " + "; ".join(errs))
+
+
 def generate(check):
     entries = load_config()
     results = []
@@ -1395,6 +1435,7 @@ def generate(check):
                       f"  /* called by {e['name']} */")
     new_callees = splice(callees_text, "\n".join(cl) + ("\n" if cl else ""), CALLEES)
     outputs = [(GEN_C, gen_c), (GEN_CMAKE, gen_cmake), (PORTS, new_ports), (CALLEES, new_callees)]
+    capacity(gen_c, new_ports, new_callees)
     stale = [p for p, t in outputs if not p.exists() or p.read_text(encoding="utf-8") != t]
     if check:
         for p in stale:

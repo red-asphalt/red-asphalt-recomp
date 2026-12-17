@@ -146,9 +146,47 @@ void ra_psx_journal_called(void)
     if (s_depth > 0) s_levels[s_depth - 1].called = 1;
 }
 
+/* RA65: the stops that rolled a body back, by site and kind, for the native
+ * report (stderr is not captured on every launch path). */
+#define RA_STOP_KINDS 16
+typedef struct { uint32_t site, addr; const char *what; uint64_t count; } RAStopKind;
+static RAStopKind s_stop_kinds[RA_STOP_KINDS];
+static unsigned s_stop_kind_count;
+static uint64_t s_stops_other;
+
+static void stop_note(psx_u32 site, psx_u32 addr, const char *what)
+{
+    for (unsigned i = 0; i < s_stop_kind_count; i++) {
+        RAStopKind *k = &s_stop_kinds[i];
+        if (k->site == site && strcmp(k->what, what) == 0) {
+            k->count++;
+            k->addr = addr;            /* the latest address */
+            return;
+        }
+    }
+    if (s_stop_kind_count == RA_STOP_KINDS) {
+        s_stops_other++;
+        return;
+    }
+    s_stop_kinds[s_stop_kind_count++] = (RAStopKind){ site, addr, what, 1u };
+}
+
+void ra_psx_write_stop_report(FILE *f)
+{
+    fprintf(f, " \"body_stops\": [");
+    for (unsigned i = 0; i < s_stop_kind_count; i++) {
+        const RAStopKind *k = &s_stop_kinds[i];
+        fprintf(f, "%s\n  {\"site\": \"0x%08X\", \"what\": \"%s\", \"last_addr\": \"0x%08X\", \"count\": %llu}",
+                i ? "," : "", (unsigned)k->site, k->what, (unsigned)k->addr, (unsigned long long)k->count);
+    }
+    fprintf(f, "%s],\n \"body_stops_other\": %llu,\n", s_stop_kind_count ? "\n " : "",
+            (unsigned long long)s_stops_other);
+}
+
 static void ra_psx_mem_stop(psx_u32 site, psx_u32 addr, const char *what)
 {
     if (s_depth > 0 && !s_levels[s_depth - 1].called) {
+        stop_note(site, addr, what);
         if (s_journal_stops++ < 8u)
             fprintf(stderr, "red-asphalt: decomp body %s at site 0x%08X: address 0x%08X unmapped or "
                     "misaligned; rolled back, the original runs\n", what, (unsigned)site, (unsigned)addr);

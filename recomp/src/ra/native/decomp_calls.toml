@@ -98,6 +98,9 @@
 # 0x80014400 (callee access model; a vector normal) pass local arrays to
 # their callees, now views of the original's own-frame bytes; in; checked
 # on every call (credits 75 / 59 from those checks), accepted.
+# RA65: the decomp's 2026-12-16 bodies (B207 / B208): main 0x80017C08,
+# race 0x80083330, 0x80083A84 and fourteen callee access models; in,
+# opt-in (main 0x80017154 left out: withdrawn by the decomp, B211).
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -117,6 +120,11 @@ file = "main/main_800171F8.c"
 name = "DecompMain800171F8"
 credit = 70
 accepted = "BD4C69BB582BFE36"
+
+[[body]]
+file = "main/main_80017C08.c"
+name = "DecompMain80017C08"
+credit = 0
 
 [[body]]
 file = "main/main_80019950.c"
@@ -162,10 +170,30 @@ accepted = "FD46679360420139"
 
 # ---- main, callee access models -------------------------------------------------
 [[body]]
+file = "models/main_800141F4.c"
+name = "DecompMain800141F4"
+credit = 0
+
+[[body]]
+file = "models/main_800142C8.c"
+name = "DecompMain800142C8"
+credit = 0
+
+[[body]]
+file = "models/main_80014374.c"
+name = "DecompMain80014374"
+credit = 0
+
+[[body]]
 file = "models/main_80014400.c"
 name = "DecompMain80014400"
 credit = 59
 accepted = "E2D78E5E08B3C097"
+
+[[body]]
+file = "models/main_8001476C.c"
+name = "DecompMain8001476C"
+credit = 0
 
 [[body]]
 file = "models/main_80018B58.c"
@@ -242,6 +270,16 @@ file = "models/main_8001B5B0.c"
 name = "DecompMain8001B5B0"
 credit = 36
 accepted = "2CD376E0CA4E3D59"
+
+[[body]]
+file = "models/main_8001FB9C.c"
+name = "DecompMain8001FB9C"
+credit = 0
+
+[[body]]
+file = "models/main_8001FDA4.c"
+name = "DecompMain8001FDA4"
+credit = 0
 
 [[body]]
 file = "models/main_80021CBC.c"
@@ -442,6 +480,16 @@ name = "DecompRace80081588"
 credit = 76
 accepted = "FFCA700940BBFA87"
 
+[[body]]
+file = "race/race_80083330.c"
+name = "DecompRace80083330"
+credit = 0
+
+[[body]]
+file = "race/race_80083A84.c"
+name = "DecompRace80083A84"
+credit = 0
+
 # ---- race, callee access models -------------------------------------------------
 [[body]]
 file = "models/race_80060074.c"
@@ -474,10 +522,40 @@ credit = 53
 accepted = "7E5F2533BDEBF38B"
 
 [[body]]
+file = "models/race_80079E78.c"
+name = "DecompRace80079E78"
+credit = 0
+
+[[body]]
 file = "models/race_8007E2F4.c"
 name = "DecompRace8007E2F4"
 credit = 214
 accepted = "6518D3580A1E2244"
+
+[[body]]
+file = "models/race_8007E510.c"
+name = "DecompRace8007E510"
+credit = 0
+
+[[body]]
+file = "models/race_8007E610.c"
+name = "DecompRace8007E610"
+credit = 0
+
+[[body]]
+file = "models/race_8007E680.c"
+name = "DecompRace8007E680"
+credit = 0
+
+[[body]]
+file = "models/race_8007E6F0.c"
+name = "DecompRace8007E6F0"
+credit = 0
+
+[[body]]
+file = "models/race_8007E764.c"
+name = "DecompRace8007E764"
+credit = 0
 
 [[body]]
 file = "models/race_8007F0D0.c"
@@ -490,6 +568,16 @@ file = "models/race_8007E3F0.c"
 name = "DecompRace8007E3F0"
 credit = 39
 accepted = "6D6594337991E7DA"
+
+[[body]]
+file = "models/race_8007F964.c"
+name = "DecompRace8007F964"
+credit = 0
+
+[[body]]
+file = "models/race_80083CF4.c"
+name = "DecompRace80083CF4"
+credit = 0
 
 # ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
 # Not generated: their ports.def lines are kept by hand. Listed for their

@@ -22,6 +22,7 @@
 #define RA_GUEST_MEM_H
 
 #include <setjmp.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <string.h>
 
@@ -120,6 +121,9 @@ unsigned int ra_psx_guest_of(const void *host);
  * address (null stays null). */
 void ra_psx_body_stop(unsigned int site, unsigned int addr, const char *what);
 void *ra_psx_host_of(unsigned int addr);
+/* RA65: the native report's "body_stops": the stops that rolled a body
+ * back (declines), by site and kind, with counts. */
+void ra_psx_write_stop_report(FILE *f);
 
 /* MIPS R3000 arithmetic helpers: two's complement wraparound, never host UB. */
 static inline int32_t ra_add(int32_t a, int32_t b) { return (int32_t)((uint32_t)a + (uint32_t)b); }

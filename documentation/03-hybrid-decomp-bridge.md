@@ -372,7 +372,12 @@ and race `0x80064584` are wired, checked on every call and accepted. RA64:
 a local array a body passes to a callee is, in the build-time copy, a view
 of the original's own-frame bytes (`psx_frame_record` at the call's `addiu`
 from `$sp`); menus `0x80066944` and main `0x80014400` wired that way,
-checked on every call and accepted.
+checked on every call and accepted. RA65: the decomp's 2026-12-16
+bodies (main `0x80017C08`, race `0x80083330`, `0x80083A84` and fourteen
+callee access models) wired opt-in and checked; the runtime now has room
+for 256 resume sites and 512 framework overrides, and `thunk_gen.py`
+refuses a list that would not fit (past the old 64, resume sites went
+without an override, silently).
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

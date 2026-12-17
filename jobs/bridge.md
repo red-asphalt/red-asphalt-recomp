@@ -2335,6 +2335,101 @@ every forced resume came back (830,499), 0 declined.
   `models/main_80019950.c` is a second variant of the
   wired `main/main_80019950.c`.
 
+## RA65 - The decomp's 2026-12-16 bodies, and room for their overrides (RA64 follow-up)
+
+Status: Review.
+
+`thunk_gen.py report` after RA64 passed eighteen bodies new in the decomp
+(B207 and B208, 2026-12-16): main `0x80017154` and `0x80017C08`, race
+`0x80083330` and `0x80083A84`, and fourteen callee access models B208
+wrote for its race rows.
+
+Acceptance: the bodies wired, and every rule of AGENTS.md for decomp body
+ports met.
+
+### Findings
+
+| Body | What it does | Reach |
+| --- | --- | --- |
+| main `0x80017C08` | the car-model loader (B207): fills a car record's thirteen model slots, loads the weapon model file through the CD reader and builds its instances, links the coordinate chain; resumable, four resume points (the CD reads switch threads) | each car model loaded (garage, race set-up); a few calls a run |
+| race `0x80083330` | an effect's placement for a car (`0x8001FF88`, then two `0x80061210` calls); resumable, two resume points | race effects; tens to hundreds a race |
+| race `0x80083A84` | an effect's track-segment list from its four corners (race `0x8008261C`'s tail) | race effects; tens to hundreds a race |
+| main `0x800141F4`, `0x800142C8`, `0x80014374`, `0x8001476C`, `0x8001FB9C`, `0x8001FDA4` | callee access models, guest-address variants of matched C functions: vector, plane and sphere tests, a mode switch | through race `0x8006CF70`, `0x8007F5B0`, `0x80083A84` and main `0x8001FCA4`; `0x80014374` 195,630 checked calls |
+| race `0x80079E78`, `0x8007E510`, `0x8007E610`, `0x8007E680`, `0x8007E6F0`, `0x8007E764`, `0x8007F964`, `0x80083CF4` | callee access models: track-segment links and lookups, an effect's index list | race; `0x8007F964` 287,486 checked calls |
+
+- Main `0x80017154` was wired and checked (3 calls, all matched, on the
+  menus route), then withdrawn by the decomp (B211); it is left out.
+- Race `0x80083A84`'s source changed in the decomp after the checks
+  (withdrawn, then reinstated); the code is the same once comments are
+  stripped, so the checks stand.
+- With the seventeen on, the checked set's forced resumes failed: DEMO1 did
+  not end within 12,000 frames and the menus route hung. The runtime keeps
+  at most `RA_RESUME_MAX` (64) resume sites with an override, and the
+  generated ports now have 67: the last three registered none, among them
+  the accepted `0x80065588`'s, and a resume at one of them ran the
+  original from the middle. Nothing reported it.
+- The framework's override table (`FO_MAX_OVERRIDES`, 256) was nearly as
+  short: ports, callee recorders and resume overrides now take 290
+  entries, besides the hand-written hooks.
+
+### Change
+
+- `decomp_bodies.c`: `RA_RESUME_MAX` 64 -> 256; registration logs when
+  sites are left without an override.
+- Framework patch: `FO_MAX_OVERRIDES` 256 -> 512. Dispatch looked up the
+  entries one by one; it now goes through a hash index (1,024 slots,
+  linear probing, rebuilt when package entries are reset), so the larger
+  table costs nothing per call. `test_func_override.c`
+  `test_full_table_and_index`: fills the table (package and direct
+  entries), checks that every entry dispatches, that a full table refuses,
+  and that direct entries survive a package reset.
+- `thunk_gen.py write` refuses to generate when the runtime tables are
+  too small: resume sites past `RA_RESUME_MAX`, or ports, callee recorders
+  and resume overrides plus 32 hand-written entries past
+  `FO_MAX_OVERRIDES` (read from the framework patch). Tests:
+  `test_thunk_gen.py` `Capacity`.
+- `ra_native_report.json`: `body_stops` lists the stops that rolled a body
+  back (a decline), by site and kind, with the last address and a count
+  (`guest_mem.c`; host test `test_journal.c`); the stop messages go to
+  stderr, which the run scripts do not capture.
+- `decomp_calls.toml`: the seventeen, opt-in; `thunk_gen.py write`: 82
+  bodies wired (67 resume sites, 98 ports, 125 callee recorders). Report
+  now 106 of 129 (the decomp keeps adding bodies).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the seventeen, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race, ARENA, menus, camera route), and the nested eight on their own (DEMO0..2, scripted race, ARENA) | DEMO0..2 in their recorded digests; every checked call matched (559,515); 0 diverged, 0 abandoned, 0 skipped; every body reached; the callees without a recorder are all ports |
+| `RA_NATIVE_CHECK_FAULT=1` (scripted race, camera route, menus; the eight on their own: scripted race) | every checked call diverged (caught): 322,357 |
+| `all` plus the seventeen, first 4,096 calls of each then every 50th (race, DEMO0, camera route, menus) | 93 ports; 2,793,208 checks, 0 diverged |
+| `RA_RESUME_FORCE=1`, `all` plus the seventeen (race, DEMO1, menus), after the change | 67 resume sites registered; 279,397 forced resumes, all came back, 0 declined; `0x80017C08`'s and `0x80083330`'s resume points forced and came back, and so did `0x80065588`'s; DEMO1 in its digest |
+| `all` plus the seventeen, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | DEMO0..2 in their recorded digests; every run finished; 0 dropped; resume points 4,045 calls, all came back; 0 declined but one: in the scripted race, the accepted main `0x800171F8` declined 250 of 2,588 calls (see below) |
+| the scripted race again with `body_stops` (three runs with the seventeen, two with defaults only) | 0 declined, no body stops |
+| defaults only (DEMO0, DEMO1) | in their recorded digests |
+
+Credits from the checks (weighted `self_avg`): `80017C08` 278, `800141F4`
+58, `800142C8` 94, `80014374` 74, `8001476C` 190, `8001FB9C` 17,
+`8001FDA4` 84, `80083330` 141, `80083A84` 178, `80079E78` 61, `8007E510`
+42, `8007E610` 36, `8007E680` 36, `8007E6F0` 39, `8007E764` 39,
+`8007F964` 14, `80083CF4` 67. Tool tests 94, host tests 5 / 5, framework
+`test_func_override` all checks passed.
+
+The `0x800171F8` declines: a decline is a stop before the body's first
+guest call (an address outside RAM and the scratchpad), rolled back, after
+which the original runs; the race finished. That run's stderr was not
+captured and the five reruns did not repeat it, so the address is not
+known. `0x800171F8` reads the car's segment index (a signed halfword) and
+indexes the segment table by it times 60, so a wild index can reach past
+RAM; the next occurrence names its site and address in `body_stops`.
+
+### Open
+
+- The `0x800171F8` declines above, should `body_stops` show them again.
+- New in the decomp since the wiring: race `0x8005F2B0`, `0x8006CF70`,
+  `0x8008261C`, the reinstated `0x80061A78`, models `0x80014B98`,
+  `0x800270B0` and more (report 106 of 129).
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
