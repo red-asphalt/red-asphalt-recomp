@@ -365,7 +365,7 @@ User accepted.
 
 ## RA59 - Hidden car display freezes on Cross (RA58 follow-up)
 
-Status: Review (2026-12-15).
+Status: Done (2026-12-18). User accepted.
 
 RA58 found that pressing Cross on the title menu's hidden car display
 (hold L2 + R1, then Triangle Triangle Up Up Left Right Down Down Cross
@@ -408,9 +408,10 @@ own behaviour or a difference in the recompiled build.
   loads a car, stops. The view branch of menus `0x800710F0` (RA58) is
   therefore not reachable in the game as shipped.
 
-### Open
+### Accepted (2026-12-18)
 
-- Optional Modernized fix: give the display the buffer the garage uses
-  (allocate 0xC000 with the game's allocator and pass it through
-  `func_80017918` before the load, free it when the screen closes);
-  Vanilla keeps the original behaviour.
+Accepted on the owner's decision as the original game's behaviour. The
+owner chose the Modernized fix: the display gets the buffer the garage
+uses (allocate 0xC000 with the game's allocator and pass it through
+`func_80017918` before the load, free it when the screen closes); Vanilla
+keeps the original behaviour. Taken in RA68.
