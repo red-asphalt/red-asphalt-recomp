@@ -2337,7 +2337,7 @@ every forced resume came back (830,499), 0 declined.
 
 ## RA65 - The decomp's 2026-12-16 bodies, and room for their overrides (RA64 follow-up)
 
-Status: Review.
+Status: Done (2026-12-17). User accepted.
 
 `thunk_gen.py report` after RA64 passed eighteen bodies new in the decomp
 (B207 and B208, 2026-12-16): main `0x80017154` and `0x80017C08`, race
@@ -2423,9 +2423,28 @@ known. `0x800171F8` reads the car's segment index (a signed halfword) and
 indexes the segment table by it times 60, so a wild index can reach past
 RAM; the next occurrence names its site and address in `body_stops`.
 
+### Accepted (2026-12-17)
+
+The seventeen pinned with `thunk_gen.py accept` on the owner's decision,
+with the credits above (the sources unchanged since the checks but
+`0x80083A84`'s comments). On by default in Modernized: 92 ports. Three of
+the seventeen, main `0x8001476C` and race `0x8007E610`, `0x8007F964`, are
+functions that hand-written ports already replace (`SegPlaneIntersect`,
+`TrackSegNext`, `TrackSegFlags`, RA12); those are listed first and keep
+the function, so the decomp bodies stay off unless named in `RA_NATIVE`
+without them (as in the checks above). The registry's message for that
+case now says so. Post-pin runs, defaults only: DEMO0..2 in their recorded
+digests; scripted race, menus, ending, ending2, ARENA, cards, pause,
+equip, car, story and camera routes finished; 0 declined, 0 dropped, no
+body stops in all 14 runs; resume points 4,447 real resumes, all came
+back. `RA_RESUME_FORCE=1` (the same routes but ARENA and pause): digests
+kept, every forced resume came back (828,948), 0 declined.
+
 ### Open
 
 - The `0x800171F8` declines above, should `body_stops` show them again.
+- Which port owns `0x8001476C`, `0x8007E610` and `0x8007F964`: the
+  hand-written ports (now) or the accepted decomp bodies.
 - New in the decomp since the wiring: race `0x8005F2B0`, `0x8006CF70`,
   `0x8008261C`, the reinstated `0x80061A78`, models `0x80014B98`,
   `0x800270B0` and more (report 106 of 129).

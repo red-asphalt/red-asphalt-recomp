@@ -155,8 +155,10 @@ void ra_native_register_all(void)
                                            p->guard, 2, FO_CREDIT_SELF);
         if (rc == FO_ERR_DUPLICATE) {
             /* RA40: an option registered first owns this function (the
-             * catch-up option wraps Race_AiPace = DecompAiPace); it wins. */
-            ra_log("native port %s (0x%08X) left off: an option overrides that function",
+             * catch-up option wraps Race_AiPace = DecompAiPace); it wins.
+             * RA65: so does an earlier port of the same function (a
+             * hand-written port listed before a decomp body). */
+            ra_log("native port %s (0x%08X) left off: an option or an earlier port owns that function",
                    p->name, (unsigned)p->address);
             continue;
         }

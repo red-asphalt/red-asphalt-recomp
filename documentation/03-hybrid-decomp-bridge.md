@@ -374,7 +374,8 @@ of the original's own-frame bytes (`psx_frame_record` at the call's `addiu`
 from `$sp`); menus `0x80066944` and main `0x80014400` wired that way,
 checked on every call and accepted. RA65: the decomp's 2026-12-16
 bodies (main `0x80017C08`, race `0x80083330`, `0x80083A84` and fourteen
-callee access models) wired opt-in and checked; the runtime now has room
+callee access models) wired, checked and accepted (three of them stay
+with the hand-written ports of the same functions, listed first); the runtime now has room
 for 256 resume sites and 512 framework overrides, and `thunk_gen.py`
 refuses a list that would not fit (past the old 64, resume sites went
 without an override, silently).
