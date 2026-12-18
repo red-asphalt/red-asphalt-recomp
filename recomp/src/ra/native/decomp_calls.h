@@ -54,6 +54,7 @@ typedef struct RaDCtx {
     uint32_t ra;          /* RA43: $ra at the entry */
     uint32_t rec;         /* RA43: the record (0: the body has no resume points) */
     jmp_buf *force;       /* RA43: forced-resume exit (RA_RESUME_FORCE) */
+    unsigned rpoint;      /* RA67: the resume point of the call being made */
 } RaDCtx;
 
 /* RA43: a call site that can switch threads. A resume override at its
@@ -66,6 +67,7 @@ typedef struct RaDResume {
     uint32_t guard[2];    /* the instruction words at ra */
     uint32_t rec_off;     /* the record's offset from the lowered $sp */
     int site;             /* the site index in the body's table */
+    unsigned points;      /* RA67: the body's resume points (1..points) */
     int (*resume)(struct CPUState *cpu, int site, uint32_t entry_ra);
     int (*override)(struct CPUState *cpu);
 } RaDResume;
@@ -88,5 +90,7 @@ int ra_dbody_resume(struct CPUState *cpu, unsigned index);
 void ra_dbody_stack_arg(struct CPUState *cpu, uint32_t offset, uint32_t value);
 void *ra_dbody_host_ptr(uint32_t guest);
 uint32_t ra_dbody_f32_bits(float f);
+/* RA67: word w (0: low, 1: high) of a double argument, as o32 passes it */
+uint32_t ra_dbody_f64_word(double d, unsigned w);
 
 #endif

@@ -105,6 +105,9 @@
 # RA66: bodies the decomp added since (B208 to B211): race 0x8005F2B0,
 # 0x80061A78, 0x8006CF70, 0x8007F5B0, 0x8008261C and nine callee access
 # models; in, opt-in.
+# RA67: main 0x8001294C, 0x8001FCA4, race 0x80079C44 and 0x80081DA0,
+# which the tool takes since (an 8-byte resume record header, a printf
+# format's arguments, double arguments and self calls); in, opt-in.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -174,6 +177,11 @@ credit = 290
 accepted = "FD46679360420139"
 
 # ---- main, callee access models -------------------------------------------------
+[[body]]
+file = "models/main_8001294C.c"
+name = "DecompMain8001294C"
+credit = 0
+
 [[body]]
 file = "models/main_800141F4.c"
 name = "DecompMain800141F4"
@@ -290,6 +298,11 @@ file = "models/main_8001FB9C.c"
 name = "DecompMain8001FB9C"
 credit = 17
 accepted = "6310E9D887FB4A87"
+
+[[body]]
+file = "models/main_8001FCA4.c"
+name = "DecompMain8001FCA4"
+credit = 0
 
 [[body]]
 file = "models/main_8001FDA4.c"
@@ -509,6 +522,11 @@ credit = 134
 accepted = "11B4F9D65B63F70E"
 
 [[body]]
+file = "race/race_80079C44.c"
+name = "DecompRace80079C44"
+credit = 0
+
+[[body]]
 file = "race/race_8007A25C.c"
 name = "DecompRace8007A25C"
 credit = 422
@@ -530,6 +548,11 @@ file = "race/race_80081588.c"
 name = "DecompRace80081588"
 credit = 76
 accepted = "FFCA700940BBFA87"
+
+[[body]]
+file = "race/race_80081DA0.c"
+name = "DecompRace80081DA0"
+credit = 0
 
 [[body]]
 file = "race/race_8008261C.c"

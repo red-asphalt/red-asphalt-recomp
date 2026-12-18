@@ -643,6 +643,53 @@ class Callbacks(unittest.TestCase):
                 "    /* 0 80010826 */ .short 0x1234\n")
         self.assertEqual(da.short_words(text), [(0x80010820, 0x80010000)])
 
+    def test_record_header_fits_the_small_frames(self):
+        # RA67: the resume point is folded into the tag, so a record is the
+        # tag, the entry $ra and the live words; main 0x8001FCA4 (one word,
+        # 12 bytes of room) and race 0x80079C44 (seven, 36) now fit exactly
+        self.assertEqual(tg.RECORD_HEADER, 8)
+        for f, words in (("models/main_8001FCA4.c", 1), ("race/race_80079C44.c", 7)):
+            a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / f))
+            self.assertTrue(a.ok, a.errors)
+            self.assertEqual(a.plan.record_words, words, f)
+            self.assertEqual(a.rec_off + tg.RECORD_HEADER + 4 * words, a.frame + (16 if a.home else 0), f)
+
+    def test_printf_format_and_a_callee_result(self):
+        # RA67: main 0x8001294C (the heap's free) prints its error with
+        # printf("%s", msg): the call reads $a0 / $a1 only (the format rule
+        # of RA46 / RA57, now used for the site's arguments too); its $v0 at
+        # the return is 0x80025248's, which writes $v0 on every path, so the
+        # guest call leaves the same value in the port
+        P = tg.program("main")
+        self.assertIn(V0, P.callee_writes(0x80025248))
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "models" / "main_8001294C.c"))
+        self.assertTrue(a.ok, a.errors)
+        pf = next(s for s in a.sites if s.target == 0x80028B60)
+        self.assertEqual(pf.live, {A0, A1})
+        self.assertEqual(a.v0, ("keep",))
+
+    def test_double_arguments_and_recursion(self):
+        # RA67: race 0x80081DA0 calls 0x8007A160(int, unsigned char, double,
+        # double) (the first double in $a2 / $a3, low word first, the second
+        # in the stack words $sp+0x10 / +0x14) and itself; the self call is a
+        # guest call through a thunk, so the nested call is a port call of
+        # its own
+        b = tg.Body(DECOMP / "src_nonmatching" / "race" / "race_80081DA0.c")
+        self.assertEqual(b.self_calls, 1)
+        self.assertIn("func_80081DA0__self", b.callees)
+        a = tg.Analysis(b)
+        self.assertTrue(a.ok, a.errors)
+        self.assertTrue(tg.transformed(a))
+        s = next(s for s in a.sites if s.target == 0x80081DA0)
+        self.assertEqual(s.name, "func_80081DA0__self")
+        self.assertTrue(s.resume)
+        out = "\n".join(tg.emit_body(a, {"name": "DecompRace80081DA0"}, []))
+        self.assertIn("cpu->gpr[6] = ra_dbody_f64_word(p2, 0u);", out)
+        self.assertIn("cpu->gpr[7] = ra_dbody_f64_word(p2, 1u);", out)
+        self.assertIn("ra_dbody_stack_arg(cpu, 0x10u, ra_dbody_f64_word(p3, 0u));", out)
+        self.assertIn("ra_dbody_stack_arg(cpu, 0x14u, ra_dbody_f64_word(p3, 1u));", out)
+        self.assertGreaterEqual(a.rec_off, 0x18)
+
 
 class CSide(unittest.TestCase):
     def body(self, text):
@@ -661,6 +708,23 @@ class CSide(unittest.TestCase):
         self.assertIsNone(tg.sp_offset(0x03A43021))             # addu a2, sp, a0
         self.assertIsNone(tg.sp_offset(0x24A60018))             # addiu a2, a1, 0x18
         self.assertIsNone(tg.sp_offset(None))
+
+    def test_argument_slots(self):
+        # RA67: a double starts at an even word (o32)
+        ps = tg.parse_params("int a, unsigned char b, double c, double d")
+        self.assertEqual(tg.arg_slots(ps), ([0, 1, 2, 4], 6))
+        ps = tg.parse_params("int a, double c, int e")
+        self.assertEqual(tg.arg_slots(ps), ([0, 2, 4], 5))
+        self.assertEqual(tg.to_words(ps[1], "x"), ["ra_dbody_f64_word(x, 0u)", "ra_dbody_f64_word(x, 1u)"])
+
+    def test_self_calls_renamed(self):
+        # RA67: calls renamed, the definition and a declaration kept
+        text = ("int func_80010300(int n);\nint func_80010300(int n)\n{\n"
+                "    if (n) return func_80010300(n - 1) + func_80010300 (0);\n    return 0;\n}\n")
+        out, n = tg.rename_self_calls(text, "func_80010300")
+        self.assertEqual(n, 2)
+        self.assertIn("int func_80010300(int n);\nint func_80010300(int n)\n{", out)
+        self.assertIn("return func_80010300__self(n - 1) + func_80010300__self (0);", out)
 
     def test_host_local_array_is_found(self):
         b = self.body("#ifdef NON_MATCHING\n#include \"psx_mem.h\"\nvoid func_80020000(void *a, void *b);\n"
@@ -870,7 +934,7 @@ class Decomp(unittest.TestCase):
         by = {s.addr: s for s in a.sites}
         self.assertTrue(by[0x80063C88].resume)
         self.assertEqual(a.rec_off, 0x1C)
-        self.assertLessEqual(a.rec_off + 12 + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
+        self.assertLessEqual(a.rec_off + tg.RECORD_HEADER + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
 
     def test_record_above_frame_records(self):
         # RA56: main 0x80021CBC carves two caller-frame records (rect at
@@ -881,7 +945,7 @@ class Decomp(unittest.TestCase):
         by = {s.addr: s for s in a.sites}
         self.assertTrue(by[0x80021D08].resume)
         self.assertEqual(a.rec_off, 0x1C)
-        self.assertLessEqual(a.rec_off + 12 + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
+        self.assertLessEqual(a.rec_off + tg.RECORD_HEADER + 4 * a.plan.record_words, a.frame + (16 if a.home else 0))
 
     def test_record_holds_only_live_variables(self):
         # RA44: 18 variables (84 bytes) did not fit the 72-byte frame; the

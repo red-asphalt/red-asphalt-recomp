@@ -280,10 +280,13 @@ afterwards is on the host stack. For a body whose callee can switch,
   resume point. A call used inside a larger statement (`psx_w32(..., f(h))`) is
   lifted into a temporary first. One call site can have more than one C
   call (RA53: menus `0x800624C4` writes its three refresh calls on two
-  paths); each C call is its own point, and the record names the point.
+  paths); each C call is its own point, and the record's tag names the
+  point.
 - The record lives in guest RAM, in the original's own frame at the
-  lowered `$sp`: a tag (`0x52413433 ^ record ^ site`), the entry `$ra`, the
-  resume point, then the variables. It may extend into the 16-byte
+  lowered `$sp`: a tag (`0x52413433 ^ record ^ site ^ 0x9E3779B1 * point`),
+  the entry `$ra`, then the variables. RA67: the point is folded into the
+  tag (the override tries each of the body's points), which saves a word
+  for frames with little room. It may extend into the 16-byte
   argument home area above the entry `$sp` when the original writes there
   itself (`RA_PORT_HOME`; the checks treat it as frame), and moves up 16
   bytes when a switching callee writes its own home area. It starts above
@@ -384,6 +387,11 @@ B211 (race `0x8005F2B0`, `0x80061A78`, `0x8006CF70`, `0x8007F5B0`,
 `0x8008261C` and nine callee access models) wired opt-in and checked; a
 frame record may sit at `$sp` itself (`move rd, $sp`), and `thunk_gen.py`
 names a body that a hand-written port of the same function overrides.
+RA67: the tool's own refusals lifted where the original allows it (an
+8-byte resume record header, a `printf` call's arguments from its format,
+`$v0` after `void` callees that set it on every path, `double` arguments,
+a body's calls to itself); main `0x8001294C`, `0x8001FCA4`, race
+`0x80079C44` and `0x80081DA0` wired opt-in and checked.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

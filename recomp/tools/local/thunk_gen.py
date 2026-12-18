@@ -96,7 +96,12 @@ class CType:
         self.void = base == "void" and not self.pointer
         self.signed = base in SIGNED
         self.float = base == "float" and not self.pointer
-        self.known = self.pointer or self.void or self.float or base in SIGNED or base in UNSIGNED
+        # RA67: a double argument is two words (o32: an even register pair,
+        # low word first, or two stack words); never a result here
+        self.double = base == "double" and not self.pointer
+        self.words = 2 if self.double else 1
+        self.known = self.pointer or self.void or self.float or self.double or \
+            base in SIGNED or base in UNSIGNED
 
     def c(self):
         """The type a thunk declares (pointers as void *: one ABI)."""
@@ -113,6 +118,8 @@ class CType:
             return f"ra_psx_guest_of({expr})"
         if self.float:
             return f"ra_dbody_f32_bits({expr})"
+        if self.double:
+            raise ValueError("a double is two words (to_words)")
         if self.signed:
             return f"(uint32_t)(int32_t)({expr})"
         return f"(uint32_t)({expr})"
@@ -131,6 +138,26 @@ def sp_offset(w):
     if w >> 26 == 0 and (w >> 6) & 31 == 0 and fn in (0x21, 0x25) and {rs, rt} == {29, 0}:
         return 0
     return None
+
+
+def arg_slots(params):
+    """RA67: the o32 argument word each parameter starts at (a double at an
+    even one), and the words they take: slots 0-3 are $a0-$a3, slot n >= 4
+    the stack word at $sp + 0x10 + 4 (n - 4)."""
+    slots, n = [], 0
+    for p in params:
+        if p.double:
+            n = (n + 1) & ~1
+        slots.append(n)
+        n += p.words
+    return slots, n
+
+
+def to_words(p, expr):
+    """The guest words of a C argument of type p (RA67: two for a double)."""
+    if p.double:
+        return [f"ra_dbody_f64_word({expr}, 0u)", f"ra_dbody_f64_word({expr}, 1u)"]
+    return [p.to_reg(expr)]
 
 
 def parse_params(s: str):
@@ -153,6 +180,37 @@ def parse_params(s: str):
 class Proto:
     def __init__(self, ret, name, params):
         self.ret, self.name, self.params = CType(ret), name, params
+
+
+SELF = "__self"
+
+
+def _is_decl(text, at):
+    """A name at `at` is declared there (a type just before it on its line),
+    not called."""
+    line_start = text.rfind("\n", 0, at) + 1
+    before = text[line_start:at]
+    return bool(re.search(r"(?:^|\s)(?:extern\s+)?[A-Za-z_][\w\s\*]*$", before) and
+                re.match(r"^\s*(?:extern\s+)?(?:const\s+)?(?:unsigned\s+|signed\s+)?\w+[\s\*]+$", before))
+
+
+def rename_self_calls(text, self_name):
+    """RA67: the body's calls to itself (recursion) renamed self_name +
+    SELF: they go to the guest through a thunk like any callee, so the
+    nested call is a port call of its own (its own context, journal level
+    and resume record) instead of host recursion inside this one. The
+    definition and declarations keep the name. Also the count renamed."""
+    out, n, pos = [], 0, 0
+    for m in re.finditer(r"\b" + re.escape(self_name) + r"\s*\(", text):
+        rest = text[m.end() - 1:]
+        d = re.match(r"\([^()]*\)\s*\{", rest)
+        if d or _is_decl(text, m.start()):
+            continue
+        out.append(text[pos:m.start()] + self_name + SELF)
+        pos = m.start() + len(self_name)
+        n += 1
+    out.append(text[pos:])
+    return "".join(out), n
 
 
 _header_cache = {}
@@ -186,6 +244,10 @@ class Body:
                 self.self_name = f"func_{m.group(2)}{m.group(3) or ''}"
                 self.proto = Proto(m.group(1), self.self_name, parse_params(m.group(4)))
                 break
+        self.self_calls = 0
+        if self.self_name:
+            nm, self.self_calls = rename_self_calls(nm, self.self_name)
+            self.nm = nm
         decls = {}
         for m in DECL.finditer(full):
             # RA58: a call statement after a keyword ("else\n f(1, 2);") has
@@ -207,9 +269,16 @@ class Body:
                     re.match(r"^\s*(?:extern\s+)?(?:const\s+)?(?:unsigned\s+|signed\s+)?\w+[\s\*]+$", before):
                 continue
             self.callees.setdefault(name, decls.get(name) or hd.get(name))
+        if self.self_calls:
+            self.callees[self.self_name + SELF] = self.proto
 
     def target_of(self, name):
         return int(name[5:13], 16)
+
+    def source(self):
+        """The body file, comments stripped, its self calls renamed (RA67)."""
+        text = strip_comments(self.path.read_text(encoding="utf-8", errors="replace"))
+        return rename_self_calls(text, self.self_name)[0] if self.self_calls else text
 
     def host_local_args(self):
         """Callee calls that pass a local array of the body (a host object:
@@ -333,6 +402,9 @@ def program(unit):
 # range, so they are separate programs); an overlay's only from itself and
 # main, which its own program lists.
 CALLERS = {"main": ["main", "menus"], "race": ["race"], "menus": ["menus"]}
+# RA43 / RA67: a resume record is a tag word and the entry $ra (the resume
+# point is folded into the tag, decomp_bodies.c), then one word per live variable
+RECORD_HEADER = 8
 
 
 def v0_dead(b):
@@ -532,7 +604,8 @@ class Analysis:
             self.errors.append("definition not found")
             return
         if body.proto.params is None or not body.proto.ret.known or body.proto.ret.pointer or \
-                body.proto.ret.float or any(p.pointer or p.float or not p.known for p in body.proto.params):
+                body.proto.ret.float or body.proto.ret.double or \
+                any(p.pointer or p.float or p.double or not p.known for p in body.proto.params):
             self.errors.append(f"unsupported signature of {body.self_name}")
             return
         self.ins = ins
@@ -563,7 +636,7 @@ class Analysis:
             names_by_target.setdefault(body.target_of(name), []).append(name)
             if proto is None:
                 self.errors.append(f"{name}: no prototype found")
-            elif proto.params is None or not proto.ret.known or proto.ret.float or \
+            elif proto.params is None or not proto.ret.known or proto.ret.float or proto.ret.double or \
                     not all(p.known for p in proto.params):
                 self.errors.append(f"{name}: unsupported prototype")
         targets = {s.target for s in self.sites}
@@ -576,7 +649,9 @@ class Analysis:
                 self.errors.append(f"jal 0x{s.target:08X} at 0x{s.addr:08X} has no C call")
                 continue
             s.name = ns[0]
-            s.live = P.callee_live(s.target) & da.ALL_ARGS
+            # RA67: printf with a constant format reads only the words the
+            # format consumes (decomp_asm.call_reads, RA46 / RA57)
+            s.live = P.call_reads(fl, s.k) & da.ALL_ARGS
             if P.word_at(s.target) is None or P.word_at(s.target + 4) is None:
                 self.errors.append(f"callee 0x{s.target:08X} is in no listing (no residency guard)")
             elif P.thread_hazard(s.target):
@@ -607,7 +682,7 @@ class Analysis:
         b = self.body
         names = {n for n in b.callees if b.target_of(n) in amb}
         try:
-            calls = c_calls(strip_comments(b.path.read_text(encoding="utf-8", errors="replace")),
+            calls = c_calls(b.source(),
                             b.self_name, names)
         except rx.Refused as e:
             self.errors.append(f"ambiguous call sites and the C cannot be tagged: {e}")
@@ -670,7 +745,7 @@ class Analysis:
                 w = P.word_at(site)
                 frecs.append(((w & 0xFFFF) + size + 3) & ~3)
         try:
-            text = strip_comments(b.path.read_text(encoding="utf-8", errors="replace"))
+            text = b.source()
             pl = rx.plan(array_views(text, self) if self.arrays else text,
                          b.self_name, names)
         except rx.Refused as e:
@@ -691,11 +766,11 @@ class Analysis:
                 self.rec_off = 16
         # RA55: a callee's arguments past $a3 go to the lowered $sp + 0x10 on;
         # the record starts above the largest such area
-        args = [0x10 + 4 * (len(b.callees[s.name].params) - 4) for s in self.sites
-                if len(b.callees[s.name].params) > 4]
+        args = [0x10 + 4 * (arg_slots(b.callees[s.name].params)[1] - 4) for s in self.sites
+                if arg_slots(b.callees[s.name].params)[1] > 4]
         self.rec_off = max([self.rec_off] + args + frecs)
         room = self.frame + (16 if self.home else 0) - self.rec_off
-        need = 12 + 4 * pl.record_words
+        need = RECORD_HEADER + 4 * pl.record_words
         if need > room:
             self.errors.append(f"not resumable: the record needs {need} bytes ({pl.record_words} live "
                                f"variables of {len(pl.vars)}), "
@@ -727,7 +802,7 @@ class Analysis:
         raw = {}                    # (site, reg) -> origins
         for s in self.sites:
             proto = b.callees[s.name]
-            nargs = len(proto.params)
+            nargs = arg_slots(proto.params)[1]
             for r in da.TRACKED:
                 o = da.at_call(self.fl, s.k, r)
                 raw[(s, r)] = o
@@ -763,12 +838,19 @@ class Analysis:
             v = self._resolve(o)
             # $v0 after a call is the callee's result when its prototype
             # returns one; after a void callee it is whatever came before
-            if v[0] == "keep" and any(kind == "call" and not trusted[(by_k[k], 2)] and
-                                      b.callees[by_k[k].name].ret.void for kind, k in o):
+            written = False
+            carried = [by_k[k] for kind, k in o if kind == "call" and not trusted[(by_k[k], 2)] and
+                       b.callees[by_k[k].name].ret.void]
+            if v[0] == "keep" and carried:
                 v = ("unres", "carried from an unresolved call")
+                # RA67: unless each such callee writes $v0 on every path; the
+                # guest call then leaves the same value in the port
+                written = all(2 in P.callee_writes(s.target) for s in carried)
             if v[0] == "unres":
                 if v0_dead(b):
                     v = ("dead",)
+                elif written:
+                    v = ("keep",)
                 else:
                     self.errors.append(f"$v0 at the return is not reproducible ({v[1]}) and a caller "
                                        f"may read it")
@@ -908,7 +990,7 @@ def report(paths):
                 print(f"    $v0 at return: {fmt_reg(a.v0)}")
             if a.plan:
                 pts = ", ".join(f"0x{s.addr:08X}" for s in a.sites if s.resume)
-                print(f"    resumable (RA43): resume points at {pts}; record of {12 + 4 * a.plan.record_words} "
+                print(f"    resumable (RA43): resume points at {pts}; record of {RECORD_HEADER + 4 * a.plan.record_words} "
                       f"bytes at $sp+0x{a.rec_off:X}{' (also the argument home area)' if a.home else ''}")
     print(f"{n_ok} of {len(paths)} bodies can be wired")
 
@@ -1069,10 +1151,14 @@ def emit_body(a: Analysis, entry, resumes):
                 w(f"    const int s = ra_dbody_site_in(0x{b.target_of(name):08X}u, occ);")
             else:
                 w(f"    const int s = ra_dbody_site(0x{b.target_of(name):08X}u);")
-            for j, p in enumerate(ps[:4]):
-                w(f"    cpu->gpr[{4 + j}] = {p.to_reg(f'p{j}')};")
-            for j, p in enumerate(ps[4:], start=4):
-                w(f"    ra_dbody_stack_arg(cpu, 0x{0x10 + 4 * (j - 4):X}u, {p.to_reg(f'p{j}')});")
+            slots = arg_slots(ps)[0]
+            for j, p in enumerate(ps):
+                for i, v in enumerate(to_words(p, f"p{j}")):
+                    n = slots[j] + i
+                    if n < 4:
+                        w(f"    cpu->gpr[{4 + n}] = {v};")
+                    else:
+                        w(f"    ra_dbody_stack_arg(cpu, 0x{0x10 + 4 * (n - 4):X}u, {v});")
             cases = []
             for s in a.sites:
                 if s.name != name:
@@ -1209,7 +1295,7 @@ def emit_resume_table(resumes):
         P = program(b.unit)
         g0, g1 = P.word_at(s.ra), P.word_at(s.ra + 4)
         w(f'    {{ "{name}@{s.ra:08X}", 0x{s.ra:08X}u, 0x{b.addr:08X}u, {{ 0x{g0:08X}u, 0x{g1:08X}u }}, '
-          f'0x{a.rec_off:X}u, {k}, ra_dbody_{tag(b)}_resume, ra_dres_{i} }},')
+          f'0x{a.rec_off:X}u, {k}, {len(a.plan.points)}u, ra_dbody_{tag(b)}_resume, ra_dres_{i} }},')
     if not resumes:
         w("    { 0 }")
     w("};")
@@ -1223,9 +1309,9 @@ def n_(n):
 
 
 def transformed(a: Analysis):
-    """A body compiled from a build-time copy: resume points (RA43) or C
-    call tags (RA48)."""
-    return bool(a.plan or a.tags or a.arrays)
+    """A body compiled from a build-time copy: resume points (RA43), C
+    call tags (RA48), frame views (RA64) or self calls (RA67)."""
+    return bool(a.plan or a.tags or a.arrays or a.body.self_calls)
 
 
 def source_path(e, a: Analysis):
@@ -1267,13 +1353,23 @@ def transform(src: str, out: str) -> int:
         print(f"transform {src}: not a resumable, tagged or frame-view body:", *a.errors, sep="\n    ")
         return 1
     b = a.body
-    text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+    text = b.source()
     renamed = []
     if a.arrays:
         text = array_views(text, a)
     if a.tags:
         text, renamed = tag_calls(text, a)
     body, what = text, []
+    if b.self_calls:
+        # RA67: the self calls' name (rename_self_calls), declared before
+        # the definition like the body
+        m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(b.self_name) + r"\s*\([^()]*\)\s*\{", text)
+        i = m.start() + (1 if text[m.start()] == "\n" else 0)
+        params = ", ".join(x.text for x in b.proto.params) or "void"
+        decl = f"{b.proto.ret.text} {b.self_name}{SELF}({params});   /* RA67 self call */\n"
+        text = text[:i] + decl + text[i:]
+        body = text
+        what.append("RA67 self calls")
     if a.arrays:
         what.append("RA64 frame views")
     if a.tags:

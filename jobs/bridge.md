@@ -2534,6 +2534,96 @@ check window: `irqs` 0, `ram_other` 1. Not a port difference.
   during checks.
 - Which port owns `0x8001476C`, `0x8007E610` and `0x8007F964` (RA65).
 
+## RA67 - The refusals the tool can lift (RA66 follow-up)
+
+Status: Review (2026-12-18).
+
+After RA66, `thunk_gen.py report` refused 23 of 129 bodies. Most
+refusals are the decomp's to settle (a model that does not return the
+`$v0` its callers read, a body with no caller, a callee with no listing).
+Four were the tool's own limits.
+
+Acceptance: the tool's limits lifted where the original's behaviour allows
+it, the bodies that pass wired and checked, and every rule of AGENTS.md
+for decomp body ports met.
+
+### Findings
+
+| Body | Refused for | What it does |
+| --- | --- | --- |
+| main `0x8001FCA4` (callee access model) | not resumable: the record needs 16 bytes, the frame has 12 | a sound step with a key-on (`0x8001FE40`); called by race `0x8007F5B0`, the track's reverb update |
+| race `0x80079C44` | not resumable: the record needs 40 bytes, the frame has 36 | fills a six-word record from the player's record and tables (caller race `0x80079A4C`); a few calls a race |
+| main `0x8001294C` (callee access model) | `$a2` / `$a3` of its `0x80028B60` call (the game's `printf`) not reproducible, and `$v0` carried from that call | the heap's free (B194 model), which reports a bad block through `printf`; called by the CD reader, the car loader and many more |
+| race `0x80081DA0` | `func_8007A160` has a `double` parameter; the body calls itself (`jal 0x80081DA0` at `0x8008204C`) | starts a weapon effect (one of fifteen records, the weapon type's row of `D_80087870`) and may start a second one through itself; called by the accepted race `0x80065588` |
+
+- The resume record's header was 12 bytes: the tag, the entry `$ra` and
+  the resume point. The point needs no word of its own: the tag can carry
+  it, and the override tries the body's few points.
+- `printf` reads only the arguments its format names. A constant format
+  string tells how many; the tool counted all four argument registers.
+- A `void` callee whose every path writes `$v0` leaves `$v0` defined for
+  the caller; the tool treated it as carried and unknown.
+- o32 passes a `double` in two words, starting at an even one; the tool
+  knew one word per argument. A body's call to itself had no C call to
+  map the `jal` to.
+
+### Change
+
+- `decomp_bodies.c`: the resume record's header is 8 bytes, the tag and
+  the entry `$ra`; the tag also holds `0x9E3779B1` times the resume point,
+  and the resume override finds the point by trying the body's points
+  (1..n; the generated table now gives n), declining when none fits.
+  `ra_dbody_f64_word`: word 0 or 1 of a `double` as o32 passes it.
+- `thunk_gen.py`: `RECORD_HEADER` 8. A `printf` call with a constant
+  format counts only the argument registers the format uses. `$v0` after
+  `void` callees that write it on every path is kept, for a body that
+  would otherwise be refused. `double` parameters take two argument
+  words at an even slot (`arg_slots`, `to_words`; past `$a3` on the
+  stack); a `double` result or body parameter is still refused. A body's
+  calls to itself are renamed to a `__self` callee and go through the
+  guest (`rename_self_calls`). Tests: `test_thunk_gen.py`
+  `test_record_header_fits_the_small_frames`,
+  `test_printf_format_and_a_callee_result`,
+  `test_double_arguments_and_recursion`, `test_argument_slots`,
+  `test_self_calls_renamed`.
+- `decomp_calls.toml`: the four, opt-in; `thunk_gen.py write`: 100
+  bodies wired (80 resume sites, 116 ports, 158 callee
+  recorders). Report 110 of 129.
+- Save states taken before this change while a body waits at a resume
+  point hold the old record: no tag matches, the body is not resumed, and
+  the game may not go on correctly from such a state. States taken at
+  other moments are unaffected.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the four, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race, ARENA, menus, car, story and camera routes) | DEMO0..2 in their recorded digests; every checked call matched (16,246: `8001294C` 11,758, `8001FCA4` 4,356, `80079C44` 38, `80081DA0` 94); 0 diverged, 0 abandoned; every body reached; no body stops |
+| `RA_NATIVE_CHECK_FAULT=1` (scripted race, menus, car route) | every checked call diverged (caught): 10,009 |
+| `all` plus RA66's fourteen and the four, first 4,096 calls of each then every 50th (race, DEMO0, menus) | 110 ports; 2,327,196 checks, 0 diverged; DEMO0 in its digest |
+| `RA_RESUME_FORCE=1`, `all` plus RA66's fourteen and the four (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | 80 resume sites; 935,093 forced resumes, all came back, 0 declined; the four's resume points forced (`8001294C` 11,989, `80081DA0` 488, `80079C44` 38, `8001FCA4` 8) and came back; DEMO0..2 in their recorded digests |
+| `all` plus RA66's fourteen and the four, checks off (the same 14 runs) | DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped, no body stops; resume points 4,455 real resumes, all came back |
+| defaults only (DEMO0..2) | in their recorded digests; 92 ports; real resumes came back |
+
+Credits from the checks (weighted `self_avg`): `8001294C` 146, `8001FCA4`
+53, `80079C44` 159, `80081DA0` 218. Tool tests 102, host tests 5 / 5.
+
+The record change touches every resume site, accepted ones included: the
+forced runs above are the check that the new tag finds the point at each.
+No route reaches the resume sites of main `0x800195B4`, `0x80019698`
+(opt-in) and menus `0x8006C994` (0 calls there in RA65, RA66 and these
+runs); they are generated the same way.
+
+The first sampled-check menus run was cut by its 40-minute limit at shot
+63 of 72 (the same game frame RA66's run reached in 26 minutes; other
+work on the machine slowed it, and the four add 3,034 checks); 1,427,179
+checks to that point, 0 diverged. Run again with a longer limit, it
+finished (1,646,509 checks, 0 diverged; the row above).
+
+### Open
+
+- No route reaches the three resume sites above.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

@@ -258,6 +258,13 @@ static int sp_offset_of(uint32_t w, int32_t *off)
     return 0;
 }
 
+uint32_t ra_dbody_f64_word(double d, unsigned w)
+{
+    uint64_t u;
+    memcpy(&u, &d, sizeof u);
+    return (uint32_t)(w ? u >> 32 : u);
+}
+
 /* psx_mem.h caller-frame records: a body that passes the address of a record
  * in its own frame to a callee carves it with psx_frame_record(site, size,
  * align), where site is the original's `addiu rt, $sp, offset` (or `move rd,
@@ -290,9 +297,11 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
  * body needs after it in a record in the original's frame (guest RAM):
  *
  *   rec + 0   tag: RA_RESUME_TAG ^ rec ^ the site's return address
+ *             ^ RA_RESUME_MIX * the resume point (the transformed body's
+ *             label number; RA67: the override finds it by trying each of
+ *             the body's points, so it needs no word of its own)
  *   rec + 4   the entry $ra
- *   rec + 8   the resume point (the transformed body's label number)
- *   rec + 12  the body's parameters and locals, one word each
+ *   rec + 8   the body's parameters and locals, one word each
  *
  * rec is the lowered $sp plus the body's rec_off (thunk_gen.py places it;
  * the frame bytes the original uses, and the argument home area above the
@@ -319,6 +328,8 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
 #include "func_override.h"
 
 #define RA_RESUME_TAG 0x52413433u        /* "RA43" */
+#define RA_RESUME_MIX 0x9E3779B1u        /* RA67: spreads the point over the word */
+#define RA_RESUME_HDR 8u                 /* RA67: tag and entry $ra */
 /* RA65: resume sites with statistics and an override; thunk_gen.py refuses a
  * list longer than this (a site past it would get no override). */
 #define RA_RESUME_MAX 256u
@@ -340,9 +351,9 @@ static unsigned resume_count(void) { return 0u; }
 void ra_dbody_rsave(unsigned int point, const unsigned int *vals, unsigned int n)
 {
     RaDCtx *c = s_ctx;
+    c->rpoint = point;
     ra_sw(c->rec + 4u, c->ra);
-    ra_sw(c->rec + 8u, point);
-    for (unsigned int i = 0; i < n; i++) ra_sw(c->rec + 12u + 4u * i, vals[i]);
+    for (unsigned int i = 0; i < n; i++) ra_sw(c->rec + RA_RESUME_HDR + 4u * i, vals[i]);
 }
 
 uint32_t ra_dbody_rcall(int site)
@@ -351,7 +362,7 @@ uint32_t ra_dbody_rcall(int site)
     const RaDSite *s = &c->body->sites[site];
     const unsigned ri = s->resume - 1u;
     ra_psx_journal_called();
-    ra_sw(c->rec, RA_RESUME_TAG ^ c->rec ^ s->ra);
+    ra_sw(c->rec, RA_RESUME_TAG ^ c->rec ^ s->ra ^ (RA_RESUME_MIX * c->rpoint));
     if (ri < RA_RESUME_MAX) s_rstat[ri].calls++;
     s_open_resumable++;
     const uint32_t r = ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
@@ -375,7 +386,7 @@ unsigned int ra_dbody_resume_point(void)
 
 unsigned int ra_dbody_rvar(unsigned int i)
 {
-    return ra_lw(s_ctx->rec + 12u + 4u * i);
+    return ra_lw(s_ctx->rec + RA_RESUME_HDR + 4u * i);
 }
 
 unsigned int ra_dbody_resume_v0(void)
@@ -404,7 +415,13 @@ int ra_dbody_resume(struct CPUState *cpu, unsigned index)
     const RaDResume *r = &g_ra_dresume[index];
     const uint32_t rec = cpu->gpr[29] + r->rec_off;
     RaRStat *st = &s_rstat[index < RA_RESUME_MAX ? index : RA_RESUME_MAX - 1u];
-    if (!ra_span_ok(rec, 12u, 4u) || ra_lw(rec) != (RA_RESUME_TAG ^ rec ^ r->ra)) {
+    unsigned point = 0u;
+    if (ra_span_ok(rec, RA_RESUME_HDR, 4u)) {
+        const uint32_t t = ra_lw(rec) ^ RA_RESUME_TAG ^ rec ^ r->ra;
+        for (unsigned p = 1u; p <= r->points && !point; p++)
+            if (t == RA_RESUME_MIX * p) point = p;
+    }
+    if (!point) {
         st->declined++;
         return 0;
     }
@@ -417,7 +434,7 @@ int ra_dbody_resume(struct CPUState *cpu, unsigned index)
         ra_log("decomp ports: %s: a guest thread switch dropped the port's frame; continuing after the "
                "call ($sp 0x%08X)", r->id, (unsigned)cpu->gpr[29]);
     }
-    s_resume_point = ra_lw(rec + 8u);
+    s_resume_point = point;
     s_resume_v0 = cpu->gpr[2];
     return r->resume(cpu, r->site, ra_lw(rec + 4u));
 #else

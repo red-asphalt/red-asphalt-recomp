@@ -15,6 +15,7 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023264.c"
     "${RA_RESUME_DIR}/main_800239EC.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023EE0.c"
+    "${RA_RESUME_DIR}/main_8001294C.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800141F4.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800142C8.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80014374.c"
@@ -35,6 +36,7 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B444.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B5B0.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001FB9C.c"
+    "${RA_RESUME_DIR}/main_8001FCA4.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001FDA4.c"
     "${RA_RESUME_DIR}/main_80021CBC.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_80027144.c"
@@ -72,10 +74,12 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_800767EC.c"
     "${RA_RESUME_DIR}/race_80076DC4.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80077C40.c"
+    "${RA_RESUME_DIR}/race_80079C44.c"
     "${RA_RESUME_DIR}/race_8007A25C.c"
     "${RA_RESUME_DIR}/race_8007E05C.c"
     "${RA_RESUME_DIR}/race_8007F5B0.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80081588.c"
+    "${RA_RESUME_DIR}/race_80081DA0.c"
     "${RA_RESUME_DIR}/race_8008261C.c"
     "${RA_RESUME_DIR}/race_80083330.c"
     "${RA_RESUME_DIR}/race_80083A84.c"
@@ -105,11 +109,13 @@ set(RA_DECOMP_RESUME
     "main/main_80019950.c|main_80019950"
     "main/main_8001FE40.c|main_8001FE40"
     "main/main_800239EC.c|main_800239EC"
+    "models/main_8001294C.c|main_8001294C"
     "models/main_80014400.c|main_80014400"
     "models/main_8001947C.c|main_8001947C"
     "models/main_800194C8.c|main_800194C8"
     "models/main_800195B4.c|main_800195B4"
     "models/main_80019698.c|main_80019698"
+    "models/main_8001FCA4.c|main_8001FCA4"
     "models/main_80021CBC.c|main_80021CBC"
     "menus/menus_800624C4.c|menus_800624C4"
     "menus/menus_80063B04.c|menus_80063B04"
@@ -125,9 +131,11 @@ set(RA_DECOMP_RESUME
     "race/race_8006CF70.c|race_8006CF70"
     "race/race_80071280.c|race_80071280"
     "race/race_80076DC4.c|race_80076DC4"
+    "race/race_80079C44.c|race_80079C44"
     "race/race_8007A25C.c|race_8007A25C"
     "race/race_8007E05C.c|race_8007E05C"
     "race/race_8007F5B0.c|race_8007F5B0"
+    "race/race_80081DA0.c|race_80081DA0"
     "race/race_8008261C.c|race_8008261C"
     "race/race_80083330.c|race_80083330"
     "race/race_80083A84.c|race_80083A84"
@@ -238,6 +246,8 @@ set_source_files_properties("${RA_RESUME_DIR}/main_800239EC.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800239EC=rad_main_800239EC;func_800251DC=rad_main_800239EC_func_800251DC;func_8001F9F0=rad_main_800239EC_func_8001F9F0;func_80023DF8=rad_main_800239EC_func_80023DF8;func_800271C0=rad_main_800239EC_func_800271C0;func_80024FD0=rad_main_800239EC_func_80024FD0;func_800251F0=rad_main_800239EC_func_800251F0;func_80024FD0__c0=rad_main_800239EC_func_80024FD0__c0;func_80024FD0__c1=rad_main_800239EC_func_80024FD0__c1")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80023EE0.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023EE0=rad_main_80023EE0;func_80028A08_guest=rad_main_80023EE0_func_80028A08_guest;func_8002C79C=rad_main_80023EE0_func_8002C79C")
+set_source_files_properties("${RA_RESUME_DIR}/main_8001294C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001294C_guest=rad_main_8001294C;func_80025200=rad_main_8001294C_func_80025200;func_80028B60=rad_main_8001294C_func_80028B60;func_80025248=rad_main_8001294C_func_80025248;func_80012210=rad_main_8001294C_func_80012210")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800141F4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800141F4_guest=rad_main_800141F4")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800142C8.c"
@@ -278,6 +288,8 @@ set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/mai
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001B5B0_guest=rad_main_8001B5B0")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001FB9C.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FB9C_guest=rad_main_8001FB9C;func_80028094=rad_main_8001FB9C_func_80028094")
+set_source_files_properties("${RA_RESUME_DIR}/main_8001FCA4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FCA4_guest=rad_main_8001FCA4;func_8001FDA4_guest=rad_main_8001FCA4_func_8001FDA4_guest;func_8001FE40=rad_main_8001FCA4_func_8001FE40;func_8003FF64=rad_main_8001FCA4_func_8003FF64;func_80046B24=rad_main_8001FCA4_func_80046B24;func_80040C10=rad_main_8001FCA4_func_80040C10")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001FDA4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FDA4_guest=rad_main_8001FDA4;func_800141F4_guest=rad_main_8001FDA4_func_800141F4_guest")
 set_source_files_properties("${RA_RESUME_DIR}/main_80021CBC.c"
@@ -352,6 +364,8 @@ set_source_files_properties("${RA_RESUME_DIR}/race_80076DC4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80076DC4=rad_race_80076DC4;func_80013AD8=rad_race_80076DC4_func_80013AD8;func_80013AD8__c0=rad_race_80076DC4_func_80013AD8__c0;func_80013AD8__c1=rad_race_80076DC4_func_80013AD8__c1")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80077C40.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80077C40=rad_race_80077C40;func_80018640=rad_race_80077C40_func_80018640;func_80013A74=rad_race_80077C40_func_80013A74;func_800781D4=rad_race_80077C40_func_800781D4")
+set_source_files_properties("${RA_RESUME_DIR}/race_80079C44.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80079C44=rad_race_80079C44;func_80012704=rad_race_80079C44_func_80012704;func_80079E78_guest=rad_race_80079C44_func_80079E78_guest")
 set_source_files_properties("${RA_RESUME_DIR}/race_8007A25C.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007A25C=rad_race_8007A25C;func_80078368=rad_race_8007A25C_func_80078368;func_80061210=rad_race_8007A25C_func_80061210")
 set_source_files_properties("${RA_RESUME_DIR}/race_8007E05C.c"
@@ -360,6 +374,8 @@ set_source_files_properties("${RA_RESUME_DIR}/race_8007F5B0.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007F5B0=rad_race_8007F5B0;func_8007F964_guest=rad_race_8007F5B0_func_8007F964_guest;func_8001FB9C_guest=rad_race_8007F5B0_func_8001FB9C_guest;func_8001FCA4_guest=rad_race_8007F5B0_func_8001FCA4_guest;func_8001FE40=rad_race_8007F5B0_func_8001FE40")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/race/race_80081588.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80081588=rad_race_80081588")
+set_source_files_properties("${RA_RESUME_DIR}/race_80081DA0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80081DA0=rad_race_80081DA0;func_8007A160=rad_race_80081DA0_func_8007A160;func_80012704=rad_race_80081DA0_func_80012704;func_800288F0_guest=rad_race_80081DA0_func_800288F0_guest;func_8005EB14=rad_race_80081DA0_func_8005EB14;func_8008224C=rad_race_80081DA0_func_8008224C;func_80081DA0__self=rad_race_80081DA0_func_80081DA0__self")
 set_source_files_properties("${RA_RESUME_DIR}/race_8008261C.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8008261C=rad_race_8008261C;func_80027144_guest=rad_race_8008261C_func_80027144_guest;func_80083878_guest=rad_race_8008261C_func_80083878_guest;func_80083A84_guest=rad_race_8008261C_func_80083A84_guest;func_800270B0_guest=rad_race_8008261C_func_800270B0_guest;func_80082898_guest=rad_race_8008261C_func_80082898_guest;func_80027144_guest__c0=rad_race_8008261C_func_80027144_guest__c0;func_80027144_guest__c1=rad_race_8008261C_func_80027144_guest__c1")
 set_source_files_properties("${RA_RESUME_DIR}/race_80083330.c"
