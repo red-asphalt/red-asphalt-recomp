@@ -225,7 +225,8 @@ address and word, symbol names in the operands). For a body it works out:
   (`PSX_PTR` ring); a pointer result becomes a host pointer the body turns
   back with `PSX_RESULT_ADDR`; a `float` travels as its bit pattern.
   Caller-frame records (`psx_frame_record`) are the original's own: the
-  lowered `$sp` plus the offset of the resident `addiu rt, $sp, offset`.
+  lowered `$sp` plus the offset of the resident `addiu rt, $sp, offset`
+  (or 0 for a `move rd, $sp`, RA66); the tool checks every site.
 
 Rejected outright: bodies without modeled memory (raw host pointers), a
 callee with no listing, a body that passes its own local array to a callee
@@ -378,7 +379,11 @@ callee access models) wired, checked and accepted (three of them stay
 with the hand-written ports of the same functions, listed first); the runtime now has room
 for 256 resume sites and 512 framework overrides, and `thunk_gen.py`
 refuses a list that would not fit (past the old 64, resume sites went
-without an override, silently).
+without an override, silently). RA66: the decomp's bodies of B208 to
+B211 (race `0x8005F2B0`, `0x80061A78`, `0x8006CF70`, `0x8007F5B0`,
+`0x8008261C` and nine callee access models) wired opt-in and checked; a
+frame record may sit at `$sp` itself (`move rd, $sp`), and `thunk_gen.py`
+names a body that a hand-written port of the same function overrides.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

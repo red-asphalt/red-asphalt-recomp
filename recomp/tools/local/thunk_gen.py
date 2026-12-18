@@ -118,6 +118,21 @@ class CType:
         return f"(uint32_t)({expr})"
 
 
+def sp_offset(w):
+    """The offset from $sp the instruction word w forms: `addiu rt, $sp,
+    offset`, or (RA66) 0 for `move rd, $sp` (addu / or with $zero, either
+    order); None otherwise. decomp_bodies.c psx_frame_record decodes the
+    same."""
+    if w is None:
+        return None
+    if w >> 26 == 9 and (w >> 21) & 31 == 29:
+        return (w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)
+    rs, rt, fn = (w >> 21) & 31, (w >> 16) & 31, w & 0x3F
+    if w >> 26 == 0 and (w >> 6) & 31 == 0 and fn in (0x21, 0x25) and {rs, rt} == {29, 0}:
+        return 0
+    return None
+
+
 def parse_params(s: str):
     s = s.strip()
     if s in ("", "void"):
@@ -573,6 +588,7 @@ class Analysis:
                 s.hazard = P.thread_hazard(s.target)
         self.arrays = []           # RA64: (name, type, site, size, align) of frame views
         self._arrays(P, body)
+        self._frame_records(P, body)
         if self.errors:
             return
         if amb:
@@ -644,18 +660,7 @@ class Analysis:
         # $sp plus the offset of the addiu at its site (psx_frame_record reads
         # the same resident instruction); the resume record starts above it
         frecs = []
-        for m in re.finditer(r"\bpsx_frame_record\s*\(([^)]*)\)", b.nm):
-            a = [x.strip().rstrip("uU") for x in m.group(1).split(",")]
-            try:
-                site, size = int(a[0], 0), int(a[1], 0)
-            except (ValueError, IndexError):
-                self.errors.append(f"a frame record with a site or size the tool cannot read ({m.group(0)})")
-                return
-            w = P.word_at(site)
-            if w is None or w >> 26 != 9 or (w >> 21) & 31 != 29:
-                self.errors.append(f"a frame record at 0x{site:08X} without an addiu from $sp there")
-                return
-            off = (w & 0xFFFF) - (0x10000 if w & 0x8000 else 0)
+        for site, off, size in self.frame_records:
             if off < 0x10:
                 self.errors.append(f"a frame record at $sp+{off:#x} (in the callees' home area)")
                 return
@@ -768,6 +773,28 @@ class Analysis:
                     self.errors.append(f"$v0 at the return is not reproducible ({v[1]}) and a caller "
                                        f"may read it")
             self.v0 = v
+
+    def _frame_records(self, P, body):
+        """RA56 / RA66: each psx_frame_record(site, size, align) of the body:
+        (site, offset from the lowered $sp, size). Its site must form an
+        offset from $sp (sp_offset), as the runtime reads it; else the body
+        would stop at every call."""
+        self.frame_records = []
+        for m in re.finditer(r"\bpsx_frame_record\s*\(([^)]*)\)", body.nm):
+            a = [x.strip().rstrip("uU") for x in m.group(1).split(",")]
+            try:
+                site, size = int(a[0], 0), int(a[1], 0)
+            except (ValueError, IndexError):
+                self.errors.append(f"a frame record with a site or size the tool cannot read ({m.group(0)})")
+                continue
+            off = sp_offset(P.word_at(site))
+            if off is None:
+                self.errors.append(f"a frame record at 0x{site:08X} without an addiu or move from $sp there")
+                continue
+            if off < 0 or off + size > self.frame:
+                self.errors.append(f"a frame record at $sp{off:+#x}, {size} bytes, outside the frame")
+                continue
+            self.frame_records.append((site, off, size))
 
     def _arrays(self, P, body):
         """RA64: a local array passed to a callee becomes a view of the
@@ -1313,6 +1340,19 @@ def _define(text, name):
     return int(m.group(1)) if m else None
 
 
+def shadowed(ports_text, results):
+    """RA66: (body name, hand-written port name) for each wired body whose
+    function a port outside the generated region also replaces; that port
+    is listed first, so it keeps the function (the registry registers the
+    first port of an address and leaves the next off)."""
+    i, j = ports_text.find(BEGIN), ports_text.find(END)
+    rest = ports_text[:i] + ports_text[j:] if i >= 0 and j >= 0 else ports_text
+    hand = {int(m.group(1), 16) & 0x1FFFFFFF: m.group(2)
+            for m in re.finditer(r'RA_PORT\(\w+,\s*0x([0-9A-Fa-f]+)u,\s*"\w+",\s*"(\w+)"', strip_comments(rest))}
+    return [(e["name"], hand[a.body.addr & 0x1FFFFFFF]) for e, a in results
+            if a.body.addr & 0x1FFFFFFF in hand]
+
+
 def capacity(gen_c, ports_text, callees_text):
     """Raise SystemExit when the generated lists overflow RA_RESUME_MAX
     (native/decomp_bodies.c) or FO_MAX_OVERRIDES (the framework's
@@ -1436,6 +1476,9 @@ def generate(check):
     new_callees = splice(callees_text, "\n".join(cl) + ("\n" if cl else ""), CALLEES)
     outputs = [(GEN_C, gen_c), (GEN_CMAKE, gen_cmake), (PORTS, new_ports), (CALLEES, new_callees)]
     capacity(gen_c, new_ports, new_callees)
+    for name, hand in shadowed(ports_text, results):
+        print(f"thunk_gen: note: {name} replaces the function the hand-written port {hand} already does; "
+              f"{hand} is listed first and keeps it, so {name} runs only when {hand} is off")
     stale = [p for p, t in outputs if not p.exists() or p.read_text(encoding="utf-8") != t]
     if check:
         for p in stale:

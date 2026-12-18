@@ -240,20 +240,40 @@ uint32_t ra_dbody_f32_bits(float f)
     return u;
 }
 
+/* The offset from $sp an instruction forms, in *off: `addiu rt, $sp,
+ * offset`, or (RA66) offset 0 as `move rd, $sp` (addu / or with $zero,
+ * either order). 0: not such an instruction. */
+static int sp_offset_of(uint32_t w, int32_t *off)
+{
+    if ((w >> 26) == 9u && ((w >> 21) & 31u) == 29u) {
+        *off = (int16_t)(w & 0xFFFFu);
+        return 1;
+    }
+    const uint32_t rs = (w >> 21) & 31u, rt = (w >> 16) & 31u, fn = w & 0x3Fu;
+    if ((w >> 26) == 0u && ((w >> 6) & 31u) == 0u && (fn == 0x21u || fn == 0x25u) &&
+        ((rs == 29u && rt == 0u) || (rs == 0u && rt == 29u))) {
+        *off = 0;
+        return 1;
+    }
+    return 0;
+}
+
 /* psx_mem.h caller-frame records: a body that passes the address of a record
  * in its own frame to a callee carves it with psx_frame_record(site, size,
- * align), where site is the original's `addiu rt, $sp, offset`. The record
- * is the original's: the running body's lowered $sp plus that offset, read
- * from the resident instruction (anything else stops). Its bytes are the
- * dead frame's; release has nothing to undo. */
+ * align), where site is the original's `addiu rt, $sp, offset` (or `move rd,
+ * $sp` for offset 0, RA66). The record is the original's: the running
+ * body's lowered $sp plus that offset, read from the resident instruction
+ * (anything else stops). Its bytes are the dead frame's; release has
+ * nothing to undo. */
 psx_u32_t psx_frame_record(psx_u32_t site, psx_u32_t size, psx_u32_t align)
 {
     const uint32_t w = s_ctx ? ra_lw(site) : 0u;
-    if (!s_ctx || (w >> 26) != 9u || ((w >> 21) & 31u) != 29u) {
-        ra_psx_body_stop(site, w, "frame record (no addiu from $sp at the site)");
+    int32_t off = 0;
+    if (!s_ctx || !sp_offset_of(w, &off)) {
+        ra_psx_body_stop(site, w, "frame record (no addiu or move from $sp at the site)");
         return 0u;
     }
-    const uint32_t a = s_ctx->cpu->gpr[29] + (uint32_t)(int32_t)(int16_t)(w & 0xFFFFu);
+    const uint32_t a = s_ctx->cpu->gpr[29] + (uint32_t)off;
     if ((align && (a & (align - 1u))) || a + size > s_ctx->sp)
         ra_psx_body_stop(site, a, "frame record (misaligned or outside the frame)");
     return a;

@@ -102,6 +102,9 @@
 # race 0x80083330, 0x80083A84 and fourteen callee access models; checked
 # on every call (credits from those checks), accepted (main 0x80017154
 # left out: withdrawn by the decomp, B211).
+# RA66: bodies the decomp added since (B208 to B211): race 0x8005F2B0,
+# 0x80061A78, 0x8006CF70, 0x8007F5B0, 0x8008261C and nine callee access
+# models; in, opt-in.
 
 # ---- main ---------------------------------------------------------------------
 [[body]]
@@ -202,6 +205,11 @@ credit = 190
 accepted = "62933D68FD3157CD"
 
 [[body]]
+file = "models/main_80014B98.c"
+name = "DecompMain80014B98"
+credit = 0
+
+[[body]]
 file = "models/main_80018B58.c"
 name = "DecompMain80018B58"
 credit = 31
@@ -295,6 +303,21 @@ name = "DecompMain80021CBC"
 credit = 157
 accepted = "F4BE60C6074313BE"
 
+[[body]]
+file = "models/main_80027144.c"
+name = "DecompMain80027144"
+credit = 0
+
+[[body]]
+file = "models/main_800271AC.c"
+name = "DecompMain800271AC"
+credit = 0
+
+[[body]]
+file = "models/main_8003AF30.c"
+name = "DecompMain8003AF30"
+credit = 0
+
 # ---- menus --------------------------------------------------------------------
 [[body]]
 file = "menus/menus_800624C4.c"
@@ -369,6 +392,11 @@ accepted = "95428A12881FAB0E"
 
 # ---- race ---------------------------------------------------------------------
 [[body]]
+file = "race/race_8005F2B0.c"
+name = "DecompRace8005F2B0"
+credit = 0
+
+[[body]]
 file = "race/race_80060584.c"
 name = "DecompRace80060584"
 credit = 870
@@ -385,6 +413,11 @@ file = "race/race_80061210.c"
 name = "DecompRace80061210"
 credit = 90
 accepted = "BCEA76250AF984B9"
+
+[[body]]
+file = "race/race_80061A78.c"
+name = "DecompRace80061A78"
+credit = 0
 
 [[body]]
 file = "race/race_80061E54.c"
@@ -441,6 +474,11 @@ credit = 200
 accepted = "906A94D8C549CE0F"
 
 [[body]]
+file = "race/race_8006CF70.c"
+name = "DecompRace8006CF70"
+credit = 0
+
+[[body]]
 file = "race/race_80071280.c"
 name = "DecompRace80071280"
 credit = 167
@@ -483,10 +521,20 @@ credit = 82
 accepted = "EAAE51D8A3FF4F5C"
 
 [[body]]
+file = "race/race_8007F5B0.c"
+name = "DecompRace8007F5B0"
+credit = 0
+
+[[body]]
 file = "race/race_80081588.c"
 name = "DecompRace80081588"
 credit = 76
 accepted = "FFCA700940BBFA87"
+
+[[body]]
+file = "race/race_8008261C.c"
+name = "DecompRace8008261C"
+credit = 0
 
 [[body]]
 file = "race/race_80083330.c"
@@ -526,10 +574,20 @@ credit = 128
 accepted = "F29A48E5D9C2A144"
 
 [[body]]
+file = "models/race_800650BC.c"
+name = "DecompRace800650BC"
+credit = 0
+
+[[body]]
 file = "models/race_80067AC8.c"
 name = "DecompRace80067AC8"
 credit = 53
 accepted = "7E5F2533BDEBF38B"
+
+[[body]]
+file = "models/race_80067B70.c"
+name = "DecompRace80067B70"
+credit = 0
 
 [[body]]
 file = "models/race_80079E78.c"
@@ -574,6 +632,11 @@ credit = 39
 accepted = "1304A004EE0BD89A"
 
 [[body]]
+file = "models/race_8007ECC0.c"
+name = "DecompRace8007ECC0"
+credit = 0
+
+[[body]]
 file = "models/race_8007F0D0.c"
 name = "DecompRace8007F0D0"
 credit = 20
@@ -586,10 +649,20 @@ credit = 39
 accepted = "6D6594337991E7DA"
 
 [[body]]
+file = "models/race_8007F794.c"
+name = "DecompRace8007F794"
+credit = 0
+
+[[body]]
 file = "models/race_8007F964.c"
 name = "DecompRace8007F964"
 credit = 14
 accepted = "AAA5AA6F65213B15"
+
+[[body]]
+file = "models/race_80083878.c"
+name = "DecompRace80083878"
+credit = 0
 
 [[body]]
 file = "models/race_80083CF4.c"

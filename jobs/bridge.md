@@ -2449,6 +2449,91 @@ kept, every forced resume came back (828,948), 0 declined.
   `0x8008261C`, the reinstated `0x80061A78`, models `0x80014B98`,
   `0x800270B0` and more (report 106 of 129).
 
+## RA66 - Bodies new in the decomp since RA65 (RA65 follow-up)
+
+Status: Review (2026-12-18).
+
+`thunk_gen.py report` after RA65 passed fourteen bodies new in the decomp
+(B208 to B211, 2026-12-16 and 2026-12-17): race `0x8005F2B0`,
+`0x80061A78`, `0x8006CF70`, `0x8007F5B0`, `0x8008261C` and nine callee
+access models for their rows.
+
+Acceptance: the bodies wired, and every rule of AGENTS.md for decomp body
+ports met.
+
+### Findings
+
+| Body | What it does | Reach |
+| --- | --- | --- |
+| race `0x8005F2B0` | orders up to twenty entries by a key, in two records in its own frame (`order` at `$sp`, `key` at `$sp` + 0x14), and sets their slots (B211) | 14 to 44 calls a run |
+| race `0x80061A78` | appends a job to the race's ten-record queue (`D_80057CF4`) from the position at `D_80099A2C`; calls `0x800650BC` | up to 320 calls a run; none on the camera and menus routes |
+| race `0x8006CF70` | looks up the track segment that holds a point, through the segment links and the plane and point-in-segment tests | up to 615 calls a run (ARENA); none in DEMO2 |
+| race `0x8007F5B0` | the track's reverb update (`Race_TrackReverbUpdate`): segment flags to a reverb mode (`0x8001FB9C`); resumable, two resume points | 1,100 to 3,400 calls a run |
+| race `0x8008261C` | starts a weapon's effect: a node from the free list (`0x80027144`), the weapon type's row of `D_80087870`, the effect's placement and segment list (`0x80083878`, `0x80083A84`) | 7 to 274 calls a run |
+| main `0x80014B98`, `0x80027144`, `0x800271AC`, `0x8003AF30` | callee access models: a point-in-quad test (crossing parity), a list pop, a list's count, a Z rotation matrix | through the race rows above; `0x8003AF30` and `0x80014B98` over 100,000 checked calls each |
+| race `0x800650BC`, `0x80067B70`, `0x8007ECC0`, `0x8007F794`, `0x80083878` | callee access models: whether five bytes sum to under 5, a halfword step, a point-in-segment test, a segment's four corner vectors, the effect's set-up | through the race rows above |
+
+- The first checked run declined every call of `0x8005F2B0` (148 of 148).
+  The native report's `body_stops` named the site, `0x8005F39C`, and the
+  kind: "frame record (no addiu from $sp)". The original forms its
+  `order` record's address with `move $a2, $sp` (`addu $a2, $sp, $zero`,
+  offset 0), not an `addiu`; `psx_frame_record` took only the `addiu`.
+- `thunk_gen.py` read a record's offset from its site only for resumable
+  bodies (RA56), so it did not see the site either: a body whose site
+  forms no offset from `$sp` passed the tool and failed at run time.
+- Three of RA65's accepted bodies stay off by default because hand-written
+  ports of the same functions are listed first (RA65, Accepted); the tool
+  did not say so.
+
+### Change
+
+- `decomp_bodies.c`: `psx_frame_record` reads the offset from the site's
+  `addiu rt, $sp, offset`, or 0 from a `move rd, $sp` (`addu` / `or` with
+  `$zero`, either order, shift 0); anything else is still a stop.
+- `thunk_gen.py`: every body's frame-record sites are decoded the same
+  way when the body is analysed; a site that forms no offset from `$sp`,
+  or a record outside the frame, refuses the body. The resumable check
+  uses those offsets. `generate` notes a body whose function a
+  hand-written port (outside the generated region of `ports.def`)
+  already replaces. Tests: `test_thunk_gen.py` `test_sp_offsets`,
+  `test_frame_record_at_sp`, `Shadowed`.
+- `decomp_calls.toml`: the fourteen, opt-in; `thunk_gen.py write`: 96
+  bodies wired (69 resume sites, 112 ports, 148 callee recorders). Report
+  106 of 129.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the fourteen, `RA_NATIVE_CHECK=1` (DEMO0..2, scripted race, ARENA, menus, camera route); the nested eight and four on their own (DEMO0..2, scripted race, ARENA) | DEMO0..2 in their recorded digests; every checked call matched (444,574); 0 diverged, 0 abandoned, 0 skipped; every body reached; no body stops |
+| `RA_NATIVE_CHECK_FAULT=1` (scripted race, camera route, menus; the eight and the four on their own: scripted race) | every checked call diverged (caught): 164,138 |
+| `all` plus the fourteen, first 4,096 calls of each then every 50th (race, DEMO0, camera route, menus) | 106 ports; 2,816,373 checks; 1 diverged, in a hand-written port: MoverPlace (race `0x800679F4`, RA12) on the menus route, one byte at the car record's `+0x1D` (see below) |
+| `RA_RESUME_FORCE=1`, `all` plus the fourteen (race, DEMO1, menus) | 69 resume sites; 291,369 forced resumes, all came back, 0 declined; `0x8007F5B0`'s two resume points forced 2,745 times and came back; DEMO1 in its digest |
+| `all` plus the fourteen, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped, no body stops in all 14 runs; resume points 4,222 real resumes, all came back |
+
+Credits from the checks (weighted `self_avg`): `8005F2B0` 567, `80061A78`
+243, `8006CF70` 139, `8007F5B0` 119, `8008261C` 150, `80014B98` 230,
+`80027144` 34, `800271AC` 7, `8003AF30` 226, `800650BC` 516, `80067B70`
+10, `8007ECC0` 19, `8007F794` 78, `80083878` 149. Tool tests 97, host
+tests 5 / 5.
+
+The MoverPlace divergence is the test route's own write. During its short
+races `menu_tour.py` sets the player car's `+0x1D` back to 1 every 0.3 s
+over the debug server, and the differing byte is that one (MoverPlace's
+`m` is the car + 0x468; it writes only `m` + 0x24..0x2F). The checker
+holds interrupts off while the original runs (RA41), but the runtime's
+interrupt check still services debug-server commands when interrupts are
+off (`interrupts.c`, `debug_server_poll`), so a write can land inside the
+check window: `irqs` 0, `ram_other` 1. Not a port difference.
+
+### Open
+
+- Checked runs that write guest memory over the debug server can see such
+  a write inside a check; the checker could hold debug commands off while
+  it runs the original (framework), or the routes could stop writing
+  during checks.
+- Which port owns `0x8001476C`, `0x8007E610` and `0x8007F964` (RA65).
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

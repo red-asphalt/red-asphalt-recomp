@@ -651,6 +651,17 @@ class CSide(unittest.TestCase):
         p.write_text(text, encoding="utf-8")
         return tg.Body(p)
 
+    def test_sp_offsets(self):
+        # RA66: a frame record's site forms an offset from $sp: addiu, or 0
+        # as `move rd, $sp` (addu / or with $zero, either order)
+        self.assertEqual(tg.sp_offset(0x27A60018), 0x18)        # addiu a2, sp, 0x18
+        self.assertEqual(tg.sp_offset(0x27A6FFF0), -0x10)
+        self.assertEqual(tg.sp_offset(0x03A03021), 0)           # addu a2, sp, zero
+        self.assertEqual(tg.sp_offset(0x001D3025), 0)           # or a2, zero, sp
+        self.assertIsNone(tg.sp_offset(0x03A43021))             # addu a2, sp, a0
+        self.assertIsNone(tg.sp_offset(0x24A60018))             # addiu a2, a1, 0x18
+        self.assertIsNone(tg.sp_offset(None))
+
     def test_host_local_array_is_found(self):
         b = self.body("#ifdef NON_MATCHING\n#include \"psx_mem.h\"\nvoid func_80020000(void *a, void *b);\n"
                       "void func_80010300(psx_u32 x)\n{\n    psx_u32 d[3];\n    func_80020000(d, &d);\n}\n#endif\n")
@@ -727,6 +738,23 @@ class Capacity(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             self.run_capacity(60, 99, 126, 256, 256)
         self.assertIn("FO_MAX_OVERRIDES is 256", str(e.exception))
+
+
+class Shadowed(unittest.TestCase):
+    def test_hand_written_port_of_the_same_function(self):
+        # RA66: a body whose function a hand-written port (outside the
+        # generated region) already replaces is named, by any address mirror
+        ports = ('RA_PORT(ra_main_x, 0x8001476Cu, "main", "SegPlaneIntersect",\n'
+                 f'{tg.BEGIN}\nRA_PORT(ra_dbody_main_8001476C, 0x8001476Cu, "main", "DecompMain8001476C",\n'
+                 f'{tg.END}\n')
+
+        class A:
+            def __init__(self, addr):
+                self.body = type("B", (), {"addr": addr})()
+        res = [({"name": "DecompMain8001476C"}, A(0x8001476C)), ({"name": "DecompMain80014374"}, A(0x80014374)),
+               ({"name": "Mirror"}, A(0x0001476C))]
+        self.assertEqual(tg.shadowed(ports, res), [("DecompMain8001476C", "SegPlaneIntersect"),
+                                                   ("Mirror", "SegPlaneIntersect")])
 
 
 class Accept(unittest.TestCase):
@@ -919,6 +947,13 @@ class Decomp(unittest.TestCase):
         self.assertIn("#define stamp ((unsigned char *)ra_dbody_host_ptr(psx_frame_record(0x80066950u, 8u, 1u)))",
                       text)
         self.assertTrue(text.rstrip().endswith("#undef stamp"))
+
+    def test_frame_record_at_sp(self):
+        # RA66: race 0x8005F2B0 keeps order[20] at $sp+0 (`move $a2, $sp` at
+        # 0x8005F39C) and key[] in the 84 bytes from $sp+0x14 (addiu at 0x8005F408)
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "race" / "race_8005F2B0.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(sorted(a.frame_records), [(0x8005F39C, 0, 20), (0x8005F408, 0x14, 84)])
 
     def test_vsync_callback(self):
         # RA52: main 0x800239EC is registered with VSyncCallback 0x80031A88,
