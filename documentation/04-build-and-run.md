@@ -140,6 +140,11 @@ framework pin.
   is drawn too; `--draw-distance N` (0 = the original lists).
 - Quick restart (Modernized): hold Select and press Start in a race. It runs
   the pause menu's own RESTART; `run.py --quick-restart off` disables it.
+- Hidden car display (Modernized, RA68): on the title hold L2 + R1 and
+  press Triangle Triangle Up Up Left Right Down Down Cross Cross; Cross
+  shows the named car. The original freezes there (RA59); the car's file
+  gets the garage's 48 KB block. `--car-display-fix off` keeps the
+  original.
 - AI catch-up (Modernized, RA29): `run.py --catch-up off` keeps every AI car
   at its own pace instead of slowing when ahead of the player and speeding
   up behind. The default is the original catch-up. Demos are unchanged.

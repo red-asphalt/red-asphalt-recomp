@@ -1015,7 +1015,8 @@ the decomp project:
   bonus routine (an indirect call).
 - The link phases 6, 18 and 19 and the versus TOTAL CHAOS race need two
   consoles and a link cable (or an emulated one).
-- Two title codes (L1 + R1 and L2 + R1, `Menus_TitleCode`) and the world
+- Two title codes (L1 + R1 and L2 + R1, `Menus_TitleCode`; L2 + R1 was
+  since entered live: the hidden car display, RA58, RA59, RA68) and the world
   menu's codes (`Menus_CheatCode`: the scale word `0x80054A68` x1.25 /
   x0.75, `0x800549E1`, `0x800549E3`, `0x800549E4`) were read from the code
   but not entered live; only the cheat flag's effect on the ending was

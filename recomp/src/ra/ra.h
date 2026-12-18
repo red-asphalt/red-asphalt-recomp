@@ -32,6 +32,8 @@ void ra_demo_register(void);
 
 /* restart.c: Modernized quick restart, Select + Start in a race (RA27). */
 void ra_restart_register(void);
+/* cardisplay.c: Modernized fix for the hidden car display's car load (RA68). */
+void ra_cardisplay_register(void);
 
 /* input.c: the ra.input plugin (RA23): NeGcon analog steering from a gamepad,
  * arrow-key driving, rumble. Registered in every profile; inert in Vanilla. */

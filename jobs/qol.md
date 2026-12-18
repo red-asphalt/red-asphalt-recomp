@@ -123,3 +123,47 @@ Modernized option to turn it off; the default stays the original.
 ### Status (2026-12-08): Done
 
 User accepted.
+
+## RA68 - Hidden car display: show the car (RA59 follow-up)
+
+RA59 found that Cross on the title's hidden car display freezes the game,
+in the original as well: the car's CDF gets a heap block of its exact
+size and the car's guns model is read past its end. The owner chose a
+Modernized fix: the display's car load gets the room the garage gives
+it; Vanilla keeps the original behaviour.
+
+Acceptance: in Modernized, Cross on the display shows the car and the game
+goes on; Vanilla and the option off freeze as before.
+
+### Status (2026-12-18): Review
+
+- Shipped `src/ra/cardisplay.c` (Modernized; `run.py --car-display-fix
+  off`, `RA_CAR_DISPLAY_FIX=0`). After a call of the display's car load
+  (menus `0x800712B4`, Cross), the CD reader's allocation for a file with
+  no destination (heap allocator `0x80012704` called at `0x800244BC`)
+  asks for at least `0xC000` bytes, the garage buffer's size, while the
+  garage buffer `D_8005636C` is 0. The block comes from the game's own
+  allocator and is freed as the original frees it; the CDF and its guns
+  model fit, as they do in the garage. Guarded hooks that change only the
+  size argument before the original runs (the CD reads switch guest
+  threads, which drops host frames). The hook disarms after that one
+  allocation, or 1,800 frames. `mod_cmd name=ra_cardisplay` counts loads
+  and grown blocks.
+- This is not quite the plan recorded at RA59's acceptance (allocate the
+  garage's buffer and set it with `func_80017918`): the allocator can
+  switch guest threads, so the runtime cannot call it from a hook;
+  enlarging the reader's own allocation gives the same room.
+- Checked live (headless, the display reached with the title code, cars
+  0, 3 and 7 shown with Cross, Triangle after each):
+
+  | Run | Result |
+  | --- | --- |
+  | Modernized | each car shown (screenshots: the car turning, guns on); blocks of 0x6924, 0x6A44 and 0x4C5C bytes given 0xC000; the heap's free list intact after each, and at the end no less free space than before the first Cross; Triangle leaves the display, the title goes on to its intro movie |
+  | Modernized, `RA_CAR_DISPLAY_FIX=0` | the free block at `0x80197640` overwritten (`0x0044001E`, `0x0000FFEE`, as RA59 found); the display stays on the car list and Triangle no longer leaves it |
+  | Vanilla | the same as the option off; the hooks are not registered |
+
+- Checked runs that record main `0x80012704` as a callee (a body that
+  calls it, checks on) register that address first; the fix then stays
+  off for that run, logged. Normal play has no recorders.
+- The RA67 runs used this build: the hooks are registered in all of them
+  and fire only after a display Cross, which no route presses.
