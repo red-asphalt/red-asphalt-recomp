@@ -135,7 +135,9 @@ it; Vanilla keeps the original behaviour.
 Acceptance: in Modernized, Cross on the display shows the car and the game
 goes on; Vanilla and the option off freeze as before.
 
-### Status (2026-12-18): Review
+### Status (2026-12-19): Done
+
+User accepted.
 
 - Shipped `src/ra/cardisplay.c` (Modernized; `run.py --car-display-fix
   off`, `RA_CAR_DISPLAY_FIX=0`). After a call of the display's car load
