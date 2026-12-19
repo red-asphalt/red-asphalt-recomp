@@ -384,14 +384,14 @@ for 256 resume sites and 512 framework overrides, and `thunk_gen.py`
 refuses a list that would not fit (past the old 64, resume sites went
 without an override, silently). RA66: the decomp's bodies of B208 to
 B211 (race `0x8005F2B0`, `0x80061A78`, `0x8006CF70`, `0x8007F5B0`,
-`0x8008261C` and nine callee access models) wired opt-in and checked; a
+`0x8008261C` and nine callee access models) wired, checked and accepted; a
 frame record may sit at `$sp` itself (`move rd, $sp`), and `thunk_gen.py`
 names a body that a hand-written port of the same function overrides.
 RA67: the tool's own refusals lifted where the original allows it (an
 8-byte resume record header, a `printf` call's arguments from its format,
 `$v0` after `void` callees that set it on every path, `double` arguments,
 a body's calls to itself); main `0x8001294C`, `0x8001FCA4`, race
-`0x80079C44` and `0x80081DA0` wired opt-in and checked.
+`0x80079C44` and `0x80081DA0` wired, checked and accepted.
 Race `0x8007DAF4` passes with tags
 but cannot run with the shipped tracks: its overlay is switched on only for
 a track whose header (`D_800566A0` + `0x16`) is negative, and no `.TK`

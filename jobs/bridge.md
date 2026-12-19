@@ -2451,7 +2451,7 @@ kept, every forced resume came back (828,948), 0 declined.
 
 ## RA66 - Bodies new in the decomp since RA65 (RA65 follow-up)
 
-Status: Review (2026-12-18).
+Status: Done (2026-12-19). User accepted.
 
 `thunk_gen.py report` after RA65 passed fourteen bodies new in the decomp
 (B208 to B211, 2026-12-16 and 2026-12-17): race `0x8005F2B0`,
@@ -2526,6 +2526,12 @@ interrupt check still services debug-server commands when interrupts are
 off (`interrupts.c`, `debug_server_poll`), so a write can land inside the
 check window: `irqs` 0, `ram_other` 1. Not a port difference.
 
+### Accepted (2026-12-19)
+
+The fourteen pinned with `thunk_gen.py accept`, with RA67's four (one
+pass, the same post-pin runs; see RA67, Accepted), with the credits above;
+the sources unchanged since the checks (`thunk_gen.py check` current).
+
 ### Open
 
 - Checked runs that write guest memory over the debug server can see such
@@ -2536,7 +2542,7 @@ check window: `irqs` 0, `ram_other` 1. Not a port difference.
 
 ## RA67 - The refusals the tool can lift (RA66 follow-up)
 
-Status: Review (2026-12-18).
+Status: Done (2026-12-19). User accepted.
 
 After RA66, `thunk_gen.py report` refused 23 of 129 bodies. Most
 refusals are the decomp's to settle (a model that does not return the
@@ -2620,9 +2626,28 @@ work on the machine slowed it, and the four add 3,034 checks); 1,427,179
 checks to that point, 0 diverged. Run again with a longer limit, it
 finished (1,646,509 checks, 0 diverged; the row above).
 
+### Accepted (2026-12-19)
+
+The four pinned with `thunk_gen.py accept`, together with RA66's fourteen,
+with the credits above (the sources unchanged since the checks). On by
+default in Modernized: 110 ports. Post-pin runs, defaults only: DEMO0..2
+in their recorded digests; scripted race, menus, ending, ending2, ARENA,
+cards, pause, equip, car, story and camera routes finished; 0 declined,
+0 dropped, no body stops, 0 diverged in all 14 runs; all eighteen reached
+(from 51 calls of `0x80079C44` to 122,171 of `0x80014B98`); resume points
+4,369 real resumes, all came back. `RA_RESUME_FORCE=1` (the same routes
+but ARENA and pause): digests kept, every forced resume came back
+(813,713), 0 declined. In that set's scripted race the accepted
+`0x800171F8` (RA63) declined 167 of 2,567 calls, one body stop of kind
+`PSX_ADDR` (a host pointer outside guest memory turned back into a guest
+address; that path knows no site): RA65's open item again, not one of
+the eighteen. A declined call runs the original.
+
 ### Open
 
 - No route reaches the three resume sites above.
+- RA65's `0x800171F8` declines (above): `PSX_ADDR` stops should name
+  their site, so the next one can be traced.
 
 ## RA14 - Impure port validation
 

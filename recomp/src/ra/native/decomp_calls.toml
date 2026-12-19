@@ -180,7 +180,8 @@ accepted = "FD46679360420139"
 [[body]]
 file = "models/main_8001294C.c"
 name = "DecompMain8001294C"
-credit = 0
+credit = 146
+accepted = "CC1E4F03D9E454F3"
 
 [[body]]
 file = "models/main_800141F4.c"
@@ -215,7 +216,8 @@ accepted = "62933D68FD3157CD"
 [[body]]
 file = "models/main_80014B98.c"
 name = "DecompMain80014B98"
-credit = 0
+credit = 230
+accepted = "9F874E634768C36B"
 
 [[body]]
 file = "models/main_80018B58.c"
@@ -302,7 +304,8 @@ accepted = "6310E9D887FB4A87"
 [[body]]
 file = "models/main_8001FCA4.c"
 name = "DecompMain8001FCA4"
-credit = 0
+credit = 53
+accepted = "C792DF0A7A9091A1"
 
 [[body]]
 file = "models/main_8001FDA4.c"
@@ -319,17 +322,20 @@ accepted = "F4BE60C6074313BE"
 [[body]]
 file = "models/main_80027144.c"
 name = "DecompMain80027144"
-credit = 0
+credit = 34
+accepted = "E59C015C7D8D1154"
 
 [[body]]
 file = "models/main_800271AC.c"
 name = "DecompMain800271AC"
-credit = 0
+credit = 7
+accepted = "C0C64BE28FAD533E"
 
 [[body]]
 file = "models/main_8003AF30.c"
 name = "DecompMain8003AF30"
-credit = 0
+credit = 226
+accepted = "3524489D60A94409"
 
 # ---- menus --------------------------------------------------------------------
 [[body]]
@@ -407,7 +413,8 @@ accepted = "95428A12881FAB0E"
 [[body]]
 file = "race/race_8005F2B0.c"
 name = "DecompRace8005F2B0"
-credit = 0
+credit = 567
+accepted = "3B6364B5956C45D0"
 
 [[body]]
 file = "race/race_80060584.c"
@@ -430,7 +437,8 @@ accepted = "BCEA76250AF984B9"
 [[body]]
 file = "race/race_80061A78.c"
 name = "DecompRace80061A78"
-credit = 0
+credit = 243
+accepted = "C73D0B4D9A5BAA62"
 
 [[body]]
 file = "race/race_80061E54.c"
@@ -489,7 +497,8 @@ accepted = "906A94D8C549CE0F"
 [[body]]
 file = "race/race_8006CF70.c"
 name = "DecompRace8006CF70"
-credit = 0
+credit = 139
+accepted = "576E8CCF9436F8A2"
 
 [[body]]
 file = "race/race_80071280.c"
@@ -524,7 +533,8 @@ accepted = "11B4F9D65B63F70E"
 [[body]]
 file = "race/race_80079C44.c"
 name = "DecompRace80079C44"
-credit = 0
+credit = 159
+accepted = "FF03DF438CDB6428"
 
 [[body]]
 file = "race/race_8007A25C.c"
@@ -541,7 +551,8 @@ accepted = "EAAE51D8A3FF4F5C"
 [[body]]
 file = "race/race_8007F5B0.c"
 name = "DecompRace8007F5B0"
-credit = 0
+credit = 119
+accepted = "D21CB7C27DF638DC"
 
 [[body]]
 file = "race/race_80081588.c"
@@ -552,12 +563,14 @@ accepted = "FFCA700940BBFA87"
 [[body]]
 file = "race/race_80081DA0.c"
 name = "DecompRace80081DA0"
-credit = 0
+credit = 218
+accepted = "EBE8200A14423C5A"
 
 [[body]]
 file = "race/race_8008261C.c"
 name = "DecompRace8008261C"
-credit = 0
+credit = 150
+accepted = "8223E776596B420E"
 
 [[body]]
 file = "race/race_80083330.c"
@@ -599,7 +612,8 @@ accepted = "F29A48E5D9C2A144"
 [[body]]
 file = "models/race_800650BC.c"
 name = "DecompRace800650BC"
-credit = 0
+credit = 516
+accepted = "1D4D63256FEC3C17"
 
 [[body]]
 file = "models/race_80067AC8.c"
@@ -610,7 +624,8 @@ accepted = "7E5F2533BDEBF38B"
 [[body]]
 file = "models/race_80067B70.c"
 name = "DecompRace80067B70"
-credit = 0
+credit = 10
+accepted = "3893F9875C060CC2"
 
 [[body]]
 file = "models/race_80079E78.c"
@@ -657,7 +672,8 @@ accepted = "1304A004EE0BD89A"
 [[body]]
 file = "models/race_8007ECC0.c"
 name = "DecompRace8007ECC0"
-credit = 0
+credit = 19
+accepted = "0E1A9B1C5D770290"
 
 [[body]]
 file = "models/race_8007F0D0.c"
@@ -674,7 +690,8 @@ accepted = "6D6594337991E7DA"
 [[body]]
 file = "models/race_8007F794.c"
 name = "DecompRace8007F794"
-credit = 0
+credit = 78
+accepted = "49B8D2DCB93EE996"
 
 [[body]]
 file = "models/race_8007F964.c"
@@ -685,7 +702,8 @@ accepted = "AAA5AA6F65213B15"
 [[body]]
 file = "models/race_80083878.c"
 name = "DecompRace80083878"
-credit = 0
+credit = 149
+accepted = "9F4F07B208637D98"
 
 [[body]]
 file = "models/race_80083CF4.c"
