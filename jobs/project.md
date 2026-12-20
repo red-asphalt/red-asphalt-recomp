@@ -276,3 +276,50 @@ this project keeps it local.
   (+16,274 native, 0 interpreted); with the .bat's variables, Vanilla.
 - Open (follow-ups, not RA06): an in-launcher Vanilla / Modernized switch
   (features would move to activation plugins); the Linux AppImage (WSL).
+
+## RA74 - Reverse engineering progress indicator
+
+Status: Review (2026-12-20).
+
+How far the reverse engineering is, and at the current pace when it is
+done. The owner chose three stages, each with its own finish line, shown
+by a script and a committed snapshot.
+
+Acceptance: one command prints each stage's progress, pace and projected
+finish; `PROGRESS.md` holds the same, refreshed at acceptances.
+
+### Change
+
+- `recomp/tools/local/progress.py`: three stages, counted by function
+  (unit and address):
+  1. game functions with C in the decomp (matching C, or a NON_MATCHING
+     port body in any `src_nonmatching` folder), of every function the
+     decomp knows (assembly labels and C files);
+  2. the decomp's port bodies accepted (pinned in `decomp_calls.toml`), of
+     every port body the decomp has;
+  3. game functions with a port on by default (`ports.def`, not opt-in:
+     decomp bodies and hand-written ports), of every known function.
+  The pace is a straight-line fit over the last 14 days (`--window`):
+  stage 1 from the decomp repository's log (C files added and removed;
+  read only), stages 2 and 3 from this repository's log of
+  `decomp_calls.toml` and `ports.def`. The finish date is the remaining
+  count at that pace; stage 2 also shows the date when keeping up with the
+  decomp's own additions. `--write` writes `PROGRESS.md`, `--json` the
+  numbers.
+- `decomp_index.json` (import_decomp.py) does not look in
+  `src_nonmatching/models`, which holds 60 main bodies; the script scans
+  every folder.
+- AGENTS.md: refresh `PROGRESS.md` with each acceptance commit. README,
+  CLAUDE.md and documentation/04 list the command.
+
+### Results (2026-12-20)
+
+| Stage | Done | Pace | Finish at this pace |
+| --- | --- | --- | --- |
+| 1 decomp | 1,088 / 1,704 (63.8%) | +2.5/day | 2027-08-26 |
+| 2 bridge | 101 / 124 (81.5%) | +5.7/day (the decomp adds +4.2/day) | 2026-12-24 for today's 124; 2027-01-05 keeping up |
+| 3 native | 110 / 1,704 (6.5%) | +5.6/day | 2027-10-03 |
+
+Stage 3's pace comes from stage 2: past the decomp's port bodies it needs
+native versions of the matched C, which nothing provides yet. Tool tests:
+`test_progress.py` (5).

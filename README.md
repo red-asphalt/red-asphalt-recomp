@@ -79,6 +79,8 @@ Controls page. `run.py --analog-steering off`, `--rumble off` and
 - [Documentation index](documentation/README.md)
 - [Current status](documentation/00-status.md)
 - [Modernization jobs](MODERNIZATION_JOBS.md), the backlog; details in [`jobs/`](jobs/)
+- [Reverse engineering progress](PROGRESS.md): decomp, bridge and native
+  coverage, with the pace and a projected finish
 - [Agent rules](AGENTS.md)
 
 ## Credits

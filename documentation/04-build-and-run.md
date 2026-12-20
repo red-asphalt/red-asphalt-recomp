@@ -136,6 +136,12 @@ framework pin.
   while their decomp source matches its pin; others are opt-in
   (`RA_NATIVE=<name>`). `RA_NATIVE=0` turns every port off. Tests:
   `python recomp/tests/tools/test_thunk_gen.py`.
+- Progress (RA74): `progress.py` prints how far the reverse engineering
+  is, in three stages (game functions with C in the decomp; the decomp's
+  port bodies accepted; game functions native by default), each with its
+  pace over the last 14 days (`--window`) and the finish date at that
+  pace, from the decomp's and this repository's git history; `--write`
+  also writes `PROGRESS.md`.
 - Controls (Modernized, RA23): a gamepad steers proportionally in races
   (presented to the game as its supported NeGcon), RT / LT are gas /
   brake, Up / Down drive on a keyboard, damage rumbles. `--analog-steering

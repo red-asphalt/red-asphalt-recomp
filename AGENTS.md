@@ -91,6 +91,8 @@ Every guest function runs in exactly one tier at a time:
      `resume_sites`.
   Then pin it with `thunk_gen.py accept NAME`. A body whose source changed
   in the checkout after it was pinned stays opt-in until it passes again.
+  With the acceptance commit, refresh `PROGRESS.md`
+  (`python recomp/tools/local/progress.py --write`, RA74).
 
 ## Game work
 
