@@ -2444,7 +2444,8 @@ kept, every forced resume came back (828,948), 0 declined.
 
 - The `0x800171F8` declines above, should `body_stops` show them again.
 - Which port owns `0x8001476C`, `0x8007E610` and `0x8007F964`: the
-  hand-written ports (now) or the accepted decomp bodies.
+  hand-written ports (now) or the accepted decomp bodies. (RA70: the
+  decomp bodies, the hand-written ports their fallback.)
 - New in the decomp since the wiring: race `0x8005F2B0`, `0x8006CF70`,
   `0x8008261C`, the reinstated `0x80061A78`, models `0x80014B98`,
   `0x800270B0` and more (report 106 of 129).
@@ -2539,6 +2540,7 @@ the sources unchanged since the checks (`thunk_gen.py check` current).
   it runs the original (framework), or the routes could stop writing
   during checks. (RA69: held off.)
 - Which port owns `0x8001476C`, `0x8007E610` and `0x8007F964` (RA65).
+  (RA70: the decomp bodies.)
 
 ## RA67 - The refusals the tool can lift (RA66 follow-up)
 
@@ -2702,6 +2704,54 @@ poll, and with checks on those come rarely.
 - Save-state, rewind and netplay polls sit beside the debug poll and are
   not held; a save state loaded inside a check would show as a divergence
   (none of the routes loads one).
+
+## RA70 - Decomp bodies own the functions hand-written ports also replace (RA65 follow-up)
+
+Status: Review (2026-12-19).
+
+Three accepted decomp bodies, main `0x8001476C` and race `0x8007E610`,
+`0x8007F964` (RA65), replace functions RA12's hand-written ports
+`SegPlaneIntersect`, `TrackSegNext` and `TrackSegFlags` already replaced.
+The hand-written ports are listed first in `ports.def` and the first
+registration of an address wins, so the bodies stayed off.
+
+Acceptance: one owner per function, chosen; the other kept or removed on
+purpose; checked.
+
+### Decision
+
+The decomp body owns the function; the hand-written port is its fallback.
+
+- The bodies are generated from the decomp's reviewed sources and pinned
+  to them (RA40): a source change turns the body off until it is checked
+  again. The hand-written ports name decomp files (`decomp/src/main/...`,
+  `decomp/src/race/...`) that no longer exist; the decomp keeps these
+  functions in `src_nonmatching/models` now.
+- Both are checked: the bodies in RA65 (every call), the hand-written
+  ports since RA12, and both again below.
+- Kept as fallback, the hand-written port takes the function whenever the
+  body is off: opt-in, not named in `RA_NATIVE`, or its source changed.
+  Its host oracle tests stay.
+
+### Change
+
+- `native_registry.c`: decomp bodies (a `decomp_source` under
+  `decomp/src_nonmatching/`) register first, then the hand-written ports;
+  a hand-written port of a function a body owns is logged as left off.
+  An option that wraps a function still registers before both (RA40).
+- `thunk_gen.py`: its note for such a body says the body owns the
+  function when on.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| defaults, the three hand-written ports' functions | the decomp bodies on, the hand-written ports off (every run below) |
+| only the three hand-written ports named, every call checked (DEMO0) | the hand-written ports on: 28,341 checked calls, all matched; DEMO0 in its digest |
+| defaults, sampled checks (scripted race, DEMO0..2, menus; RA69's runs) | 110 ports; the three bodies 112 / 16,584 / 59,608 calls, 36,390 checked of them, 0 diverged; DEMO0..2 in their recorded digests |
+| defaults, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | the three bodies 1,971 / 32,768 / 232,183 calls, the hand-written ports off; DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped, no body stops in all 14 runs; resume points 4,248 real resumes, all came back |
+
+Tool tests 102, host tests 5 / 5.
 
 ## RA14 - Impure port validation
 

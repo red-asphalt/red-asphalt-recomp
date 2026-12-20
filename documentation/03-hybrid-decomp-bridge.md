@@ -378,15 +378,16 @@ of the original's own-frame bytes (`psx_frame_record` at the call's `addiu`
 from `$sp`); menus `0x80066944` and main `0x80014400` wired that way,
 checked on every call and accepted. RA65: the decomp's 2026-12-16
 bodies (main `0x80017C08`, race `0x80083330`, `0x80083A84` and fourteen
-callee access models) wired, checked and accepted (three of them stay
-with the hand-written ports of the same functions, listed first); the runtime now has room
+callee access models) wired, checked and accepted (three of them replace
+functions hand-written ports also replace; since RA70 the bodies own
+them, the hand-written ports their fallback); the runtime now has room
 for 256 resume sites and 512 framework overrides, and `thunk_gen.py`
 refuses a list that would not fit (past the old 64, resume sites went
 without an override, silently). RA66: the decomp's bodies of B208 to
 B211 (race `0x8005F2B0`, `0x80061A78`, `0x8006CF70`, `0x8007F5B0`,
 `0x8008261C` and nine callee access models) wired, checked and accepted; a
 frame record may sit at `$sp` itself (`move rd, $sp`), and `thunk_gen.py`
-names a body that a hand-written port of the same function overrides.
+names a body whose function a hand-written port also replaces.
 RA67: the tool's own refusals lifted where the original allows it (an
 8-byte resume record header, a `printf` call's arguments from its format,
 `$v0` after `void` callees that set it on every path, `double` arguments,

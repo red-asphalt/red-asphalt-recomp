@@ -132,6 +132,14 @@ static void dropped_vblank(void)
     (void)ra_dbody_dropped_calls();
 }
 
+/* RA70: a body generated or hand-wired from the decomp's nonmatching
+ * sources (its decomp_source path), not a hand-written port. */
+static int is_decomp_body(const RANativePort *p)
+{
+    static const char k[] = "decomp/src_nonmatching/";
+    return strncmp(p->decomp_source, k, sizeof k - 1) == 0;
+}
+
 /* RA69: while a check runs the original with interrupts held, debug
  * commands wait: the runtime services them at its interrupt checks even
  * with interrupts off, and a test route's memory write landing there would
@@ -155,8 +163,14 @@ void ra_native_register_all(void)
     if (s_check_every) ra_diffcheck_init();
 
     int on = 0;
+    /* RA70: decomp bodies first, then the hand-written ports. A decomp body
+     * owns its function; a hand-written port of the same function (RA12's
+     * SegPlaneIntersect, TrackSegNext, TrackSegFlags) runs only when the
+     * body is off (opt-in, not named, or its source changed). */
+    for (int pass = 0; pass < 2; pass++)
     for (int i = 0; i < RA_PORT_COUNT; i++) {
         const RANativePort *p = &s_ports[i];
+        if (is_decomp_body(p) != (pass == 0)) continue;
         if (!selected(p, spec)) {
             if (source_changed(p))
                 ra_log("native port %s left off: its decomp source changed since it was accepted",
@@ -170,8 +184,8 @@ void ra_native_register_all(void)
         if (rc == FO_ERR_DUPLICATE) {
             /* RA40: an option registered first owns this function (the
              * catch-up option wraps Race_AiPace = DecompAiPace); it wins.
-             * RA65: so does an earlier port of the same function (a
-             * hand-written port listed before a decomp body). */
+             * RA65: so does a port of the same function registered
+             * earlier (RA70: a decomp body, before a hand-written port). */
             ra_log("native port %s (0x%08X) left off: an option or an earlier port owns that function",
                    p->name, (unsigned)p->address);
             continue;

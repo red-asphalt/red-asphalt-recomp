@@ -1438,9 +1438,9 @@ def _define(text, name):
 
 def shadowed(ports_text, results):
     """RA66: (body name, hand-written port name) for each wired body whose
-    function a port outside the generated region also replaces; that port
-    is listed first, so it keeps the function (the registry registers the
-    first port of an address and leaves the next off)."""
+    function a port outside the generated region also replaces. RA70: the
+    registry registers decomp bodies before hand-written ports, so the body
+    owns the function and the hand-written port runs only when it is off."""
     i, j = ports_text.find(BEGIN), ports_text.find(END)
     rest = ports_text[:i] + ports_text[j:] if i >= 0 and j >= 0 else ports_text
     hand = {int(m.group(1), 16) & 0x1FFFFFFF: m.group(2)
@@ -1573,8 +1573,8 @@ def generate(check):
     outputs = [(GEN_C, gen_c), (GEN_CMAKE, gen_cmake), (PORTS, new_ports), (CALLEES, new_callees)]
     capacity(gen_c, new_ports, new_callees)
     for name, hand in shadowed(ports_text, results):
-        print(f"thunk_gen: note: {name} replaces the function the hand-written port {hand} already does; "
-              f"{hand} is listed first and keeps it, so {name} runs only when {hand} is off")
+        print(f"thunk_gen: note: {name} replaces the function the hand-written port {hand} also does; "
+              f"{name} owns it when on, and {hand} runs when {name} is off")
     stale = [p for p, t in outputs if not p.exists() or p.read_text(encoding="utf-8") != t]
     if check:
         for p in stale:
