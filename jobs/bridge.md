@@ -2869,7 +2869,11 @@ Acceptance: a route that reaches them, or the reason it cannot.
   framework keeps them.)
 - `0x8006C994`'s point has a real resume but no forced one (rule 4 asks
   for a nonzero forced count; the call always switches).
-- `0x800195B4` / `0x80019698`: still no route.
+- `0x800195B4` / `0x80019698`: still no route. (2026-12-20: over the
+  menus route from boot the allocator `0x80019ADC` is called only from
+  `0x80019A68`, in the accepted `0x80019950`, and `0x80019FE0`: the game
+  gives every handle its block before these two see it. They stay
+  opt-in.)
 
 ## RA73 - Rewind waits for function overrides (RA69 follow-up)
 
@@ -2955,6 +2959,50 @@ refused as before.
 | codes route, DEMO0..2, scripted race, defaults | DEMO0..2 in their recorded digests; 0 declined, 0 dropped, no body stops |
 | pause route (race `0x80071280`), defaults / `RA_RESUME_FORCE=1` | 213 calls, 0 declined / 458 of 458 forced resumes at `0x800713A4` came back |
 | the same, the two bodies only, `RA_NATIVE_CHECK=1` / `RA_NATIVE_CHECK_FAULT=1` | 195 checked calls, all matched / 226 of 226 caught |
+
+## RA76 - A scalar local passed by address is a frame view (RA71 follow-up)
+
+Status: Review.
+
+RA71 found the accepted main `0x800171F8` declining on the path that
+calls `0x80067AC8(&off, ...)` (car flag `0x80000`): `off` is a C local of
+the body, a host object, so the thunk's `PSX_ADDR` argument stops. The
+original passes `$sp + 0x10`, a slot of its own frame. The decomp is not
+changed (it is read-only here); `thunk_gen.py` maps the local, as RA64
+does for local arrays.
+
+Acceptance: the path runs natively; every checked call matches.
+
+### Change
+
+- `thunk_gen.py`: a scalar local whose address a body passes to a callee
+  (RA71's `host_local_addrs`, now with the argument's position) becomes a
+  view of the original's frame slot when it is declared alone (`T x;`,
+  a known type), its size is not taken, its name is no member name, every
+  site of that callee sets the argument by one `addiu rt, $sp, offset`
+  with the same offset, the slot lies above the callees' home area in the
+  frame, and it shares no bytes with another view. In the build-time copy
+  the declaration goes and `#define x (*(T *)ra_dbody_host_ptr(
+  psx_frame_record(site, size, align)))` takes its place, so reads and
+  writes go to the frame and `&x` is the guest address. A local that
+  cannot be mapped keeps RA71's note, which now names why.
+- main `0x800171F8`: `off` is `$sp + 0x10` (`addiu $a0, $sp, 0x10` at
+  `0x800172A0`, the `jal`'s delay slot). No other body has such a local.
+- Tests: `test_local_scalar_address_becomes_frame_view`, and the RA71
+  test with positions and `local_scalar`.
+
+### Results
+
+The path is taken only in the scripted race with `RA_RESUME_FORCE=1`
+(forced resumes run the originals, with their own cycle costs, so the
+race goes differently); there RA71 saw 1,039 of 3,171 calls stop.
+
+| Run | Result |
+| --- | --- |
+| scripted race, `RA_RESUME_FORCE=1` | `0x800171F8` 3,191 calls, 0 declined, no body stops (before: 1,039 declined); 111,662 forced resumes, all came back |
+| the same, `RA_NATIVE_CHECK=50` | `0x800171F8` 1,470 calls, all checked, all matched; `0x80067AC8` recorded 271 times in checks, at least 262 of them from `0x800171F8`'s path (its other caller, race `0x80064584`, had 9 checked calls); all 391,833 checks matched |
+| the same, `RA_NATIVE_CHECK_FAULT=1` | caught on all 1,487 of `0x800171F8`'s checks (392,904 in all) |
+| DEMO0..2, scripted race, defaults | DEMO0..2 in their recorded digests; 0 declined, 0 dropped, no body stops |
 
 ## RA14 - Impure port validation
 

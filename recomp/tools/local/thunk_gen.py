@@ -316,7 +316,8 @@ class Body:
         """RA71: callee calls that pass the address of a scalar local of the
         body (`&name`): a host object, so the thunk cannot give the callee a
         guest address (PSX_ADDR argument stop) and the body declines whenever
-        it gets there. (name, local) pairs."""
+        it gets there. (name, local, argument index) triples; RA76 maps
+        such a local onto the original's frame slot (Analysis._scalars)."""
         m = re.search(r"\b" + re.escape(self.self_name or "") + r"\s*\([^()]*\)\s*\{", self.nm) \
             if self.self_name else None
         if m is None:
@@ -340,12 +341,21 @@ class Body:
                 cur.append(tk)
         found = []
         for name, args in self.callee_args():
-            for a in args:
+            for j, a in enumerate(args):
                 a = re.sub(r"^(?:\(\s*[\w\s\*]+\)\s*)+", "", a)
                 v = re.fullmatch(r"&\s*([A-Za-z_]\w*)", a)
-                if v and v.group(1) in scalars and (name, v.group(1)) not in found:
-                    found.append((name, v.group(1)))
+                if v and v.group(1) in scalars and (name, v.group(1), j) not in found:
+                    found.append((name, v.group(1), j))
         return found
+
+    def local_scalar(self, var):
+        """RA76: (type, size) of a scalar local the body declares alone
+        (`T name;`), or None."""
+        m = re.search(r"^[ \t]*((?:unsigned\s+|signed\s+)?\w+)[ \t]+" + re.escape(var) +
+                      r"\s*;[ \t]*$", self.nm, re.M)
+        if not m or m.group(1) not in ELEM_SIZE:
+            return None
+        return m.group(1), ELEM_SIZE[m.group(1)]
 
     def local_array(self, arr):
         """RA64: (element type, element size, count) of a local array the
@@ -376,13 +386,15 @@ def array_views(text, a):
     b = a.body
     defs = []
     for arr, typ, site, size, align in a.arrays:
+        one = arr in a.scalars                 # RA76: a scalar local, not an array
         d = re.compile(r"^[ \t]*" + re.escape(typ) + r"[ \t]+" + re.escape(arr) +
-                       r"\s*\[\s*\d+[uU]?\s*\]\s*;[ \t]*\n", re.M)
+                       (r"\s*;[ \t]*\n" if one else r"\s*\[\s*\d+[uU]?\s*\]\s*;[ \t]*\n"), re.M)
         if len(d.findall(text)) != 1:
             raise SystemExit(f"transform {b.path.name}: the declaration of `{arr}` changed since the analysis")
         text = d.sub("", text, count=1)
-        defs.append(f"#define {arr} (({typ} *)ra_dbody_host_ptr(psx_frame_record(0x{site:08X}u, "
-                    f"{size}u, {align}u)))   /* RA64 frame view */\n")
+        ptr = f"({typ} *)ra_dbody_host_ptr(psx_frame_record(0x{site:08X}u, {size}u, {align}u))"
+        defs.append(f"#define {arr} (*{ptr})   /* RA76 frame view */\n" if one else
+                    f"#define {arr} ({ptr})   /* RA64 frame view */\n")
     m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(b.self_name) + r"\s*\([^()]*\)\s*\{", text)
     i = m.start() + (1 if text[m.start()] == "\n" else 0)
     head = "void *ra_dbody_host_ptr(unsigned int guest);   /* RA64 */\n" + "".join(defs)
@@ -703,12 +715,9 @@ class Analysis:
                 # resumable body (_resumable below), or the body is refused.
                 s.hazard = P.thread_hazard(s.target)
         self.arrays = []           # RA64: (name, type, site, size, align) of frame views
+        self.scalars = set()       # RA76: the frame views that are scalar locals
         self._arrays(P, body)
-        for name, var in body.host_local_addrs():
-            at = ", ".join(f"0x{s.addr:08X}" for s in self.sites if s.target == body.target_of(name))
-            self.notes.append(f"{name}: passes &{var}, the address of the body's own C local (a host "
-                              f"object): the call stops (PSX_ADDR argument at {at or 'no jal'}) and the "
-                              f"body declines whenever it gets there")
+        self._scalars(P, body)
         self._frame_records(P, body)
         if self.errors:
             return
@@ -946,19 +955,7 @@ class Analysis:
                 why = "its name is also a member name (the view is a macro)"
             offs = set()
             if why is None:
-                for s in self.sites:
-                    if s.name != name:
-                        continue
-                    o = list(da.at_call(self.fl, s.k, 4 + j))
-                    i = self.ins[o[0][1]] if len(o) == 1 and o[0][0] == "def" else None
-                    if i is None or i.word >> 26 != 9 or (i.word >> 21) & 31 != 29 or \
-                            (i.word >> 16) & 31 != 4 + j:
-                        why = f"${da.REG[4 + j]} at 0x{s.addr:08X} is not one addiu from $sp"
-                        break
-                    off = (i.word & 0xFFFF) - (0x10000 if i.word & 0x8000 else 0)
-                    offs.add((off, i.addr))
-                if why is None and len({o for o, _ in offs}) != 1:
-                    why = "its sites pass different frame offsets"
+                offs, why = self._sp_arg(name, j)
             if why is None:
                 typ, es, n = dec
                 (off, site), size = min(offs), es * n
@@ -973,9 +970,73 @@ class Analysis:
                 seen[arr] = (off, size, site)
                 self.arrays.append((arr, typ, site, size, es))
         spans = sorted((o, o + s) for o, s, _ in seen.values())
+        self._spans = spans        # RA76: a scalar view may not share these bytes
         for (a0, a1), (b0, b1) in zip(spans, spans[1:]):
             if b0 < a1:
                 self.errors.append("two local arrays share frame bytes")
+
+    def _sp_arg(self, name, j):
+        """RA64: ({(offset, addiu address)}, None) when every site of callee
+        `name` sets argument j by one `addiu rt, $sp, offset` with the same
+        offset; (set(), why) otherwise."""
+        offs = set()
+        for s in self.sites:
+            if s.name != name:
+                continue
+            o = list(da.at_call(self.fl, s.k, 4 + j)) if j < 4 else []
+            i = self.ins[o[0][1]] if len(o) == 1 and o[0][0] == "def" else None
+            if i is None or i.word >> 26 != 9 or (i.word >> 21) & 31 != 29 or \
+                    (i.word >> 16) & 31 != 4 + j:
+                return set(), f"${da.REG[4 + j] if j < 4 else 'sp'} at 0x{s.addr:08X} is not one addiu from $sp"
+            off = (i.word & 0xFFFF) - (0x10000 if i.word & 0x8000 else 0)
+            offs.add((off, i.addr))
+        if not offs:
+            return set(), "no jal of the callee"
+        if len({o for o, _ in offs}) != 1:
+            return set(), "its sites pass different frame offsets"
+        return offs, None
+
+    def _scalars(self, P, body):
+        """RA76: a scalar local whose address the body passes to a callee
+        (`&off`) becomes a view of the original's own-frame slot, as RA64
+        does for arrays: the callee then gets the guest address the original
+        passes, where before the call stopped (RA71 PSX_ADDR argument) and
+        the body declined. A local that cannot be mapped keeps that stop,
+        reported as a note."""
+        taken = list(self._spans)
+        seen = {}
+        for name, var, j in body.host_local_addrs():
+            dec = body.local_scalar(var)
+            why = None
+            if dec is None:
+                why = "not declared alone as `T name;` with a known type"
+            elif re.search(r"\bsizeof\s*\(?\s*" + re.escape(var) + r"\b", body.nm):
+                why = "its size is taken"
+            elif re.search(r"(?:\.|->)\s*" + re.escape(var) + r"\b", strip_comments(body.path.read_text(
+                    encoding="utf-8", errors="replace"))):
+                why = "its name is also a member name (the view is a macro)"
+            if why is None:
+                offs, why = self._sp_arg(name, j)
+            if why is None:
+                typ, es = dec
+                off, site = min(offs)
+                if off < 0x10 or off + es > self.frame or off % es:
+                    why = f"$sp+{off:#x}, {es} bytes, is not in the frame above the home area"
+                elif var in seen and seen[var][0] != off:
+                    why = "passed at two frame offsets"
+                elif var not in seen and any(off < b and a < off + es for a, b in taken):
+                    why = "its slot shares bytes with another frame view"
+            if why is not None:
+                at = ", ".join(f"0x{s.addr:08X}" for s in self.sites if s.target == body.target_of(name))
+                self.notes.append(f"{name}: passes &{var}, the address of the body's own C local (a host "
+                                  f"object; no frame view: {why}): the call stops (PSX_ADDR argument at "
+                                  f"{at or 'no jal'}) and the body declines whenever it gets there")
+                continue
+            if var not in seen:
+                seen[var] = (off, site)
+                taken.append((off, off + es))
+                self.arrays.append((var, typ, site, es, es))
+                self.scalars.add(var)
 
     def _view_dead_at_resume(self, arr, names):
         """RA64: the resume record (written just before each resume call,

@@ -376,7 +376,10 @@ and race `0x80064584` are wired, checked on every call and accepted. RA64:
 a local array a body passes to a callee is, in the build-time copy, a view
 of the original's own-frame bytes (`psx_frame_record` at the call's `addiu`
 from `$sp`); menus `0x80066944` and main `0x80014400` wired that way,
-checked on every call and accepted. RA65: the decomp's 2026-12-16
+checked on every call and accepted. RA76: so is a scalar local declared
+alone (`T x;`) whose address the body passes (`&x`): main `0x800171F8`'s
+`off` is the original's `$sp + 0x10`, so its call of `0x80067AC8` gets
+the guest address the original passes instead of stopping. RA65: the decomp's 2026-12-16
 bodies (main `0x80017C08`, race `0x80083330`, `0x80083A84` and fourteen
 callee access models) wired, checked and accepted (three of them replace
 functions hand-written ports also replace; since RA70 the bodies own

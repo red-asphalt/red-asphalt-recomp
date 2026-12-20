@@ -6,7 +6,7 @@
 set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80011C98.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80015FC4.c"
-    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_800171F8.c"
+    "${RA_RESUME_DIR}/main_800171F8.c"
     "${RA_RESUME_DIR}/main_80017C08.c"
     "${RA_RESUME_DIR}/main_80019950.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_8001A59C.c"
@@ -105,6 +105,7 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_80083878.c"
     "${RA_RESUME_DIR}/race_80083CF4.c")
 set(RA_DECOMP_RESUME
+    "main/main_800171F8.c|main_800171F8"
     "main/main_80017C08.c|main_80017C08"
     "main/main_80019950.c|main_80019950"
     "main/main_8001FE40.c|main_8001FE40"
@@ -246,7 +247,7 @@ set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011C98=rad_main_80011C98;func_80011F80=rad_main_80011C98_func_80011F80;func_80013A20=rad_main_80011C98_func_80013A20")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80015FC4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80015FC4=rad_main_80015FC4")
-set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_800171F8.c"
+set_source_files_properties("${RA_RESUME_DIR}/main_800171F8.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800171F8=rad_main_800171F8;func_80067AC8=rad_main_800171F8_func_80067AC8;func_8001B424=rad_main_800171F8_func_8001B424")
 set_source_files_properties("${RA_RESUME_DIR}/main_80017C08.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017C08=rad_main_80017C08;func_8002409C=rad_main_80017C08_func_8002409C;func_800240DC=rad_main_80017C08_func_800240DC;func_80019950_guest=rad_main_80017C08_func_80019950_guest;func_8001B444_guest=rad_main_80017C08_func_8001B444_guest;func_8001294C_guest=rad_main_80017C08_func_8001294C_guest;func_8001B444_guest__c0=rad_main_80017C08_func_8001B444_guest__c0;func_8001B444_guest__c1=rad_main_80017C08_func_8001B444_guest__c1;func_8001B444_guest__c2=rad_main_80017C08_func_8001B444_guest__c2;func_8001B444_guest__c3=rad_main_80017C08_func_8001B444_guest__c3;func_8001B444_guest__c4=rad_main_80017C08_func_8001B444_guest__c4;func_8001B444_guest__c5=rad_main_80017C08_func_8001B444_guest__c5;func_8001B444_guest__c6=rad_main_80017C08_func_8001B444_guest__c6;func_8001B444_guest__c7=rad_main_80017C08_func_8001B444_guest__c7;func_8001B444_guest__c8=rad_main_80017C08_func_8001B444_guest__c8")

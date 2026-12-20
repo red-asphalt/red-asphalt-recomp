@@ -269,7 +269,8 @@ at the call's `jal`, with the callee as its address; the body's own
 `PSX_ADDR` conversions still have no site. `thunk_gen.py` also notes,
 when it writes or checks, a body that passes the address of one of its own
 C locals (`&x`) to a callee: a host object, so every call that gets there
-declines.
+declines. Since RA76 such a local is a frame view when it can be (see
+`03-hybrid-decomp-bridge.md`), and the note names why when it cannot.
 
 RA43: a thread switch can also happen while a check records the original
 (its callees run for real). The long jump skips the checker's own

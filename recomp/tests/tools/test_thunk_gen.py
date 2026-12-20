@@ -744,7 +744,13 @@ class CSide(unittest.TestCase):
                       "    unsigned short d[3];\n    psx_u32 *p;\n"
                       "    func_80020000(&off, (void *)&k);\n    func_80020000(p, d);\n"
                       "    func_80020000(&g, x);\n}\n#endif\n")
-        self.assertEqual(b.host_local_addrs(), [("func_80020000", "off"), ("func_80020000", "k")])
+        self.assertEqual(b.host_local_addrs(), [("func_80020000", "off", 0), ("func_80020000", "k", 1)])
+        # RA76: declared alone (`T name;`) or not
+        self.assertIsNone(b.local_scalar("off"))
+        b = self.body("#ifdef NON_MATCHING\n#include \"psx_mem.h\"\nvoid func_80020000(void *a);\n"
+                      "void func_80010300(psx_u32 x)\n{\n    unsigned short off;\n"
+                      "    func_80020000(&off);\n}\n#endif\n")
+        self.assertEqual(b.local_scalar("off"), ("unsigned short", 2))
 
     def test_c_call_anchors_and_literals(self):
         # RA48: an access before the call on every path bounds its jal from
@@ -1022,6 +1028,23 @@ class Decomp(unittest.TestCase):
         self.assertIn("#define stamp ((unsigned char *)ra_dbody_host_ptr(psx_frame_record(0x80066950u, 8u, 1u)))",
                       text)
         self.assertTrue(text.rstrip().endswith("#undef stamp"))
+
+    def test_local_scalar_address_becomes_frame_view(self):
+        # RA76: main 0x800171F8 passes &off to 0x80067AC8; the original
+        # passes $sp+0x10 (`addiu $a0, $sp, 0x10` at 0x800172A0, the jal's
+        # delay slot), so `off` is a view of that slot and the call no
+        # longer stops (RA71 note gone)
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "main" / "main_800171F8.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual(a.arrays, [("off", "short", 0x800172A0, 2, 2)])
+        self.assertEqual(a.scalars, {"off"})
+        self.assertEqual(a.notes, [])
+        text = tg.array_views(tg.strip_comments(a.body.path.read_text(encoding="utf-8")), a)
+        self.assertNotIn("short off;", text)
+        self.assertIn("#define off (*(short *)ra_dbody_host_ptr(psx_frame_record(0x800172A0u, 2u, 2u)))", text)
+        self.assertIn("func_80067AC8(&off, ", text)
+        self.assertTrue(text.rstrip().endswith("#undef off"))
+        self.assertTrue(tg.transformed(a))
 
     def test_frame_record_at_sp(self):
         # RA66: race 0x8005F2B0 keeps order[20] at $sp+0 (`move $a2, $sp` at
