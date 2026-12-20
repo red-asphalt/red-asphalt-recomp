@@ -2865,7 +2865,8 @@ Acceptance: a route that reaches them, or the reason it cannot.
 - Menus `0x800710F0`'s resume point at `0x80071280`: the function
   override table keeps one entry per address. Either the framework keeps
   several guarded entries per address, or `thunk_gen.py` refuses a resume
-  point whose return address is another port's address.
+  point whose return address is another port's address. (RA75: the
+  framework keeps them.)
 - `0x8006C994`'s point has a real resume but no forced one (rule 4 asks
   for a nonzero forced count; the call always switches).
 - `0x800195B4` / `0x80019698`: still no route.
@@ -2910,6 +2911,50 @@ guest call, has host frames on the stack.
 
 There is no live run without the gate: the unit test is its negative
 control.
+
+## RA75 - Overlays' overrides share an address (RA72 follow-up)
+
+Status: Review.
+
+RA72 found menus `0x800710F0`'s resume point at `0x80071280` never
+consulted: race `0x80071280` (`DecompRace80071280`) is a port at the same
+address in the RACE overlay, the function override table kept one entry
+per address, and the first registration won.
+
+Acceptance: both register; in MENUS the resume override takes the forced
+resumes at `0x80071280`, in RACE the port runs and checks as before.
+
+### Change
+
+- Framework (`red-asphalt-framework.patch`, `func_override.c`): a guarded
+  entry may join others at its address when no resident bytes satisfy
+  both guards (they differ in a word both check). The hook checks every
+  entry at the address and runs the one whose guard matches; each entry
+  counts its own guard misses, as if alone. Guards that could both match,
+  and an unguarded entry next to any other, are still `FO_ERR_DUPLICATE`
+  (so RA40's options and RA70's hand-written fallbacks, which guard the
+  same bytes as their port, are refused as before). The common path (no
+  entry at the address) is unchanged: one probe of the hash index.
+- The framework's `func_override_test` gets a case: two overlays' entries
+  and a third differing only in word 1 at one address, each run when its
+  bytes are resident, nothing when none are, the same guard, a prefix
+  guard and an unguarded entry refused, and the miss counts.
+
+Among the 196 registrations (116 ports, 80 resume sites) one address is
+newly shared: this pair. The other three shared addresses (RA70's
+`0x8001476C`, `0x8007E610`, `0x8007F964`) guard the same bytes and are
+refused as before.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `func_override_test` (built standalone with MinGW GCC) | passes; with the old `func_override.c` it fails 7 checks of the new case |
+| codes route, defaults plus the three opt-in bodies, `RA_RESUME_FORCE=1` | `0x80071280`: 589 forced, 589 resumed (before: 1,224 forced, 0 resumed); all 22,693 forced resumes came back (before: 24,896 of 26,120), 0 declined (before: 2,447) |
+| codes route and menus route, defaults, `RA_RESUME_FORCE=1` | codes 23,163 / 23,163 resumed; menus 133,169 / 133,169; 0 declined, 0 dropped, no body stops |
+| codes route, DEMO0..2, scripted race, defaults | DEMO0..2 in their recorded digests; 0 declined, 0 dropped, no body stops |
+| pause route (race `0x80071280`), defaults / `RA_RESUME_FORCE=1` | 213 calls, 0 declined / 458 of 458 forced resumes at `0x800713A4` came back |
+| the same, the two bodies only, `RA_NATIVE_CHECK=1` / `RA_NATIVE_CHECK_FAULT=1` | 195 checked calls, all matched / 226 of 226 caught |
 
 ## RA14 - Impure port validation
 
