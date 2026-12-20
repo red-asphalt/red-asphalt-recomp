@@ -201,6 +201,16 @@ static void escape_check(void)
 }
 
 int ra_callrec_recording(void) { escape_check(); return s_mode == MODE_RECORD; }
+
+/* RA69: the original's own code is running with interrupts held (not a
+ * callee in flight, which runs with the game's interrupts and is recorded
+ * with whatever it changes). After a thread switch the window is open until
+ * the recorder takes the original back (s_run_escape moves with it). */
+int ra_callrec_holding(void)
+{
+    return s_mode == MODE_RECORD && s_hold && s_pend < 0 &&
+           g_sched_escape_seq == s_run_escape;
+}
 int ra_callrec_replaying(void) { return s_mode == MODE_REPLAY; }
 
 /* ---- record ------------------------------------------------------------ */

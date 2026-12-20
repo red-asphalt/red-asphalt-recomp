@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "cpu_state.h"
+#include "debug_server.h"
 #include "func_override.h"
 #include "mod_plugins.h"
 #include "psx_cycles.h"
@@ -131,6 +132,19 @@ static void dropped_vblank(void)
     (void)ra_dbody_dropped_calls();
 }
 
+/* RA69: while a check runs the original with interrupts held, debug
+ * commands wait: the runtime services them at its interrupt checks even
+ * with interrupts off, and a test route's memory write landing there would
+ * reach the original's side of the comparison only. */
+static uint64_t s_debug_held;
+
+static int ra_check_holding(void)
+{
+    if (!ra_diffcheck_holding() && !ra_callrec_holding()) return 0;
+    s_debug_held++;
+    return 1;
+}
+
 void ra_native_register_all(void)
 {
     const char *spec = getenv("RA_NATIVE");
@@ -175,6 +189,11 @@ void ra_native_register_all(void)
          * RA_PORT_CALLS port's ra_call is a plain guest call. */
         ra_callrec_init();
         ra_callrec_register_callees(port_registered);
+        /* RA_NATIVE_CHECK_HOLD=0: commands may land inside a check (the
+         * negative control for the hold). */
+        const char *hold = getenv("RA_NATIVE_CHECK_HOLD");
+        if (!hold || atoi(hold) != 0) debug_server_set_hold(ra_check_holding);
+        else ra_log("diffcheck: debug commands not held during checks (RA_NATIVE_CHECK_HOLD=0)");
     }
     ra_resume_register(port_registered);
     psx_mod_register_command("ra_native", stats_command);
@@ -213,8 +232,9 @@ void ra_native_write_report(void)
     if (!path || !*path) path = "ra_native_report.json";
     FILE *f = fopen(path, "w");
     if (!f) return;
-    fprintf(f, "{\n \"schema\": \"red-asphalt native ports v1\",\n \"check_every\": %u,\n \"ports\": [\n",
-            (unsigned)s_check_every);
+    fprintf(f, "{\n \"schema\": \"red-asphalt native ports v1\",\n \"check_every\": %u,\n"
+               " \"debug_held\": %" PRIu64 ",\n \"ports\": [\n",
+            (unsigned)s_check_every, s_debug_held);
     for (int i = 0; i < RA_PORT_COUNT; i++) {
         const RANativePort *p = &s_ports[i];
         const RANativeStats *s = &s_stats[i];

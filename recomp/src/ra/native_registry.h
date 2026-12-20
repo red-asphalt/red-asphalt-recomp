@@ -126,6 +126,7 @@ extern int g_ra_divergence_count;
 /* diffcheck.c */
 int  ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu);
 void ra_diffcheck_init(void);
+int  ra_diffcheck_holding(void);
 RADivergence *ra_divergence_new(const RANativePort *port, const RANativeStats *st,
                                 const struct CPUState *before);
 /* RA41: hardware interrupts the runtime has delivered so far (monotonic). */
@@ -156,6 +157,7 @@ void ra_callrec_register_callees(int (*is_port)(uint32_t addr));
 int  ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState *cpu);
 int  ra_callrec_recording(void);
 int  ra_callrec_replaying(void);
+int  ra_callrec_holding(void);
 int  ra_callrec_callee(struct CPUState *cpu, uint32_t target);
 void ra_callrec_write_report(FILE *f);
 /* For RA_PORT_CALLS ports: call guest function `target` with the arguments

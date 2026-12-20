@@ -123,7 +123,8 @@ sequenceDiagram
   checker sees it, exercising the boundary compare;
   `RA_NATIVE_CHECK_FAULT=3` changes a RAM byte (`0x80001000`) before the
   last call of a check that makes two or more, exercising the rebuilt RAM
-  at a later call.
+  at a later call. `RA_NATIVE_CHECK_HOLD=0` lets debug commands run inside
+  a check (RA69).
 - The report adds per port `calls_recorded`, `check_skipped` and
   `original_cycles.self_avg` (the original's cycles minus its callees':
   the port's credit), and a `callees` list: recorded calls, and for each
@@ -204,6 +205,13 @@ Two things the checker sees that a hand-written port would avoid:
   `0x8004E844` and the callback state at `0x80099BB0` and
   `0x8009BE48..`). Since RA42 record / replay holds interrupts off too
   (above).
+- RA69: debug commands. The runtime services debug-server commands at its
+  interrupt checks even while interrupts are held, so a test route's
+  memory write could land inside the original's run (RA66 saw one). Check
+  runs now hold commands off while the original's own code runs with
+  interrupts held (`debug_server_set_hold`); they wait for a later poll,
+  counted as `debug_held` in the report. `RA_NATIVE_CHECK_HOLD=0` is the
+  negative control. Save-state, rewind and netplay polls are not held.
 - RA42: device writes. The runtime moves a CD-ROM transfer into RAM one
   word per guest cycle (MDEC output in jobs), so a transfer in progress
   writes RAM during the original's cycles, and the port, which takes none,

@@ -169,6 +169,25 @@ index 87ec5e19e5d63f410f8f596067c022acdd87bd09..28773d827801c667f0659d16aaa2ca38
  } CDROMDebugState;
  
  typedef struct CDROMSectorDebugState {
+diff --git a/runtime/include/debug_server.h b/runtime/include/debug_server.h
+index 91b933d608f121b529cb8aff6c88acdc5429b4c4..445d987e86711ea48237a548d6638e6e9661da4a 100644
+--- a/runtime/include/debug_server.h
++++ b/runtime/include/debug_server.h
+@@ -105,6 +105,14 @@ void debug_server_get_status(int *listening, int *port, int *error);
+  * Call once per vblank. */
+ void debug_server_poll(void);
+ 
++/* Hold commands off while a game needs guest memory to itself: held() is
++ * asked at every poll, and while it returns nonzero the commands wait for a
++ * later poll (the watchdog heartbeat still runs). A game's differential check
++ * uses it: the runtime polls at interrupt checks even with interrupts held,
++ * and a command's memory write inside the check would reach only one side of
++ * the comparison. NULL clears it. */
++void debug_server_set_hold(int (*held)(void));
++
+ /* FMV quiet mode suppresses high-frequency trace rings while MDEC video is
+  * active. The TCP command pump stays live; expensive per-dispatch/per-frame
+  * recording backs off so debug builds can still play FMVs at speed. */
 diff --git a/runtime/include/duckstation_texture_pack.h b/runtime/include/duckstation_texture_pack.h
 index d0569139bfd4618ae1e9ef7691f33d1c137cf595..f9a9c5bb55d9c5827099cd198a29f25dd5a2a73e 100644
 --- a/runtime/include/duckstation_texture_pack.h
@@ -474,10 +493,18 @@ index 921b6e01947e26289aa2b69188ece9c7e715c060..16f27c108b0c4a2fb3fa85a86f45d801
  
  uint64_t cdrom_debug_get_trace(const CDROMTraceEntry** out_entries) {
 diff --git a/runtime/src/debug_server.c b/runtime/src/debug_server.c
-index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd78df9a05 100644
+index 45ed18ad069cef752772975ccc94630c5fda33ce..ed2192da5bd328bc69ebbca55f708b451c485a54 100644
 --- a/runtime/src/debug_server.c
 +++ b/runtime/src/debug_server.c
-@@ -6375,6 +6375,8 @@ static void handle_cdrom_state(int id, const char *json)
+@@ -179,6 +179,7 @@ static int io_is_running(void *ctx) { (void)ctx; return SDL_AtomicGet(&s_io_runn
+ static void io_set_running(int on) { SDL_AtomicSet(&s_io_running, on); }
+ #endif
+ static int    s_in_command = 0;            /* 1 while emu runs process_command  */
++static int  (*s_hold_fn)(void) = NULL;     /* debug_server_set_hold */
+ static int    io_thread_main(void *arg);   /* defined near debug_server_poll    */
+ static volatile int s_fmv_quiet = 0;
+ 
+@@ -6375,6 +6376,8 @@ static void handle_cdrom_state(int id, const char *json)
               "\"pending\":{\"cmd\":\"0x%02X\",\"active\":%d,\"delay\":%d,\"phase\":%d},"
               "\"last_sector\":{\"lba\":%d,\"size\":%d,\"frame\":%u,"
               "\"mode\":\"0x%02X\",\"have_raw\":%u},"
@@ -486,7 +513,7 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd
               "\"i_stat\":\"0x%08X\"}",
               id, (unsigned long long)s.seq, s.has_disc,
               s.index_reg, s.stat_reg, s.request_reg, s.irq_enable, s.irq_flag,
-@@ -6398,6 +6400,9 @@ static void handle_cdrom_state(int id, const char *json)
+@@ -6398,6 +6401,9 @@ static void handle_cdrom_state(int id, const char *json)
               s.pending_phase,
               s.last_sector_lba, s.last_sector_size, s.last_sector_frame,
               s.last_sector_mode, s.last_sector_have_raw,
@@ -496,7 +523,7 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd
               s.i_stat);
  }
  
-@@ -10925,16 +10930,12 @@ static void handle_hd_textures(int id, const char *json)
+@@ -10925,16 +10931,12 @@ static void handle_hd_textures(int id, const char *json)
              send_err(id, "no texture pack is configured; enable the mod and click Play"); return;
          }
          char error[512] = "";
@@ -519,7 +546,7 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd
          }
          gpu_hd_textures_get_diag(&info);
      }
-@@ -10954,6 +10955,8 @@ static void handle_hd_textures(int id, const char *json)
+@@ -10954,6 +10956,8 @@ static void handle_hd_textures(int id, const char *json)
               "\"composition_hits\":%llu,\"composition_builds\":%llu,\"composition_pixels\":%llu,"
               "\"gl_uploads\":%llu,\"gl_evictions\":%llu,"
               "\"decoded_images\":%llu,\"decode_evictions\":%llu,\"decoded_bytes\":%llu,"
@@ -528,7 +555,7 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd
               "\"diagnostic\":\"%s\"}",
               id, root_json, info.active ? "true" : "false",
               info.replacements ? "true" : "false", info.dump ? "true" : "false", info.format,
-@@ -10969,7 +10972,11 @@ static void handle_hd_textures(int id, const char *json)
+@@ -10969,7 +10973,11 @@ static void handle_hd_textures(int id, const char *json)
               (unsigned long long)info.composition_pixels,
               (unsigned long long)info.gl_uploads, (unsigned long long)info.gl_evictions,
               (unsigned long long)info.decoded_images, (unsigned long long)info.decode_evictions,
@@ -541,6 +568,22 @@ index 45ed18ad069cef752772975ccc94630c5fda33ce..3a9ff35364d4614408340b24348be7cd
  }
  
  /* Dynamic internal resolution ([video] dynamic_resolution; docs/TCP_COMMANDS.md).
+@@ -17936,9 +17944,15 @@ void debug_server_poll(void)
+     starvation_watchdog_heartbeat();
+ 
+     if (!s_owner_mailbox || s_in_command) return;
++    if (s_hold_fn && s_hold_fn()) return;
+     (void)rd_owner_mailbox_poll(s_owner_mailbox, execute_owner_request, NULL);
+ }
+ 
++void debug_server_set_hold(int (*held)(void))
++{
++    s_hold_fn = held;
++}
++
+ void debug_server_record_frame(void)
+ {
+     if (s_fmv_quiet) {
 diff --git a/runtime/src/duckstation_texture_pack.cpp b/runtime/src/duckstation_texture_pack.cpp
 index 246f9ede0c8a7299e33302449b95f51d987dee95..e7c8a87bb7226fd242e44d7dcfe6d1502faa7b6d 100644
 --- a/runtime/src/duckstation_texture_pack.cpp

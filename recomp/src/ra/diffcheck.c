@@ -117,6 +117,13 @@ int ra_interrupt_memory(uint32_t addr)
 
 static const int k_strict_regs[] = { 2, 16, 17, 18, 19, 20, 21, 22, 23, 28, 29, 30, 31 };
 
+/* RA69: nonzero while the original runs inside a check (see
+ * ra_check_holding in native_registry.c). A pure port's original makes no
+ * calls, so it cannot switch threads out of the window. */
+static int s_window;
+
+int ra_diffcheck_holding(void) { return s_window; }
+
 void ra_diffcheck_init(void)
 {
     if (!s_ram_before) s_ram_before = (uint8_t *)malloc(RA_RAM_SIZE);
@@ -244,7 +251,9 @@ int ra_diffcheck_run(const RANativePort *port, RANativeStats *st, struct CPUStat
     const uint64_t irq0 = ra_irqs_taken();
     RADmaMark dma0;
     ra_dma_mark(&dma0);
+    s_window = 1;
     func_override_call_original(cpu);
+    s_window = 0;
     const uint32_t irqs = (uint32_t)(ra_irqs_taken() - irq0);
     const uint32_t dma = ra_dma_moved(&dma0);
     /* RA42: a DMA transfer in progress (CD-ROM sectors arrive one word per

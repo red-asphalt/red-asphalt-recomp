@@ -2537,7 +2537,7 @@ the sources unchanged since the checks (`thunk_gen.py check` current).
 - Checked runs that write guest memory over the debug server can see such
   a write inside a check; the checker could hold debug commands off while
   it runs the original (framework), or the routes could stop writing
-  during checks.
+  during checks. (RA69: held off.)
 - Which port owns `0x8001476C`, `0x8007E610` and `0x8007F964` (RA65).
 
 ## RA67 - The refusals the tool can lift (RA66 follow-up)
@@ -2648,6 +2648,60 @@ the eighteen. A declined call runs the original.
 - No route reaches the three resume sites above.
 - RA65's `0x800171F8` declines (above): `PSX_ADDR` stops should name
   their site, so the next one can be traced.
+
+## RA69 - Debug commands held off during a check (RA66 follow-up)
+
+Status: Review (2026-12-19).
+
+RA66's sampled checks saw one divergence that was the test route's own
+memory write: the runtime services debug-server commands at its
+interrupt checks even while the checker holds interrupts off (RA41), so a
+write can land while the original runs, on that side of the comparison
+only.
+
+Acceptance: no debug command runs while a check runs the original; the
+checker still catches a wrong port; a route's commands are still served.
+
+### Change
+
+- Framework (`red-asphalt-framework.patch`): `debug_server_set_hold(held)`.
+  `debug_server_poll` asks `held()` after its watchdog heartbeat and, while
+  it returns nonzero, leaves the commands for a later poll. NULL clears it.
+- `diffcheck.c`: a pure check's window is the call of the original
+  (`ra_diffcheck_holding`). A pure port's original makes no calls, so it
+  cannot switch threads out of it.
+- `callrec.c`: record / replay's window is the original's own code with
+  interrupts held, not a callee in flight (that one runs with the game's
+  interrupts and is recorded with what it changes), and not after a
+  thread switch the recorder has not taken back (`ra_callrec_holding`).
+- `native_registry.c`: check runs set the hold to either window and
+  count held polls (`debug_held` in the native report).
+  `RA_NATIVE_CHECK_HOLD=0` leaves it off (the negative control). Normal
+  play sets no hold.
+
+### Results
+
+A stress route (scratch `stress_hold.py`): boot, the original DEMO0 race,
+then for 600 s a changing word written to `0x8000FFF0` (kernel RAM the
+game does not use: read back before each write, never changed by the
+game) as fast as the server answers; every default port checked on its
+first 4,096 calls and every tenth after.
+
+| Run | Result |
+| --- | --- |
+| hold on | 4,345 writes; 1,057,172 checks, all matched; 297 polls held |
+| `RA_NATIVE_CHECK_HOLD=0` | 4,424 writes; 1,068,635 checks, 28 diverged, every one at `0x8000FFF0` (`irqs` 0), in 17 ports |
+| `RA_NATIVE_CHECK_FAULT=1`, sampled checks of the defaults (DEMO0) | every checked call diverged (caught): 294,081; 91 polls held |
+| sampled checks of the defaults, first 4,096 calls of each port then every 50th (scripted race, DEMO0..2, menus) | 2,900,778 checks, 0 diverged; 816 polls held (411 on the menus route, whose short races write the player car's `+0x1D` over the debug server, the RA66 divergence); every route finished; DEMO0..2 in their recorded digests |
+
+The writes come at about seven a second: a command waits for the next
+poll, and with checks on those come rarely.
+
+### Open
+
+- Save-state, rewind and netplay polls sit beside the debug poll and are
+  not held; a save state loaded inside a check would show as a divergence
+  (none of the routes loads one).
 
 ## RA14 - Impure port validation
 
