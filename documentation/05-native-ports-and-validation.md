@@ -211,7 +211,10 @@ Two things the checker sees that a hand-written port would avoid:
   runs now hold commands off while the original's own code runs with
   interrupts held (`debug_server_set_hold`); they wait for a later poll,
   counted as `debug_held` in the report. `RA_NATIVE_CHECK_HOLD=0` is the
-  negative control. Save-state, rewind and netplay polls are not held.
+  negative control. Save states already wait while any function override
+  runs (`savestate_poll`), so through every check and every port's guest
+  call; RA73 makes Rewind capture and load wait the same way. Netplay
+  rollback is a stub in this framework.
 - RA42: device writes. The runtime moves a CD-ROM transfer into RAM one
   word per guest cycle (MDEC output in jobs), so a transfer in progress
   writes RAM during the original's cycles, and the port, which takes none,
@@ -260,7 +263,13 @@ dropped calls) after any change to generated ports.
 RA65: a decline (a stop before the body's first guest call, rolled
 back) is listed in the report's `body_stops` by site and kind, with the
 last address and a count; the stderr message is not captured by the run
-scripts.
+scripts. RA71: a host pointer outside guest memory given to a callee
+(a thunk's argument, `ra_psx_guest_of`) is listed as `PSX_ADDR argument`
+at the call's `jal`, with the callee as its address; the body's own
+`PSX_ADDR` conversions still have no site. `thunk_gen.py` also notes,
+when it writes or checks, a body that passes the address of one of its own
+C locals (`&x`) to a callee: a host object, so every call that gets there
+declines.
 
 RA43: a thread switch can also happen while a check records the original
 (its callees run for real). The long jump skips the checker's own

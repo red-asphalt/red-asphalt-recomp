@@ -1482,6 +1482,29 @@ index 376451aed45c48a5e6c3de91bde648816c60cb06..f32a4896291a51eb411841892b784e92
      .render_wide_display           = vkb_render_wide_display,
      .display_mode_changed          = depth24_upload_policy,
  };
+diff --git a/runtime/src/psx_rewind.c b/runtime/src/psx_rewind.c
+index 14761c98fd43bbc49e02324c2d0dc17b7a47fc00..05ee6a68e56a39485ca873310a7fdc516eff5a7e 100644
+--- a/runtime/src/psx_rewind.c
++++ b/runtime/src/psx_rewind.c
+@@ -5,6 +5,7 @@
+ #include "boot_state.h"
+ #include "capture_ring.h"
+ #include "cdrom.h"
++#include "func_override.h"
+ #include "gpu.h"
+ #include "gpu_hd_textures.h"
+ #include "host_keymap.h"
+@@ -666,6 +667,10 @@ void psx_rewind_poll(CPUState *cpu, uint32_t resume_pc)
+     /* Keep capture/load requests staged until projected title callbacks have
+      * unwound; a guest PC cannot recreate their host C stacks. */
+     if (!psx_mod_snapshot_ready()) return;
++    /* Likewise while a function override runs (as savestate_poll): a native
++     * function's guest call, or a checker running the original, has host
++     * frames that a captured or loaded guest PC cannot recreate. */
++    if (func_override_active()) return;
+     if (s_load_pending) {
+         /* Restoring a PC cannot resume a live host callback/adapter stack.
+          * Capture already uses this gate; loads must wait for it too, before
 diff --git a/runtime/src/traps.c b/runtime/src/traps.c
 index 6a0afd8482f59ae5aa850a327173a27c366ce281..eef86ed27493dd9fd6155b0e8281af7614511591 100644
 --- a/runtime/src/traps.c
@@ -1764,6 +1787,47 @@ index 3ad9a6a35a98728885bb885a967e1484c5efdd91..82603666e4115660e0d83ab806f2a2cb
  
      if (g_fail) {
          printf("func_override: FAILURES\n");
+diff --git a/runtime/tests/test_rewind_load_context.c b/runtime/tests/test_rewind_load_context.c
+index fe8ae18411184d8f1d1a8a0882c59d71f4094249..faea180b78e6cdc8a47dd75999cb5fe4bfdd8e22 100644
+--- a/runtime/tests/test_rewind_load_context.c
++++ b/runtime/tests/test_rewind_load_context.c
+@@ -10,7 +10,7 @@
+ #include <assert.h>
+ 
+ static CPUState machine;
+-static int function_entry_active, provider_ready = 1, capture_fails;
++static int function_entry_active, provider_ready = 1, capture_fails, override_active;
+ static int capture_calls, load_attempts, quiet_rollbacks, observations;
+ static int frontend_restores, cycle_restores, gpu_present_resets, cd_restores, resumes;
+ static uint32_t hd_live;
+@@ -22,6 +22,7 @@ int g_ls_suppress_record;
+ 
+ int psx_mod_function_entry_active(void) { return function_entry_active; }
+ int psx_mod_snapshot_ready(void) { return provider_ready; }
++int func_override_active(void) { return override_active; }
+ int psx_netplay_active(void) { return 0; }
+ int psx_hle_scheduler_enabled(void) { return 1; }
+ int psx_is_dispatchable(uint32_t pc) { return pc == 0x80025070u || pc == 0x80025074u; }
+@@ -102,11 +103,19 @@ int main(void) {
+     s_enabled=1; /* Ignore the runner's optional rewind environment setting. */
+     psx_rewind_configure(123,0x801b0000u);
+     assert(psx_rewind_enabled());
++    /* No capture while a function override runs (its host frames). */
++    override_active=1; machine.pc=0x80025070u; s_frame=5; s_capture_due=1;
++    psx_rewind_poll(&machine,machine.pc);
++    assert(s_capture_due && !capture_calls && !s_count);
++    override_active=0; s_capture_due=0;
+     capture(10,101); capture(20,202);
+     assert(s_hd_bytes==16);
+     choose_first(); machine.pc=0x80025074u; machine.gpr[4]=303;
+     /* The title is ready, but a registered native callback is still live. */
+     function_entry_active=1; assert_deferred(); function_entry_active=0;
++    /* Nor while a function override runs: a native function's guest call or
++     * a checker running the original. */
++    override_active=1; assert_deferred(); override_active=0;
+     /* Both layers of a nested non-resumable adapter must unwind. */
+     psx_snapshot_host_call_begin(); psx_snapshot_host_call_begin(); assert_deferred();
+     psx_snapshot_host_call_end(); assert_deferred(); psx_snapshot_host_call_end();
 diff --git a/runtime/tests/test_ws_reveal_edge.c b/runtime/tests/test_ws_reveal_edge.c
 index b265e5cf212c376265933ce4b4554e75bce34703..6523bda8bae31f91c132cabff68b38e7fcfba43f 100644
 --- a/runtime/tests/test_ws_reveal_edge.c

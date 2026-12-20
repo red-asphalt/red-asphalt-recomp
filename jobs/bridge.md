@@ -2647,9 +2647,11 @@ the eighteen. A declined call runs the original.
 
 ### Open
 
-- No route reaches the three resume sites above.
+- No route reaches the three resume sites above. (RA72: `0x8006C994`'s,
+  with the title's movie player code; the other two still not.)
 - RA65's `0x800171F8` declines (above): `PSX_ADDR` stops should name
-  their site, so the next one can be traced.
+  their site, so the next one can be traced. (RA71: `&off` at
+  `0x8001729C`.)
 
 ## RA69 - Debug commands held off during a check (RA66 follow-up)
 
@@ -2703,7 +2705,8 @@ poll, and with checks on those come rarely.
 
 - Save-state, rewind and netplay polls sit beside the debug poll and are
   not held; a save state loaded inside a check would show as a divergence
-  (none of the routes loads one).
+  (none of the routes loads one). (RA73: save states already wait for an
+  override to finish; Rewind does now too; netplay rollback is a stub.)
 
 ## RA70 - Decomp bodies own the functions hand-written ports also replace (RA65 follow-up)
 
@@ -2752,6 +2755,161 @@ The decomp body owns the function; the hand-written port is its fallback.
 | defaults, checks off (DEMO0..2, scripted race, ARENA, menus, ending, ending2, cards, pause, equip, car, story and camera routes) | the three bodies 1,971 / 32,768 / 232,183 calls, the hand-written ports off; DEMO0..2 in their recorded digests; every run finished; 0 declined, 0 dropped, no body stops in all 14 runs; resume points 4,248 real resumes, all came back |
 
 Tool tests 102, host tests 5 / 5.
+
+## RA71 - PSX_ADDR stops name their call (RA66 follow-up)
+
+Status: Review (2026-12-20).
+
+RA65's and RA66's forced-resume runs saw the accepted main `0x800171F8`
+decline with a `PSX_ADDR` stop at site 0: a host pointer outside guest
+memory turned back into a guest address, by a path that knew no site.
+
+Acceptance: the next such stop names where it happened; its cause found.
+
+### Change
+
+- `guest_mem.c`: a guest-call thunk's site lookup (`ra_dbody_site`,
+  `ra_dbody_site_in`) records the call (`ra_psx_call_site`: its `jal` and
+  callee) until the call is made; a `PSX_ADDR` stop meanwhile is the
+  thunk's argument and is listed as `PSX_ADDR argument` at that `jal`,
+  with the callee as its address. The body's own `PSX_ADDR` conversions
+  keep site 0.
+- `thunk_gen.py`: `Body.host_local_addrs` finds a callee call that passes
+  the address of one of the body's own scalar C locals (`&x`, a cast
+  before it allowed; RA64 already handles local arrays); `write`, `check`
+  and `report` print it as a note (the body is still wired: every call
+  that gets there declines, exactly).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `thunk_gen.py check` | one note, of the 100 bodies: `DecompMain800171F8` passes `&off` to `func_80067AC8` at `0x8001729C` |
+| `RA_RESUME_FORCE=1`, scripted race | `body_stops`: site `0x8001729C`, `PSX_ADDR argument`, callee `0x80067AC8`, 1,039 (of 3,171 calls of `0x800171F8`) |
+| defaults: DEMO0..2, scripted race | DEMO0..2 in their recorded digests; 0 declined, no body stops |
+
+The cause: `main_800171F8.c` keeps the callee's output halfword in a C
+local, `short off`, and passes `&off`; the original passes `$sp + 0x10`, a
+slot in its own frame. A host stack address has no guest address, so the
+body declines whenever the car's `0x80000` flag is set (the only path
+that calls `func_80067AC8`). The game is unaffected: the stop comes before
+the body's first guest call, is rolled back, and the original runs.
+
+Tool tests 103, host tests 5 / 5.
+
+### Open
+
+- The body itself: the decomp's way is `psx_frame_record` for `off`
+  (decomp side), or `thunk_gen.py` could map a scalar local whose address
+  is passed onto the original's frame slot, as RA64 does for arrays.
+
+## RA72 - A route to the unreached resume points (RA66 follow-up)
+
+Status: Review (2026-12-20).
+
+No route reached the resume points of main `0x800195B4`, `0x80019698`
+and menus `0x8006C994` (all opt-in).
+
+Acceptance: a route that reaches them, or the reason it cannot.
+
+### Findings
+
+- `0x8006C994` is the title's code check. Its resume point is the call
+  `func_8006BAA8(0)` (`0x8006CA14`), made when the key history ends in the
+  12-key code at MENUS `D_800785A4`. The title menu (`0x8006CAC4`) calls
+  it with length 12 when L1 + R1 are held (`andi 0xC`). Key bytes, from
+  the two known codes: up `01`, right `02`, down `04`, left `08`,
+  Triangle `10`, Circle `20`, Cross `40`, Square `80`; so the code is Down,
+  Up, Cross, Triangle, Up, Right, Down, Left, Triangle, Circle, Cross,
+  Square. It opens a movie player ("INTRPLAY: X to Play Movie, Triangle
+  for Title Screen"); Triangle goes back to the title. After the hidden
+  car display the title no longer takes this code, so the route enters it
+  first.
+- `0x800195B4` / `0x80019698` reach their resume point only when a
+  coordinate record has no parameter block yet (RA44). The car display's
+  view (Cross, since RA68) calls both on the shown car's record every
+  frame, but that record already has its block: 0 calls at either point.
+  They stay opt-in.
+- The view also reaches, for the first time, the accepted menus
+  `0x800710F0`'s resume point at `0x80071280` (the call to `0x80017840`).
+  Its resume override is never consulted: race `0x80071280`
+  (`DecompRace80071280`) is a port at the same address in the RACE
+  overlay, the first registration of an address wins, and in MENUS that
+  port's guard misses. Forced resumes there do not come back through the
+  override (the original's code goes on from the call site, and the next
+  two points' overrides decline). In normal play no switch happened there
+  (592 calls); if one does, the same applies. It is the only such clash
+  among the 80 resume sites and 116 ports.
+
+### Change
+
+- `menu_tour.py --route codes`: the movie player code (Triangle back),
+  then the car display code, three steps of the car name, Cross (skipped
+  with `--vanilla` and in check runs: there the RA68 fix is off, since
+  checks record the allocator `0x80012704`, and Cross freezes), Triangle
+  twice.
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| defaults | finished (7 screenshots: the movie player, the car shown); 0 declined, 0 dropped, no body stops |
+| defaults plus the three | `0x8006C994`'s point: 1 call, 1 real resume (the thread switched); `0x800195B4` 594 calls, `0x80019698` 658, 0 at their points; 0 declined, 0 dropped |
+| the same, `RA_RESUME_FORCE=1` | `0x8006C994`'s point: 1 call, 1 real resume (a call that switches is not forced); 24,896 of 26,120 forced resumes came back, the other 1,224 those at `0x80071280` (above) |
+| the three only, `RA_NATIVE_CHECK=1` | 88 checked calls, all matched (`0x8006C994` 21, `0x80019698` 66, `0x800195B4` 1); the call that switches abandoned its check (1) and its resume override declined once (the original's own return) |
+| the same, `RA_NATIVE_CHECK_FAULT=1` | caught on all 88 |
+| Vanilla | finished (6 screenshots, no Cross) |
+
+### Open
+
+- Menus `0x800710F0`'s resume point at `0x80071280`: the function
+  override table keeps one entry per address. Either the framework keeps
+  several guarded entries per address, or `thunk_gen.py` refuses a resume
+  point whose return address is another port's address.
+- `0x8006C994`'s point has a real resume but no forced one (rule 4 asks
+  for a nonzero forced count; the call always switches).
+- `0x800195B4` / `0x80019698`: still no route.
+
+## RA73 - Rewind waits for function overrides (RA69 follow-up)
+
+Status: Review (2026-12-20).
+
+RA69 left the save-state, rewind and netplay polls open: a snapshot
+loaded inside a check would show as a divergence.
+
+Acceptance: no snapshot is captured or loaded while a check, or a port's
+guest call, has host frames on the stack.
+
+### Findings
+
+- Save states already wait: `savestate_poll` returns while
+  `func_override_active()` (an override is running: a port, its guest
+  calls, a checker's call of the original).
+- Rewind does not: its capture and load check only the title's projection
+  and the snapshot-safe resume point, and a port's guest call
+  (`func_override_guest_call`) does not raise the host call depth that
+  check reads. A capture there holds a guest PC inside the callee with the
+  port's frame gone; a load there drops the port's frame.
+- Netplay rollback (`psx_netplay_rb_poll`) is a stub in this framework.
+
+### Change
+
+- Framework (`red-asphalt-framework.patch`): `psx_rewind_poll` returns
+  while `func_override_active()`, as `savestate_poll` does; a due capture
+  or a chosen load waits for the next poll. The framework's
+  `rewind_load_context_test` gets the double and two assertions (no
+  capture, no load while an override runs).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `rewind_load_context_test` (built standalone with MinGW GCC) | passes; with the gate removed it fails at the new capture assertion |
+| Rewind loads during the original DEMO0 race (scratch `rewind_stress.py`: the debug host pad, Select + R3, Left four snaps, Cross, every 20 s for 600 s; a marker word in kernel RAM shows each load) | 26 of 26 loads; 0 declined, 0 dropped, no body stops |
+| the same with every default port checked (first 4,096 calls, every tenth after) | 1,238,261 checks, all matched; 0 dropped, no body stops; 11 loads (in the other 13 tries the slowed game missed the timed Select + R3 and the panel stayed closed) |
+
+There is no live run without the gate: the unit test is its negative
+control.
 
 ## RA14 - Impure port validation
 
