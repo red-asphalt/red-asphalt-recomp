@@ -2758,7 +2758,7 @@ Tool tests 102, host tests 5 / 5.
 
 ## RA71 - PSX_ADDR stops name their call (RA66 follow-up)
 
-Status: Review (2026-12-20).
+Status: Done (2026-12-20). User accepted.
 
 RA65's and RA66's forced-resume runs saw the accepted main `0x800171F8`
 decline with a `PSX_ADDR` stop at site 0: a host pointer outside guest
@@ -2805,7 +2805,7 @@ Tool tests 103, host tests 5 / 5.
 
 ## RA72 - A route to the unreached resume points (RA66 follow-up)
 
-Status: Review (2026-12-20).
+Status: Done (2026-12-20). User accepted.
 
 No route reached the resume points of main `0x800195B4`, `0x80019698`
 and menus `0x8006C994` (all opt-in).
@@ -2872,7 +2872,7 @@ Acceptance: a route that reaches them, or the reason it cannot.
 
 ## RA73 - Rewind waits for function overrides (RA69 follow-up)
 
-Status: Review (2026-12-20).
+Status: Done (2026-12-20). User accepted.
 
 RA69 left the save-state, rewind and netplay polls open: a snapshot
 loaded inside a check would show as a divergence.
