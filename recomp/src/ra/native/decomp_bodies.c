@@ -173,6 +173,7 @@ int ra_dbody_site(uint32_t target)
     for (unsigned i = 0; i < b->n; i++) {
         if ((next >> i) & 1u && b->sites[i].target == target) {
             c->site = (int)i;
+            ra_psx_call_site(b->sites[i].ra - 8u, target);
             return (int)i;
         }
     }
@@ -198,6 +199,7 @@ int ra_dbody_site_in(uint32_t target, uint64_t occ)
     for (unsigned i = 0; i < b->n; i++) {
         if ((found >> i) & 1u) {
             c->site = (int)i;
+            ra_psx_call_site(b->sites[i].ra - 8u, target);
             return (int)i;
         }
     }

@@ -77,6 +77,7 @@ static RAJournalLevel s_levels[RA_JOURNAL_DEPTH];
 static jmp_buf s_level_jb[RA_JOURNAL_DEPTH];
 static int s_depth;
 static size_t s_ptr_len;
+static uint32_t s_call_site, s_call_target;   /* RA71: ra_psx_call_site */
 
 jmp_buf *ra_psx_journal_begin(void)
 {
@@ -88,6 +89,7 @@ jmp_buf *ra_psx_journal_begin(void)
     lv->base = s_journal_len;
     lv->ptr_base = s_ptr_len;
     lv->called = 0;
+    s_call_site = s_call_target = 0u;
     return &s_level_jb[s_depth++];
 }
 
@@ -106,6 +108,7 @@ void ra_psx_journal_reset(void)
     s_depth = 0;
     s_journal_len = 0;
     s_ptr_len = 0;
+    s_call_site = s_call_target = 0u;
 }
 
 void ra_psx_journal_rollback(void)
@@ -144,6 +147,16 @@ static void journal_note(uint32_t addr, uint32_t size)
 void ra_psx_journal_called(void)
 {
     if (s_depth > 0) s_levels[s_depth - 1].called = 1;
+    s_call_site = s_call_target = 0u;
+}
+
+/* RA71: a guest-call thunk chose its call site (the jal at site, calling
+ * target) and is setting up the arguments until the call is made
+ * (ra_psx_journal_called): a stop meanwhile is that call's. */
+void ra_psx_call_site(unsigned int site, unsigned int target)
+{
+    s_call_site = site;
+    s_call_target = target;
 }
 
 /* RA65: the stops that rolled a body back, by site and kind, for the native
@@ -185,6 +198,7 @@ void ra_psx_write_stop_report(FILE *f)
 
 static void ra_psx_mem_stop(psx_u32 site, psx_u32 addr, const char *what)
 {
+    s_call_site = s_call_target = 0u;
     if (s_depth > 0 && !s_levels[s_depth - 1].called) {
         stop_note(site, addr, what);
         if (s_journal_stops++ < 8u)
@@ -311,6 +325,10 @@ psx_u32 ra_psx_guest_of(const void *host)
     if (h >= g_psx_ram && h < g_psx_ram + RA_RAM_SIZE) return 0x80000000u + (psx_u32)(h - g_psx_ram);
     if (h >= g_psx_scratchpad && h < g_psx_scratchpad + RA_SCRATCH_SIZE)
         return RA_SCRATCH_BASE + (psx_u32)(h - g_psx_scratchpad);
+    /* RA71: in a thunk the stop names the call (site: its jal, addr: the
+     * callee): an argument that is a host pointer outside guest memory,
+     * such as the address of the body's own C local. */
+    if (s_call_site) ra_psx_mem_stop(s_call_site, s_call_target, "PSX_ADDR argument");
     ra_psx_mem_stop(0u, 0u, "PSX_ADDR");
     return 0u;
 }

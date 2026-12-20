@@ -286,6 +286,15 @@ class Body:
         cannot reproduce; psx_frame_record is the decomp's way)."""
         arrays = set(re.findall(r"^\s*(?:const\s+)?(?:unsigned\s+|signed\s+)?\w+\s+(\w+)\s*\[", self.nm, re.M))
         found = []
+        for name, args in self.callee_args():
+            for j, a in enumerate(args):
+                base = re.sub(r"^[&(].*?\b", "", a) if a.startswith("(") else a.lstrip("&")
+                if re.fullmatch(r"\w+", base) and base in arrays:
+                    found.append((name, base, j if a == base else None))
+        return found
+
+    def callee_args(self):
+        """(callee name, [argument text]) of each call to a callee."""
         for m in CALL.finditer(self.nm):
             name = f"func_{m.group(1)}{m.group(2) or ''}"
             if name not in self.callees:
@@ -301,10 +310,41 @@ class Body:
                     args.append(self.nm[start:i].strip())
                     start = i + 1
                 i += 1
-            for j, a in enumerate(args):
-                base = re.sub(r"^[&(].*?\b", "", a) if a.startswith("(") else a.lstrip("&")
-                if re.fullmatch(r"\w+", base) and base in arrays:
-                    found.append((name, base, j if a == base else None))
+            yield name, args
+
+    def host_local_addrs(self):
+        """RA71: callee calls that pass the address of a scalar local of the
+        body (`&name`): a host object, so the thunk cannot give the callee a
+        guest address (PSX_ADDR argument stop) and the body declines whenever
+        it gets there. (name, local) pairs."""
+        m = re.search(r"\b" + re.escape(self.self_name or "") + r"\s*\([^()]*\)\s*\{", self.nm) \
+            if self.self_name else None
+        if m is None:
+            return []
+        scalars = set()
+        for d in re.finditer(r"^[ \t]*([A-Za-z_][^;{}]*);", self.nm[m.end():], re.M):
+            toks = re.findall(r"\w+|[^\w\s]", d.group(1))
+            i = 0
+            while i < len(toks) and toks[i] in rx.TYPE_WORDS:
+                i += 1
+            if i == 0:
+                continue
+            depth, cur = 0, []
+            for tk in toks[i:] + [","]:
+                if tk == "," and depth == 0:
+                    if cur and re.fullmatch(r"[A-Za-z_]\w*", cur[0]) and cur[1:2] != ["["]:
+                        scalars.add(cur[0])
+                    cur = []
+                    continue
+                depth += (tk in "([") - (tk in ")]")
+                cur.append(tk)
+        found = []
+        for name, args in self.callee_args():
+            for a in args:
+                a = re.sub(r"^(?:\(\s*[\w\s\*]+\)\s*)+", "", a)
+                v = re.fullmatch(r"&\s*([A-Za-z_]\w*)", a)
+                if v and v.group(1) in scalars and (name, v.group(1)) not in found:
+                    found.append((name, v.group(1)))
         return found
 
     def local_array(self, arr):
@@ -585,6 +625,7 @@ class Analysis:
     def __init__(self, body: Body):
         self.body = body
         self.errors = []
+        self.notes = []            # RA71: wired, but some of its calls decline
         self.sites = []
         self.frame = 0
         self.v0 = None             # void body: ('keep',) | ('const', v) | ('lw', a)
@@ -663,6 +704,11 @@ class Analysis:
                 s.hazard = P.thread_hazard(s.target)
         self.arrays = []           # RA64: (name, type, site, size, align) of frame views
         self._arrays(P, body)
+        for name, var in body.host_local_addrs():
+            at = ", ".join(f"0x{s.addr:08X}" for s in self.sites if s.target == body.target_of(name))
+            self.notes.append(f"{name}: passes &{var}, the address of the body's own C local (a host "
+                              f"object): the call stops (PSX_ADDR argument at {at or 'no jal'}) and the "
+                              f"body declines whenever it gets there")
         self._frame_records(P, body)
         if self.errors:
             return
@@ -978,6 +1024,8 @@ def report(paths):
               f"{'' if not a.sites else f' ({len(a.sites)} call sites, frame 0x{a.frame:X})'}")
         for e in a.errors:
             print(f"    - {e}")
+        for x in a.notes:
+            print(f"    note: {x}")
         if a.ok:
             for s in a.sites:
                 regs = " ".join(f"{da.REG[r]}={fmt_reg(s.regs[r])}" for r in da.ARGS)
@@ -1572,6 +1620,9 @@ def generate(check):
     new_callees = splice(callees_text, "\n".join(cl) + ("\n" if cl else ""), CALLEES)
     outputs = [(GEN_C, gen_c), (GEN_CMAKE, gen_cmake), (PORTS, new_ports), (CALLEES, new_callees)]
     capacity(gen_c, new_ports, new_callees)
+    for e, a in results:
+        for x in a.notes:
+            print(f"thunk_gen: note: {e['name']}: {x}")
     for name, hand in shadowed(ports_text, results):
         print(f"thunk_gen: note: {name} replaces the function the hand-written port {hand} also does; "
               f"{name} owns it when on, and {hand} runs when {name} is off")

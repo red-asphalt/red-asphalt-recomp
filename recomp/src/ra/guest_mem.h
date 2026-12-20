@@ -116,6 +116,9 @@ void ra_psx_journal_reset(void);       /* RA39: drop every level */
  * address behind a host pointer from PSX_PTR (for guest-call thunks). */
 void ra_psx_journal_called(void);
 unsigned int ra_psx_guest_of(const void *host);
+/* RA71: a thunk's call site (its jal and callee) while it sets up the
+ * arguments, for a stop to name; cleared when the call is made. */
+void ra_psx_call_site(unsigned int site, unsigned int target);
 /* RA38: a stop from a body's thunk machinery (declines before the body's
  * first guest call, aborts after); a host pointer for a returned guest
  * address (null stays null). */

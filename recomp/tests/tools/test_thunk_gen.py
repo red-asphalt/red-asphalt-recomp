@@ -735,6 +735,17 @@ class CSide(unittest.TestCase):
         self.assertEqual(b.local_array("d"), ("psx_u32", 4, 3))
         self.assertIsNone(b.local_array("x"))
 
+    def test_host_local_address_is_found(self):
+        # RA71: the address of a scalar local (a cast before it too); not a
+        # pointer local's value, an array (RA64), a parameter's value or a
+        # global
+        b = self.body("#ifdef NON_MATCHING\n#include \"psx_mem.h\"\nvoid func_80020000(void *a, void *b);\n"
+                      "short g;\nvoid func_80010300(psx_u32 x)\n{\n    short off, k = 2;\n"
+                      "    unsigned short d[3];\n    psx_u32 *p;\n"
+                      "    func_80020000(&off, (void *)&k);\n    func_80020000(p, d);\n"
+                      "    func_80020000(&g, x);\n}\n#endif\n")
+        self.assertEqual(b.host_local_addrs(), [("func_80020000", "off"), ("func_80020000", "k")])
+
     def test_c_call_anchors_and_literals(self):
         # RA48: an access before the call on every path bounds its jal from
         # below (arguments, earlier statements, an enclosing `if` condition),
