@@ -279,7 +279,7 @@ this project keeps it local.
 
 ## RA74 - Reverse engineering progress indicator
 
-Status: Review (2026-12-20).
+Status: Done (2026-12-20). User accepted.
 
 How far the reverse engineering is, and at the current pace when it is
 done. The owner chose three stages, each with its own finish line, shown

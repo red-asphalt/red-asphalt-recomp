@@ -2918,7 +2918,7 @@ control.
 
 ## RA75 - Overlays' overrides share an address (RA72 follow-up)
 
-Status: Review.
+Status: Done (2026-12-20). User accepted.
 
 RA72 found menus `0x800710F0`'s resume point at `0x80071280` never
 consulted: race `0x80071280` (`DecompRace80071280`) is a port at the same
@@ -2962,7 +2962,7 @@ refused as before.
 
 ## RA76 - A scalar local passed by address is a frame view (RA71 follow-up)
 
-Status: Review.
+Status: Done (2026-12-20). User accepted.
 
 RA71 found the accepted main `0x800171F8` declining on the path that
 calls `0x80067AC8(&off, ...)` (car flag `0x80000`): `off` is a C local of
