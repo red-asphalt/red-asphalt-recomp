@@ -119,6 +119,12 @@ framework pin.
   screen. `--route equip` (RA53) opens a career's EQUIPMENT screen and
   presses Cross there (menus `0x800624C4`): two ARMOR levels bought until
   the cash runs out, two refused, CANCEL, one bought again, MAIN.
+  `--route codes` (RA72) enters the title's other two codes: the movie
+  player (hold L1 + R1: Down, Up, Cross, Triangle, Up, Right, Down, Left,
+  Triangle, Circle, Cross, Square), whose entry is menus `0x8006C994`'s
+  resume point, and the hidden car display (hold L2 + R1; Cross shows the
+  car in Modernized, skipped with `--vanilla` and in check runs, where the
+  RA68 fix is off and it freezes).
   Screenshots and `tour.json` (phase changes, the writes) go to
   `build/menu_tour/`.
 - Decomp body ports (RA38): `thunk_gen.py report [file...]` analyses the

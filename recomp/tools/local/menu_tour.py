@@ -42,6 +42,15 @@ Routes:
   equip   a career, the EQUIPMENT screen (each Cross is menus 0x800624C4;
           RA53): ARMOR levels 2 and 3 bought, ARMOR and ENGINE level 4
           refused (no cash left), CANCEL, ARMOR level 2 again, MAIN.
+  codes   the title's other two codes (RA72): hold L1 + R1 for the movie
+          player (func_8006C994 with length 12 calls func_8006BAA8(0),
+          whose frame wait switches guest threads: the resume point of
+          menus 0x8006C994), Triangle back to the title; then hold L2 + R1
+          for the hidden car display (menus 0x80070D1C, a frame each
+          0x800710F0), step the car name, Cross to show the car
+          (Modernized: the RA68 fix; skipped with --vanilla and in check
+          runs, where it freezes), Triangle twice back to the title. (After the display
+          the title no longer takes the movie code, hence this order.)
 
 Races are shortened: the player's laps to go is held at 1 and the lap time
 limit kept from running out, so the first crossing of the line ends the
@@ -83,6 +92,11 @@ PAUSE_PAGE, PAUSE_SEL = 0x80056494, 0x80056498   # RACE pause menu: page (7 the 
 SHOP_STATE, MENU_MODE = 0x80054AB8, 0x80054AAC   # MENUS EQUIPMENT screen state, menu mode
 # Title code for the TOTAL CHAOS screen: hold L2 + R2 and press these.
 P7_CODE = ("down", "right", "down", "right", "circle", "circle", "circle")
+# RA72: the hidden car display (hold L2 + R1; MENUS D_800785BC) and the
+# movie player (hold L1 + R1; MENUS D_800785A4). Key bytes there: up 01,
+# right 02, down 04, left 08, Triangle 10, Circle 20, Cross 40, Square 80.
+CAR_CODE = ("tri", "tri", "up", "up", "left", "right", "down", "down", "cross", "cross")
+MOVIE_CODE = ("down", "up", "cross", "tri", "up", "right", "down", "left", "tri", "circle", "cross", "square")
 
 
 def pad(*names: str) -> int:
@@ -98,6 +112,7 @@ class Tour:
         self.lock = threading.Lock()
         self.events: list = []
         self.writes: list = []
+        self.vanilla = False
         self.n = 0
         self.stop = False
 
@@ -606,6 +621,32 @@ class Tour:
         self.wait(120)
         self.shot("equipment-end")           # back on the panel
 
+    def route_codes(self):
+        self.boot_to_title()
+        self.wait(120)
+        for k in MOVIE_CODE:
+            self.press("l1", "r1", k, after=20)
+        self.wait(240)
+        self.shot("movie-player")
+        self.press("tri", after=300)
+        self.shot("title-after-movie")
+        for k in CAR_CODE:
+            self.press("l2", "r1", k, after=20)
+        self.wait(240)
+        self.shot("car-display")
+        for _ in range(3):
+            self.press("right", after=30)
+        self.shot("car-display-right")
+        # Cross freezes without the RA68 fix: Vanilla, and check runs (they
+        # record the allocator 0x80012704, which leaves the fix off).
+        if not self.vanilla and not os.environ.get("RA_NATIVE_CHECK"):
+            self.press("cross", after=600)
+            self.shot("car-view")
+            self.press("tri", after=240)
+        self.press("tri", after=300)
+        self.shot("title-after-car")
+        self.writes.append({"frame": self.frame(), "note": f"end: phase {self.rd32(PHASE)}"})
+
     def shop_note(self, what):
         self.writes.append({"frame": self.frame(), "note": f"{what}: state 0x{self.rd32(SHOP_STATE):X} "
                             f"mode {self.rd32(MENU_MODE)}"})
@@ -623,7 +664,7 @@ class Tour:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--route", choices=("menus", "ending", "ending2", "arena", "cards", "pause", "equip"), default="menus")
+    ap.add_argument("--route", choices=("menus", "ending", "ending2", "arena", "cards", "pause", "equip", "codes"), default="menus")
     ap.add_argument("--vanilla", action="store_true")
     ap.add_argument("--out", type=Path, default=BUILD / "menu_tour")
     args = ap.parse_args()
@@ -643,6 +684,7 @@ def main() -> int:
     rc = 0
     try:
         tour = Tour(rdbg.connect(4470, wait=90), out)
+        tour.vanilla = args.vanilla
         threading.Thread(target=tour.watch, daemon=True).start()
         getattr(tour, "route_" + args.route)()
     except Exception as ex:  # report, still write tour.json
