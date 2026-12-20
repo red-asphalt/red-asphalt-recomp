@@ -2653,7 +2653,7 @@ the eighteen. A declined call runs the original.
 
 ## RA69 - Debug commands held off during a check (RA66 follow-up)
 
-Status: Review (2026-12-19).
+Status: Done (2026-12-20). User accepted.
 
 RA66's sampled checks saw one divergence that was the test route's own
 memory write: the runtime services debug-server commands at its
@@ -2707,7 +2707,7 @@ poll, and with checks on those come rarely.
 
 ## RA70 - Decomp bodies own the functions hand-written ports also replace (RA65 follow-up)
 
-Status: Review (2026-12-19).
+Status: Done (2026-12-20). User accepted.
 
 Three accepted decomp bodies, main `0x8001476C` and race `0x8007E610`,
 `0x8007F964` (RA65), replace functions RA12's hand-written ports
