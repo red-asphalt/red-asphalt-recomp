@@ -2874,7 +2874,8 @@ Acceptance: a route that reaches them, or the reason it cannot.
   come back, so no run can force it. The resume path itself runs on the
   real switch (1 of 1 on the codes route), and 21 of 21 checked calls
   matched. Whether a real resume meets rule 4 for such a point is for the
-  owner to decide.)
+  owner to decide.) (Settled 2026-12-21: it does; AGENTS.md rule 4 now
+  says so. Accepted with RA77's three, see RA77, Accepted.)
 - `0x800195B4` / `0x80019698`: still no route. (2026-12-20: over the
   menus route from boot the allocator `0x80019ADC` is called only from
   `0x80019A68`, in the accepted `0x80019950`, and `0x80019FE0`: the game
@@ -2895,7 +2896,11 @@ Acceptance: a route that reaches them, or the reason it cannot.
   0 declined, 0 dropped, no body stops. The cleared handles change the
   route (three phase waits time out); the same three with the two off,
   where the original allocates at both points, so they are the staged
-  state's, not the ports'.)
+  state's, not the ports'. With `RA_NATIVE_CHECK_FAULT=1` the fault was
+  caught on every checked call, 1,985 and 1,452, both points run (the
+  allocator returned to `0x800195E8` 6 times, to `0x800196C8` 24). The
+  owner took the staged test as the route: both accepted with RA77's
+  three, see RA77, Accepted.)
 
 ## RA73 - Rewind waits for function overrides (RA69 follow-up)
 
@@ -3028,7 +3033,7 @@ race goes differently); there RA71 saw 1,039 of 3,171 calls stop.
 
 ## RA77 - A full unaligned word load writes its register (wiring)
 
-Status: Review.
+Status: Done (2026-12-21). User accepted.
 
 `thunk_gen.py report` refused three callee access models because their
 `$v0` at the return is not reproducible "and a caller may read it": main
@@ -3073,6 +3078,27 @@ not apply. Credits (`self_avg` of the checked originals): `8001B588` 16,
 `800270B0` 27, `800835D4` 87.
 
 Proposed for acceptance: the three, with those credits.
+
+### Accepted (2026-12-21)
+
+The three pinned with `thunk_gen.py accept`, with the credits above, in
+one pass with three opt-in bodies RA72 left open: main `0x800195B4` and
+`0x80019698` (the staged test as their route, its fault control caught on
+every checked call; RA72, Open) and menus `0x8006C994` (its point always
+switches threads; AGENTS.md rule 4 now takes a real resume for such a
+point). The sources unchanged since the checks (`thunk_gen.py check`
+current). On by default in Modernized: 109 decomp bodies, 116 ports with
+the hand-written ones. The build also held RA78's `0x8003AD90`, opt-in, so
+off in these runs.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip, codes, car, story and light routes | DEMO0..2 in their recorded digests; all 15 finished; 0 declined, 0 dropped, no body stops, 0 diverged; all six reached (from 39 calls of `0x8006C994` to 97,809 of `0x8001B588`); resume points 5,447 real resumes, all came back, `0x8006C994`'s point 1 |
+| the same with `RA_RESUME_FORCE=1` (but ARENA and pause) | DEMO0..2 in their digests; all 13 finished; 877,690 of 877,690 forced resumes came back, 0 declined, 0 dropped; `0x8006C994`'s point 1 real resume |
+
+`0x800195B4`'s and `0x80019698`'s points are not reached by these routes
+(the game gives every handle its block first); the staged test (RA72,
+Open) is what runs them.
 
 ## RA14 - Impure port validation
 

@@ -34,8 +34,9 @@
 # brought main 0x80019950, 0x800195B4, 0x80019698, 0x8001AD28, menus
 # 0x80063628 and race 0x80061210 in (credits from the RA44 checks);
 # 0x80019950, 0x8001AD28, menus 0x80063628 and race 0x80061210 are accepted,
-# 0x800195B4 and 0x80019698 stay opt-in (no scenario reaches their resume
-# point, so the forced resume run cannot test it). RA46: race 0x8007A25C
+# 0x800195B4 and 0x80019698 stayed opt-in (no scenario reaches their resume
+# point, so the forced resume run cannot test it) until RA72's staged test
+# reached it (2026-12-21): accepted. RA46: race 0x8007A25C
 # (reached only in ARENA: menu_tour.py --route arena) and main 0x8001F948
 # (its $v0 dead once printf and BIOS stubs read only their arguments) in,
 # both accepted; credits from the RA46 checks. RA47: race 0x80064C48 and the
@@ -50,9 +51,11 @@
 # menu_tour.py --route pause), 0x80076DC4 and 0x8007E05C in; the three race
 # bodies accepted, the two menus bodies opt-in; credits from the RA48 checks
 # (0x8006A728 none then: every call the scenarios make switches threads while
-# the original runs, which dropped the check until RA51; 0x8006C994's resume point is not
-# reached). Race 0x8007DAF4 passes with tags but cannot run with the shipped
-# tracks (no track header asks for its overlay): not wired. RA50: menus
+# the original runs, which dropped the check until RA51; 0x8006C994's resume
+# point is not reached; RA72 reached it, a call that always switches:
+# accepted 2026-12-21 by rule 4's real resume). Race 0x8007DAF4 passes with
+# tags but cannot run with the shipped tracks (no track header asks for its
+# overlay): not wired. RA50: menus
 # 0x80070ADC (accepted by the tool once calls through function pointers in the
 # GPU library are followed; reached by menu_tour.py --route ending2) in,
 # opt-in: its frame wait switches threads inside every call. RA51: checks
@@ -253,11 +256,13 @@ accepted = "9982F84593082B94"
 file = "models/main_800195B4.c"
 name = "DecompMain800195B4"
 credit = 39
+accepted = "E3DF4790C05086C9"
 
 [[body]]
 file = "models/main_80019698.c"
 name = "DecompMain80019698"
 credit = 58
+accepted = "A5D975A5061093D3"
 
 [[body]]
 file = "models/main_8001AC00.c"
@@ -378,6 +383,7 @@ accepted = "28169C0853A05E8A"
 file = "menus/menus_8006C994.c"
 name = "DecompMenus8006C994"
 credit = 53
+accepted = "ECC2A531A37493AE"
 
 [[body]]
 file = "menus/menus_80070ADC.c"
@@ -715,19 +721,25 @@ accepted = "82518664E4FF4087"
 # register) writes all of it, so its first half does not read the register
 # (decomp_asm.word_pair_first). Callers that load a word that way after the
 # call no longer keep the callee's $v0 live: main 0x8001B588, 0x800270B0
-# and race 0x800835D4 (callee access models) in, opt-in; checked on every
-# call (credits 16, 27 and 87 from the RA77 checks).
+# and race 0x800835D4 (callee access models) in; checked on every call
+# (credits 16, 27 and 87 from the RA77 checks), accepted.
 [[body]]
 file = "models/main_8001B588.c"
 name = "DecompMain8001B588"
+credit = 16
+accepted = "37350C0AD610C542"
 
 [[body]]
 file = "models/main_800270B0.c"
 name = "DecompMain800270B0"
+credit = 27
+accepted = "53D3D3476149D653"
 
 [[body]]
 file = "models/race_800835D4.c"
 name = "DecompRace800835D4"
+credit = 87
+accepted = "620C5F543509F315"
 
 # ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
 # Not generated: their ports.def lines are kept by hand. Listed for their

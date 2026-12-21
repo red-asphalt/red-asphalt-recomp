@@ -172,6 +172,8 @@ set(RA_DECOMP_ACCEPTED
     "models/main_80018C40.c|DecompMain80018C40|A4E318E0B433F00C"
     "models/main_8001947C.c|DecompMain8001947C|0742B190527703C2"
     "models/main_800194C8.c|DecompMain800194C8|9982F84593082B94"
+    "models/main_800195B4.c|DecompMain800195B4|E3DF4790C05086C9"
+    "models/main_80019698.c|DecompMain80019698|A5D975A5061093D3"
     "models/main_8001AC00.c|DecompMain8001AC00|82DD11A54E18A7AB"
     "models/main_8001AD28.c|DecompMain8001AD28|2550F07C67C5968C"
     "models/main_8001AFB0.c|DecompMain8001AFB0|901EC81E484DC359"
@@ -191,6 +193,7 @@ set(RA_DECOMP_ACCEPTED
     "menus/menus_80066944.c|DecompMenus80066944|7B14146417C04291"
     "menus/menus_8006A728.c|DecompMenus8006A728|93CCE8965704C737"
     "menus/menus_8006C590.c|DecompMenus8006C590|28169C0853A05E8A"
+    "menus/menus_8006C994.c|DecompMenus8006C994|ECC2A531A37493AE"
     "menus/menus_80070ADC.c|DecompMenus80070ADC|D89260439F2C59FC"
     "menus/menus_800710F0.c|DecompMenus800710F0|96366E35E8BF86DF"
     "menus/menus_800761C8.c|DecompMenus800761C8|AB24AEB83E5BE350"
@@ -245,7 +248,10 @@ set(RA_DECOMP_ACCEPTED
     "models/race_8007F794.c|DecompRace8007F794|49B8D2DCB93EE996"
     "models/race_8007F964.c|DecompRace8007F964|AAA5AA6F65213B15"
     "models/race_80083878.c|DecompRace80083878|9F4F07B208637D98"
-    "models/race_80083CF4.c|DecompRace80083CF4|82518664E4FF4087")
+    "models/race_80083CF4.c|DecompRace80083CF4|82518664E4FF4087"
+    "models/main_8001B588.c|DecompMain8001B588|37350C0AD610C542"
+    "models/main_800270B0.c|DecompMain800270B0|53D3D3476149D653"
+    "models/race_800835D4.c|DecompRace800835D4|620C5F543509F315")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80011C98.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011C98=rad_main_80011C98;func_80011F80=rad_main_80011C98_func_80011F80;func_80013A20=rad_main_80011C98_func_80013A20")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80015FC4.c"

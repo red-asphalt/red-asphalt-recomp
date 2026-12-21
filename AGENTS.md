@@ -88,7 +88,11 @@ Every guest function runs in exactly one tier at a time:
      call through the resume path (no check can see it): the demos end in
      their recorded digests, the race and tours finish, with no dropped
      guest calls and a nonzero forced count for the body in
-     `resume_sites`.
+     `resume_sites`. A point whose call switches threads every time cannot
+     be forced (the force takes only calls that come back without a
+     switch); for such a point a nonzero `resumed` count (a real resume,
+     in a run with the body on) stands in for the forced one (RA72's open
+     item, settled 2026-12-21).
   Then pin it with `thunk_gen.py accept NAME`. A body whose source changed
   in the checkout after it was pinned stays opt-in until it passes again.
   With the acceptance commit, refresh `PROGRESS.md`
