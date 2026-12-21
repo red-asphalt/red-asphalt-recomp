@@ -5537,6 +5537,72 @@ int ra_dbody_race_80083CF4(struct CPUState *cpu)
     return 1;
 }
 
+/* ---- main 0x8001B588 DecompMain8001B588: decomp/src_nonmatching/models/main_8001B588.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8001B588(unsigned int, unsigned int);
+
+int ra_dbody_main_8001B588(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001B588((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800270B0 DecompMain800270B0: decomp/src_nonmatching/models/main_800270B0.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_800270B0(unsigned int, unsigned int, unsigned int);
+
+int ra_dbody_main_800270B0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800270B0((unsigned int)a0, (unsigned int)a1, (unsigned int)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800835D4 DecompRace800835D4: decomp/src_nonmatching/models/race_800835D4.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_800835D4(unsigned int, unsigned int, unsigned int, unsigned int);
+
+int ra_dbody_race_800835D4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800835D4((unsigned int)a0, (unsigned int)a1, (unsigned int)a2, (unsigned int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
 /* ---- RA43: resume overrides at the call sites that can switch threads */
 static int ra_dres_0(struct CPUState *cpu) { return ra_dbody_resume(cpu, 0u); }
 static int ra_dres_1(struct CPUState *cpu) { return ra_dbody_resume(cpu, 1u); }

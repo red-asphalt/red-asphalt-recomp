@@ -242,6 +242,26 @@ def uses_defs(i: Insn):
     return set(), set()
 
 
+def word_pair_first(fl, k) -> bool:
+    """RA77: ins[k] and ins[k + 1] are an unaligned word load (`lwl rt,
+    off + 3(rs)` and `lwr rt, off(rs)`, either order, rt not rs) and k
+    always goes on to k + 1: the two together write all of rt, so the
+    first one's merge does not read the value rt had before it (the second
+    one's merge reads the first one's bytes)."""
+    ins = fl.ins
+    if k + 1 >= len(ins) or list(fl.succ[k]) != [k + 1]:
+        return False
+    a, b = ins[k], ins[k + 1]
+    if {a.op, b.op} != {0x22, 0x26} or a.rs != b.rs or a.rt != b.rt or a.rt == a.rs:
+        return False
+    if k > 0 and is_cti(ins[k - 1]):
+        return False
+    def imm(i):
+        return (i.word & 0xFFFF) - (0x10000 if i.word & 0x8000 else 0)
+    lwl, lwr = (a, b) if a.op == 0x22 else (b, a)
+    return imm(lwl) == imm(lwr) + 3
+
+
 def is_cti(i: Insn) -> bool:
     """A branch or jump (the next instruction is its delay slot)."""
     return i.op in (1, 2, 3, 4, 5, 6, 7) or (i.op == 0 and i.funct in (8, 9))
@@ -1343,6 +1363,8 @@ class Program:
                         # jalr: its known targets (RA49), else any callee
                         out = (out - self.jalr_writes(fl, k - 1)) | self.jalr_reads(fl, k - 1, stack)
                 u, d = uses_defs(ins[k])
+                if word_pair_first(fl, k):
+                    u = u - {ins[k].rt}
                 v = frozenset((out - d) | (u & ALL_TRACKED))
                 if v != live[k]:
                     live[k] = v

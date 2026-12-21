@@ -2868,12 +2868,34 @@ Acceptance: a route that reaches them, or the reason it cannot.
   point whose return address is another port's address. (RA75: the
   framework keeps them.)
 - `0x8006C994`'s point has a real resume but no forced one (rule 4 asks
-  for a nonzero forced count; the call always switches).
+  for a nonzero forced count; the call always switches). (2026-12-21: its one
+  point, `0x8006CA1C`, is the call that opens the movie player, which
+  switches threads on every call; `RA_RESUME_FORCE` only takes calls that
+  come back, so no run can force it. The resume path itself runs on the
+  real switch (1 of 1 on the codes route), and 21 of 21 checked calls
+  matched. Whether a real resume meets rule 4 for such a point is for the
+  owner to decide.)
 - `0x800195B4` / `0x80019698`: still no route. (2026-12-20: over the
   menus route from boot the allocator `0x80019ADC` is called only from
   `0x80019A68`, in the accepted `0x80019950`, and `0x80019FE0`: the game
   gives every handle its block before these two see it. They stay
-  opt-in.)
+  opt-in.) (2026-12-21, a staged test with the owner's go-ahead: scratch
+  `inject_probe.py` clears `+0x44` of the handles the two got last, a
+  state the game makes itself (`0x80019950` clears it when its flag is
+  0). `0x80019698`'s point then runs on the codes route: 2 calls, 2 of 2
+  forced resumes came back, 0 declined. It cannot be checked there: the
+  car view needs the RA68 fix, which check runs leave off. `0x800195B4`'s
+  point stays unreached on that route: its caller there, menus
+  `0x800710F0`, calls `0x80019698` on the same handle first every frame.
+  On the menus route (clearing only handles called in the last two
+  frames: an older one may be freed and reused) both points run: with the
+  two on, `0x800195B4` 3 calls, `0x80019698` 15; with `RA_RESUME_FORCE=1`
+  3 of 3 and 12 of 12 forced resumes came back; with `RA_NATIVE_CHECK=1`
+  every call matched (1,985 and 1,466, the allocator recorded 17 times);
+  0 declined, 0 dropped, no body stops. The cleared handles change the
+  route (three phase waits time out); the same three with the two off,
+  where the original allocates at both points, so they are the staged
+  state's, not the ports'.)
 
 ## RA73 - Rewind waits for function overrides (RA69 follow-up)
 
@@ -3003,6 +3025,54 @@ race goes differently); there RA71 saw 1,039 of 3,171 calls stop.
 | the same, `RA_NATIVE_CHECK=50` | `0x800171F8` 1,470 calls, all checked, all matched; `0x80067AC8` recorded 271 times in checks, at least 262 of them from `0x800171F8`'s path (its other caller, race `0x80064584`, had 9 checked calls); all 391,833 checks matched |
 | the same, `RA_NATIVE_CHECK_FAULT=1` | caught on all 1,487 of `0x800171F8`'s checks (392,904 in all) |
 | DEMO0..2, scripted race, defaults | DEMO0..2 in their recorded digests; 0 declined, 0 dropped, no body stops |
+
+## RA77 - A full unaligned word load writes its register (wiring)
+
+Status: Review.
+
+`thunk_gen.py report` refused three callee access models because their
+`$v0` at the return is not reproducible "and a caller may read it": main
+`0x8001B588`, `0x800270B0` and race `0x800835D4`. Each reader was the same
+false alarm: a caller (or a caller of a caller, RA54) loads `$v0` with
+`lwl $v0, off + 3(rs)` / `lwr $v0, off(rs)`, an unaligned word load. Each
+half merges into the register, so `decomp_asm.py` counted the first half
+as reading `$v0`; the two halves together write all four bytes (race
+`0x80082898`, right after its call of `0x800835D4`, at `0x80082A98`).
+
+Acceptance: the three wired and checked on every call; nothing already
+wired changes.
+
+### Change
+
+- `decomp_asm.py`: `word_pair_first`, and `liveness` uses it: the first
+  of an `lwl` / `lwr` pair (either order, same base and register, offsets
+  3 apart, the register not the base, the first not in a delay slot and
+  always followed by the second) does not read its register.
+- `decomp_calls.toml`: the three wired, opt-in (103 bodies). The
+  generated code of the 100 already wired is unchanged (`thunk_gen.py
+  check` current before the toml change).
+- Tests: a synthetic pair in both orders, and three that still read
+  (one half, offsets 7 apart); the three bodies' `$v0` is dead.
+
+`thunk_gen.py report`: 113 of 129 bodies can be wired (was 110). The one
+refusal left that is not the decomp's (13 bodies without modeled memory) or
+unreached (main `0x8001A394`, race `0x8006F100`, `0x8007DAF4`) is
+main `0x8003AD90` (no listing).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| the three + defaults, checks off (DEMO0, scripted race, codes, menus) | DEMO0 in its recorded digest; all finished; 0 declined, 0 dropped, no body stops; calls `8001B588` 9,437 / 12,616 / 663 / 15,037, `800270B0` 1,922 / 1,156 / 18 / 1,818, `800835D4` 191 / 67 / 0 / 93 |
+| defaults (DEMO0..2) | in their recorded digests |
+| the three, `RA_NATIVE_CHECK=1` (DEMO0, race, codes, menus) | DEMO0 in its digest; every checked call matched, 0 diverged, 0 skipped: `8001B588` 37,560, `800270B0` 4,957, `800835D4` 335 |
+| the same, `RA_NATIVE_CHECK_FAULT=1` | caught on every checked call of all three (DEMO0, race, codes, menus) |
+
+None of the three is resumable (no callee; they are leaves), so rule 4 does
+not apply. Credits (`self_avg` of the checked originals): `8001B588` 16,
+`800270B0` 27, `800835D4` 87.
+
+Proposed for acceptance: the three, with those credits.
 
 ## RA14 - Impure port validation
 

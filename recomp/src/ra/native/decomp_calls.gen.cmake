@@ -103,7 +103,10 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_8007F794.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_8007F964.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_80083878.c"
-    "${RA_RESUME_DIR}/race_80083CF4.c")
+    "${RA_RESUME_DIR}/race_80083CF4.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B588.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800270B0.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_800835D4.c")
 set(RA_DECOMP_RESUME
     "main/main_800171F8.c|main_800171F8"
     "main/main_80017C08.c|main_80017C08"
@@ -443,3 +446,9 @@ set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/rac
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083878_guest=rad_race_80083878;func_800835D4_guest=rad_race_80083878_func_800835D4_guest;func_800611B0_guest=rad_race_80083878_func_800611B0_guest;func_80084D44_guest=rad_race_80083878_func_80084D44_guest;func_8003A4D4_guest=rad_race_80083878_func_8003A4D4_guest;func_80014068_guest=rad_race_80083878_func_80014068_guest;func_80014374_guest=rad_race_80083878_func_80014374_guest")
 set_source_files_properties("${RA_RESUME_DIR}/race_80083CF4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083CF4_guest=rad_race_80083CF4;func_800271AC_guest=rad_race_80083CF4_func_800271AC_guest;func_800270B0_guest=rad_race_80083CF4_func_800270B0_guest;func_800270B0_guest__c0=rad_race_80083CF4_func_800270B0_guest__c0;func_800270B0_guest__c1=rad_race_80083CF4_func_800270B0_guest__c1")
+set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B588.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001B588_guest=rad_main_8001B588")
+set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800270B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800270B0_guest=rad_main_800270B0")
+set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_800835D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800835D4_guest=rad_race_800835D4")

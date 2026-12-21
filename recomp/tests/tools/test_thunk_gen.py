@@ -84,6 +84,32 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(P.callee_live(self.F), {A1})
         self.assertEqual(P.callee_live(self.G), {A2})
 
+    def test_full_unaligned_word_load_writes_its_register(self):
+        # RA77: lwl rt, off+3(rs) / lwr rt, off(rs) (either order) write all
+        # of rt, so rt before the pair is not read; one half alone, offsets
+        # that are not 3 apart, or a pair into its own base still read it
+        def ld(op, rt, off, rs):
+            return (op << 26) | (rs << 21) | (rt << 16) | (off & 0xFFFF)
+        LWL, LWR = 0x22, 0x26
+        P = self.program({
+            self.F: [ld(LWL, V0, 0x5B, A0), ld(LWR, V0, 0x58, A0), JR_RA, NOP],
+            self.G: [ld(LWR, V0, 0x10, A1), ld(LWL, V0, 0x13, A1), JR_RA, NOP],
+            self.H: [ld(LWL, V0, 0x5B, A0), JR_RA, NOP],
+            self.B: [ld(LWL, V0, 0x17, A0), ld(LWR, V0, 0x10, A0), JR_RA, NOP],
+        })
+        self.assertNotIn(V0, P.callee_live(self.F))
+        self.assertNotIn(V0, P.callee_live(self.G))
+        self.assertIn(V0, P.callee_live(self.H))
+        self.assertIn(V0, P.callee_live(self.B))
+
+    def test_full_word_load_after_a_call_leaves_its_v0_dead(self):
+        # RA77: race 0x80082898 loads $v0 by lwl / lwr at 0x80082A98 after
+        # its call of 0x800835D4, so that callee's $v0 is dead; so are main
+        # 0x8001B588's and 0x800270B0's, whose callers' $v0 reached such a load
+        self.assertIs(tg._v0_dead_fn("race", 0x800835D4, ()), True)
+        self.assertIs(tg._v0_dead_fn("main", 0x8001B588, ()), True)
+        self.assertIs(tg._v0_dead_fn("main", 0x800270B0, ()), True)
+
     def test_live_in_through_a_call_and_unknown_callee(self):
         P = self.program({
             self.F: [addu(V0, A1, ZERO), JR_RA, NOP],

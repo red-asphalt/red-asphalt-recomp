@@ -711,6 +711,24 @@ name = "DecompRace80083CF4"
 credit = 67
 accepted = "82518664E4FF4087"
 
+# RA77: a full unaligned word load (lwl / lwr of one word into one
+# register) writes all of it, so its first half does not read the register
+# (decomp_asm.word_pair_first). Callers that load a word that way after the
+# call no longer keep the callee's $v0 live: main 0x8001B588, 0x800270B0
+# and race 0x800835D4 (callee access models) in, opt-in; checked on every
+# call (credits 16, 27 and 87 from the RA77 checks).
+[[body]]
+file = "models/main_8001B588.c"
+name = "DecompMain8001B588"
+
+[[body]]
+file = "models/main_800270B0.c"
+name = "DecompMain800270B0"
+
+[[body]]
+file = "models/race_800835D4.c"
+name = "DecompRace800835D4"
+
 # ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
 # Not generated: their ports.def lines are kept by hand. Listed for their
 # pins only (RA41), which the build checks like the bodies above.
