@@ -406,7 +406,7 @@ def array_views(text, a):
 def da_caller_area_stores(P, addr):
     """RA43: offsets above the function's own frame (from its entry $sp) that
     it stores to: its argument home area (0..15) and the caller's frame."""
-    ins = P.funcs.get(addr)
+    ins = P.piece(addr)
     if ins is None:
         return [0x7FFF]
     fr = da.frame_size(ins)
@@ -646,7 +646,7 @@ class Analysis:
         self.home = False          # RA43: the record also uses the argument home area
         self.rec_off = 0           # RA43: the record's offset from the lowered $sp
         P = program(body.unit)
-        ins = P.funcs.get(body.addr)
+        ins = P.piece(body.addr)        # RA78: also a function inside another's glabel
         if not body.modeled:
             self.errors.append("not a modeled-memory body (no psx_mem.h)")
             return

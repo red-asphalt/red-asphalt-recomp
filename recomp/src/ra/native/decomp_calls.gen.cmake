@@ -106,7 +106,8 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_RESUME_DIR}/race_80083CF4.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8001B588.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800270B0.c"
-    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_800835D4.c")
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_800835D4.c"
+    "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8003AD90.c")
 set(RA_DECOMP_RESUME
     "main/main_800171F8.c|main_800171F8"
     "main/main_80017C08.c|main_80017C08"
@@ -458,3 +459,5 @@ set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/mai
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800270B0_guest=rad_main_800270B0")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_800835D4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800835D4_guest=rad_race_800835D4")
+set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8003AD90.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8003AD90_guest=rad_main_8003AD90")

@@ -110,6 +110,28 @@ class Synthetic(unittest.TestCase):
         self.assertIs(tg._v0_dead_fn("main", 0x8001B588, ()), True)
         self.assertIs(tg._v0_dead_fn("main", 0x800270B0, ()), True)
 
+    def test_function_inside_another_glabel_is_a_piece(self):
+        # RA78: splat lists several library functions as one (main
+        # func_8003A960 holds 0x8003AD90); a piece after a jr $ra, its slot
+        # and nop padding that something calls is its own function; one
+        # nothing names, one not after a return, or one whose branch leaves
+        # it is not, nor a return's delay slot
+        F = self.F
+        P = self.program({
+            F: [addu(V0, A0, ZERO), JR_RA, NOP, NOP,                        # F .. F+0xC
+                addu(V0, A1, ZERO), JR_RA, NOP,                             # F+0x10: called
+                addu(V0, A2, ZERO), JR_RA, NOP,                             # F+0x1C: uncalled
+                addu(V0, A3, ZERO), beq(A0, ZERO, 0x40), NOP, JR_RA, NOP],  # F+0x28: leaves
+            self.G: [jal(F + 0x10), NOP, jal(F + 0x18), NOP, jal(F + 0x28), NOP, JR_RA, NOP],
+        })
+        p = P.piece(F + 0x10)
+        self.assertEqual([i.addr for i in p], [F + 0x10, F + 0x14, F + 0x18])
+        self.assertEqual(P.callee_live(F + 0x10), {A1})
+        self.assertIsNone(P.piece(F + 0x1C))                                # nothing names it
+        self.assertIsNone(P.piece(F + 0x18))                                # a return's slot
+        self.assertIsNone(P.piece(F + 0x28))                                # a branch leaves it
+        self.assertIs(P.piece(F), P.funcs[F])                               # its own glabel
+
     def test_live_in_through_a_call_and_unknown_callee(self):
         P = self.program({
             self.F: [addu(V0, A1, ZERO), JR_RA, NOP],
@@ -923,6 +945,14 @@ class Decomp(unittest.TestCase):
         self.assertEqual(by[0x80077DAC].regs[A1], ("lw", 0x800564C8))      # RA37: D_800564C8
         self.assertEqual(by[0x80077E78].regs[A2], ("lw", 0x800564C8))
         self.assertEqual(by[0x80077CA8].regs[A2], ("keep",))                # the entry value
+
+    def test_rotation_inside_a960_is_wired(self):
+        # RA78: main 0x8003AD90 has no glabel (its code is the third of
+        # func_8003A960's three); the tool takes it from its piece
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "models" / "main_8003AD90.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual((a.ins[0].addr, a.ins[-1].addr), (0x8003AD90, 0x8003AF24))
+        self.assertEqual(a.sites, [])
 
     def test_c_call_tags_split_an_ambiguous_callee(self):
         # RA48: after the first call to 0x8007DDBC the next is one of two

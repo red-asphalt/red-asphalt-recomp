@@ -5603,6 +5603,28 @@ int ra_dbody_race_800835D4(struct CPUState *cpu)
     return 1;
 }
 
+/* ---- main 0x8003AD90 DecompMain8003AD90: decomp/src_nonmatching/models/main_8003AD90.c
+ * frame 0x0, 0 call sites */
+unsigned int rad_main_8003AD90(unsigned int, unsigned int);
+
+int ra_dbody_main_8003AD90(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_main_8003AD90((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
 /* ---- RA43: resume overrides at the call sites that can switch threads */
 static int ra_dres_0(struct CPUState *cpu) { return ra_dbody_resume(cpu, 0u); }
 static int ra_dres_1(struct CPUState *cpu) { return ra_dbody_resume(cpu, 1u); }

@@ -115,6 +115,15 @@ def join(index: dict[str, list[dict]], ports: list[dict], counts: dict[str, dict
     rows, unindexed = [], {u: 0 for u in UNITS}
     for u in UNITS:
         funcs = index[u]
+        # RA78: a decomp body the index has no glabel for (a function listed
+        # inside another's, such as main 0x8003AD90 in func_8003A960) is a
+        # row of its own when its source file names its address
+        have = {f["addr"] for f in funcs}
+        extra = [dict(addr=p["addr"], name=p["name"], state="port", source=p["source"])
+                 for p in ports if p["unit"] == u and p["addr"] not in have
+                 and p["source"].endswith(f"_{p['addr']:08X}.c")]
+        if extra:
+            funcs = sorted(funcs + extra, key=lambda f: f["addr"])
         starts = [f["addr"] for f in funcs]
         per_fn = [0] * len(funcs)
         for a, n in counts[u].items():

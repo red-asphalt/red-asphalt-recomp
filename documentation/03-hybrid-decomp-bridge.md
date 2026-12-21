@@ -161,7 +161,12 @@ address and word, symbol names in the operands). For a body it works out:
   return (a forward must-analysis through the callee's own calls; RA44);
   one the callee may leave as it found it stays live through the call.
   Library code listed without a `glabel` is followed from its address to
-  the `jr $ra` that ends it. RA46: a BIOS call stub reads the argument
+  the `jr $ra` that ends it. RA78: so is a function listed inside another's
+  `glabel` (splat keeps a block of handwritten library code as one
+  function: main `func_8003A960` holds three libgte rotations), when it
+  starts after a `jr $ra`, its slot and nop padding, something names it,
+  and no branch leaves it (`Program.piece`); such a function can also be a
+  wired body itself. RA46: a BIOS call stub reads the argument
   registers of its function (`BIOS_ARGS`, from the psx-spx function
   summary; one not listed still reads all four), and a call to printf
   (`0x80028B60`) with a constant format string reads `$a0` and one argument

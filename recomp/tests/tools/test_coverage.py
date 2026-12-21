@@ -115,6 +115,17 @@ class Coverage(unittest.TestCase):
         with self.assertRaises(SystemExit):
             coverage.join(index, ports, {u: {} for u in coverage.UNITS}, {})
 
+    def test_decomp_body_without_a_glabel_gets_its_row(self):
+        # RA78: main 0x8003AD90 is listed inside another function's glabel
+        index = coverage.load_index(self.t / "index.json")
+        a = 0x80019999
+        ports = coverage.load_ports(self.t / "ports.def") + [
+            dict(symbol="x", addr=a, unit="main", name="X", default_on=False, pure=True,
+                 source=f"decomp/src_nonmatching/models/main_{a:08X}.c")]
+        rows, _ = coverage.join(index, ports, {u: {a: 3, a + 8: 2} for u in coverage.UNITS}, {})
+        r = [r for r in rows if r["unit"] == "main" and r["addr"] == a]
+        self.assertEqual([(x["name"], x["port"], x["entries"]) for x in r], [("X", "opt-in", 5)])
+
     def test_real_ports_def_matches_the_index(self):
         index = coverage.load_index(RECOMP / "decomp_index.json")
         ports = coverage.load_ports(RECOMP / "src" / "ra" / "native" / "ports.def")

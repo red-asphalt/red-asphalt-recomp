@@ -3100,6 +3100,59 @@ off in these runs.
 (the game gives every handle its block first); the staged test (RA72,
 Open) is what runs them.
 
+## RA78 - A function inside another's listing (RA77 follow-up)
+
+Status: Review.
+
+After RA77 the one refusal left on this side was main `0x8003AD90` (a
+callee access model of a libgte rotation): "no listing for the function".
+The decomp's split assembly has no `glabel` for it. Splat lists the block
+of handwritten library code at `0x8003A960` (0x5C8 bytes) as one function,
+`func_8003A960`, which holds three: `0x8003A960`, `0x8003ABF0` and
+`0x8003AD90`, each ending in `jr $ra`. The callers (race `0x80064AA4`,
+`0x8006A45C`, `0x800857FC`, `0x80085898`, `0x8008650C`) already call
+`func_8003AD90`, and the recompiled code has a function there. Only the
+body's own lookup used the `glabel` table; callees were already followed
+by address (RA44's library code).
+
+### Change
+
+- `decomp_asm.py`: `Program.piece(a)`, the instructions of a function
+  with its own `glabel` or, inside another's, from `a` to the `jr $ra` and
+  slot no earlier branch jumps past. Only when `a` starts a piece (the code
+  before it, past nop padding, ends in a `jr $ra` and its slot; `a` is
+  not that slot), something names `a`, and no branch or jump of the piece
+  leaves it. `flow()` takes the piece too, with the listing's operands.
+- `thunk_gen.py`: a body's listing (and its caller-area stores) come from
+  `piece`.
+- `coverage.py`: a port at an address the decomp index has no `glabel`
+  for (the index reads labels too) gets its own row when its source file
+  names that address; any other unindexed port is still an error.
+- `decomp_calls.toml`: `0x8003AD90` wired, opt-in (104 bodies). The
+  generated code of the 103 already wired is unchanged (`thunk_gen.py
+  check` current before the toml change).
+- Tests: a synthetic block of four pieces (one called, one that nothing
+  names, a return's slot, one whose branch leaves it); `0x8003AD90`'s
+  analysis from the real listings (`0x8003AD90` to `0x8003AF24`, no call
+  sites); a coverage row for such a port. Tool tests 114.
+
+`thunk_gen.py report`: 114 of 129 bodies can be wired (was 113); nothing
+else changed. Left: 13 bodies without modeled memory (the decomp's), and
+main `0x8001A394`, race `0x8006F100`, `0x8007DAF4` (unreached).
+
+### Results
+
+| Run | Result |
+| --- | --- |
+| `0x8003AD90` + defaults, checks off (DEMO0..2, scripted race, menus, ending) | DEMO0..2 in their recorded digests; all finished; 0 declined, 0 dropped, no body stops; calls 4,578 / 331 / 1,529 / 5,082 / 4,948 / 1,780 |
+| `0x8003AD90` only, `RA_NATIVE_CHECK=1` (DEMO0..2, race, menus) | DEMO0..2 in their digests; every call checked and matched, 0 diverged, 0 abandoned: 16,509 |
+| the same, `RA_NATIVE_CHECK_FAULT=1` (DEMO0, race) | caught on every checked call (4,578 and 5,415) |
+
+It is a leaf (no call), so rule 4 does not apply. Credit (`self_avg` of
+the checked originals, weighted by checked calls): 219.
+
+Proposed for acceptance: `0x8003AD90`, credit 219.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

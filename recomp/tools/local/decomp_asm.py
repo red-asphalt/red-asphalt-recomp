@@ -393,6 +393,48 @@ class Program:
                             self._insns[a] = Insn(a, listing_word(m.group(2)), m.group(3), m.group(4))
         return self._insns
 
+    def piece(self, a):
+        """RA78: the instructions of function a when it has no glabel of its
+        own but sits inside another's (splat keeps a block of handwritten
+        library code as one function: main func_8003A960 holds three libgte
+        rotations, 0x8003A960, 0x8003ABF0 and 0x8003AD90). From a to the
+        `jr $ra` and slot that no earlier branch jumps past. Only when a
+        starts a piece (the code before it, past nop padding, ends in a
+        `jr $ra` and its slot), something names a (a jal, a jump, an address)
+        and no branch of the piece leaves it; None otherwise. A function
+        with its own glabel is its listing."""
+        if a in self.funcs:
+            return self.funcs[a]
+        ins = self.insns()
+        if a not in ins:
+            return None
+        x = a - 4
+        while x in ins and ins[x].word == 0 and not is_jr_ra(ins[x]):
+            x -= 4
+        if x not in ins or not ((is_jr_ra(ins[x]) and x <= a - 8) or
+                                (x - 4 in ins and is_jr_ra(ins[x - 4]))):
+            return None                 # not after a return (or a is its slot)
+        if not self.referenced(a):
+            return None
+        out, far, k = [], a, a
+        while k in ins:
+            i = ins[k]
+            out.append(i)
+            if i.op in (1, 4, 5, 6, 7):
+                far = max(far, branch_target(i))
+            if is_jr_ra(i) and k >= far:
+                if k + 4 not in ins:
+                    return None
+                out.append(ins[k + 4])
+                end = k + 4
+                for j in out:
+                    t = branch_target(j) if j.op in (1, 2, 4, 5, 6, 7) else None
+                    if t is not None and not (a <= t <= end):
+                        return None
+                return out
+            k += 4
+        return None
+
     def func_start(self, a):
         """The start of the function holding address a: its glabel, or in
         library code the instruction after the previous `jr $ra` and slot."""
@@ -1192,7 +1234,8 @@ class Program:
 
     def flow(self, a) -> Flow:
         if a not in self._flow:
-            self._flow[a] = Flow(self.funcs[a] if a in self.funcs else self._raw_listing(a))
+            self._flow[a] = Flow(self.funcs[a] if a in self.funcs else
+                                 (self.piece(a) or self._raw_listing(a)))
         return self._flow[a]
 
     def _raw_listing(self, a):
