@@ -252,7 +252,8 @@ set(RA_DECOMP_ACCEPTED
     "models/race_80083CF4.c|DecompRace80083CF4|82518664E4FF4087"
     "models/main_8001B588.c|DecompMain8001B588|37350C0AD610C542"
     "models/main_800270B0.c|DecompMain800270B0|53D3D3476149D653"
-    "models/race_800835D4.c|DecompRace800835D4|620C5F543509F315")
+    "models/race_800835D4.c|DecompRace800835D4|620C5F543509F315"
+    "models/main_8003AD90.c|DecompMain8003AD90|9058803AAF5C8D27")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80011C98.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011C98=rad_main_80011C98;func_80011F80=rad_main_80011C98_func_80011F80;func_80013A20=rad_main_80011C98_func_80013A20")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80015FC4.c"

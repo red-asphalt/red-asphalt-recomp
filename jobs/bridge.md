@@ -3102,7 +3102,7 @@ Open) is what runs them.
 
 ## RA78 - A function inside another's listing (RA77 follow-up)
 
-Status: Review.
+Status: Done (2026-12-21). User accepted.
 
 After RA77 the one refusal left on this side was main `0x8003AD90` (a
 callee access model of a libgte rotation): "no listing for the function".
@@ -3152,6 +3152,17 @@ It is a leaf (no call), so rule 4 does not apply. Credit (`self_avg` of
 the checked originals, weighted by checked calls): 219.
 
 Proposed for acceptance: `0x8003AD90`, credit 219.
+
+### Accepted (2026-12-21)
+
+Pinned with `thunk_gen.py accept`, credit 219 (the source unchanged since
+the checks). On by default in Modernized: 110 decomp bodies, 117 ports
+with the hand-written ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip, codes, car, story and light routes | DEMO0..2 in their recorded digests; all 15 finished; 0 declined, 0 dropped, no body stops, 0 diverged; `0x8003AD90` 30,757 calls; resume points 5,654 real resumes, all came back |
+| the same with `RA_RESUME_FORCE=1` (but ARENA and pause) | DEMO0..2 in their digests; all 13 finished; 882,154 of 882,154 forced resumes came back, 0 declined, 0 dropped |
 
 ## RA14 - Impure port validation
 

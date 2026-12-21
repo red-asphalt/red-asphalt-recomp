@@ -743,11 +743,13 @@ accepted = "620C5F543509F315"
 
 # RA78: a function with no glabel of its own, listed inside another's
 # (decomp_asm.Program.piece): main 0x8003AD90 (a libgte rotation, the third
-# of the three in func_8003A960's listing; a callee access model) in, opt-in;
-# checked on every call (credit 219 from the RA78 checks).
+# of the three in func_8003A960's listing; a callee access model) in;
+# checked on every call (credit 219 from the RA78 checks), accepted.
 [[body]]
 file = "models/main_8003AD90.c"
 name = "DecompMain8003AD90"
+credit = 219
+accepted = "9058803AAF5C8D27"
 
 # ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
 # Not generated: their ports.def lines are kept by hand. Listed for their

@@ -414,7 +414,7 @@ RA_PORT(ra_dbody_race_800835D4, 0x800835D4u, "race", "DecompRace800835D4",
         "decomp/src_nonmatching/models/race_800835D4.c", 87u, RA_PORT_PURE | RA_PORT_V0_DEAD, 0x0u,
         0x8C820008u, 0x00073880u)
 RA_PORT(ra_dbody_main_8003AD90, 0x8003AD90u, "main", "DecompMain8003AD90",
-        "decomp/src_nonmatching/models/main_8003AD90.c", 0u, RA_PORT_PURE | RA_PORT_OPT_IN, 0x0u,
+        "decomp/src_nonmatching/models/main_8003AD90.c", 219u, RA_PORT_PURE, 0x0u,
         0x00807821u, 0x00A01021u)
 /* thunk_gen.py: end */
 #endif
