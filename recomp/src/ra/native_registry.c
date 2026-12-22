@@ -91,10 +91,13 @@ static int selected(const RANativePort *p, const char *spec)
         return (p->flags & RA_PORT_OPT_IN) == 0 && !source_changed(p);
     if (!strcmp(spec, "0") || !strcmp(spec, "off") || !strcmp(spec, "none"))
         return 0;
-    char buf[1024];
+    char buf[8192];
     snprintf(buf, sizeof buf, "%s", spec);
     for (char *tok = strtok(buf, ", "); tok; tok = strtok(NULL, ", ")) {
         if (!strcmp(tok, p->name)) return 1;
+        /* RA79: a name prefix ending in '*' ("Matched*": every matched body) */
+        size_t tl = strlen(tok);
+        if (tl > 1 && tok[tl - 1] == '*' && !strncmp(tok, p->name, tl - 1)) return 1;
         /* RA43: "all" in a list adds the default set (all,ResumeText) */
         if (!strcmp(tok, "all") && (p->flags & RA_PORT_OPT_IN) == 0 && !source_changed(p)) return 1;
         char *end = NULL;

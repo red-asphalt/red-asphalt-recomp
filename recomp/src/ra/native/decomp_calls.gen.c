@@ -3512,7 +3512,7 @@ int ra_dbody_race_80064C48(struct CPUState *cpu)
 }
 
 /* ---- race 0x80065588 DecompRace80065588: decomp/src_nonmatching/race/race_80065588.c
- * frame 0x28, 3 call sites */
+ * frame 0x28, 3 call sites; $v0 dead at the return (no caller reads it) */
 void rad_race_80065588(unsigned int, unsigned int);
 
 static const RaDSite s_race_80065588_sites[] = {
@@ -3571,7 +3571,6 @@ static int ra_dbody_race_80065588_go(struct CPUState *cpu, int rsite, uint32_t r
     ra_psx_journal_end();
     ra_dbody_leave(&ctx);
     if (rsite >= 0) cpu->gpr[31] = rra;
-    cpu->gpr[2] = ra_lw(0x8008685Cu);
     return 1;
 }
 
@@ -5624,6 +5623,2849 @@ int ra_dbody_main_8003AD90(struct CPUState *cpu)
     cpu->gpr[2] = v;
     return 1;
 }
+
+#ifdef RA_DECOMP_MATCHED
+
+/* ---- main 0x80011F80 MatchedMain80011F80: decomp/src/main/main_80011F80.c
+ * frame 0x0, 0 call sites */
+void rad_main_80011F80(void);
+
+int ra_dbody_main_80011F80(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80011F80();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0xFFFFFFFFu;
+    return 1;
+}
+
+/* ---- main 0x80012074 MatchedMain80012074: decomp/src/main/main_80012074.c
+ * frame 0x0, 0 call sites */
+void rad_main_80012074(unsigned int, int);
+
+int ra_dbody_main_80012074(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80012074((unsigned int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000054u;
+    return 1;
+}
+
+/* ---- main 0x8001255C MatchedMain8001255C: decomp/src/main/main_8001255C.c
+ * frame 0x0, 0 call sites */
+unsigned int rad_main_8001255C(void);
+
+int ra_dbody_main_8001255C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_main_8001255C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80013A74 MatchedMain80013A74: decomp/src/main/main_80013A74.c
+ * frame 0x0, 0 call sites */
+int rad_main_80013A74(int);
+
+int ra_dbody_main_80013A74(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80013A74((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80013AAC MatchedMain80013AAC: decomp/src/main/main_80013AAC.c
+ * frame 0x0, 0 call sites */
+int rad_main_80013AAC(int);
+
+int ra_dbody_main_80013AAC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80013AAC((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80013AD8 MatchedMain80013AD8: decomp/src/main/main_80013AD8.c
+ * frame 0x0, 0 call sites */
+int rad_main_80013AD8(void);
+
+int ra_dbody_main_80013AD8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80013AD8();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80013E3C MatchedMain80013E3C: decomp/src/main/main_80013E3C.c
+ * frame 0x0, 0 call sites */
+int rad_main_80013E3C(int);
+
+int ra_dbody_main_80013E3C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80013E3C((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80014068 MatchedMain80014068: decomp/src/main/main_80014068.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80014068(unsigned int, unsigned int, unsigned int, unsigned int);
+
+int ra_dbody_main_80014068(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80014068((unsigned int)a0, (unsigned int)a1, (unsigned int)a2, (unsigned int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80014F98 MatchedMain80014F98: decomp/src/main/main_80014F98.c
+ * frame 0x0, 0 call sites */
+int rad_main_80014F98(unsigned int, unsigned int, int);
+
+int ra_dbody_main_80014F98(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80014F98((unsigned int)a0, (unsigned int)a1, (int)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80015EA4 MatchedMain80015EA4: decomp/src/main/main_80015EA4.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80015EA4(unsigned int, int, int, short, short, short, short, unsigned char);
+
+int ra_dbody_main_80015EA4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    const uint32_t a4 = ra_lw(cpu->gpr[29] + 0x10u);
+    const uint32_t a5 = ra_lw(cpu->gpr[29] + 0x14u);
+    const uint32_t a6 = ra_lw(cpu->gpr[29] + 0x18u);
+    const uint32_t a7 = ra_lw(cpu->gpr[29] + 0x1Cu);
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80015EA4((unsigned int)a0, (int)a1, (int)a2, (short)a3, (short)a4, (short)a5, (short)a6, (unsigned char)a7);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x8001649C MatchedMain8001649C: decomp/src/main/main_8001649C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8001649C(int);
+
+int ra_dbody_main_8001649C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001649C((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80016B94 MatchedMain80016B94: decomp/src/main/main_80016B94.c
+ * frame 0x0, 0 call sites */
+void rad_main_80016B94(void);
+
+int ra_dbody_main_80016B94(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80016B94();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x000001F5u;
+    return 1;
+}
+
+/* ---- main 0x80017368 MatchedMain80017368: decomp/src/main/main_80017368.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80017368(unsigned int, unsigned char, unsigned char, unsigned char, unsigned char);
+
+int ra_dbody_main_80017368(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    const uint32_t a4 = ra_lw(cpu->gpr[29] + 0x10u);
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80017368((unsigned int)a0, (unsigned char)a1, (unsigned char)a2, (unsigned char)a3, (unsigned char)a4);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80017918 MatchedMain80017918: decomp/src/main/main_80017918.c
+ * frame 0x0, 0 call sites */
+void rad_main_80017918(int);
+
+int ra_dbody_main_80017918(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80017918((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80018330 MatchedMain80018330: decomp/src/main/main_80018330.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80018330(unsigned int);
+
+int ra_dbody_main_80018330(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80018330((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80018640 MatchedMain80018640: decomp/src/main/main_80018640.c
+ * frame 0x0, 0 call sites */
+int rad_main_80018640(unsigned int, unsigned int);
+
+int ra_dbody_main_80018640(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80018640((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80018888 MatchedMain80018888: decomp/src/main/main_80018888.c
+ * frame 0x0, 0 call sites */
+void rad_main_80018888(int);
+
+int ra_dbody_main_80018888(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80018888((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800188A0 MatchedMain800188A0: decomp/src/main/main_800188A0.c
+ * frame 0x0, 0 call sites */
+void rad_main_800188A0(int, int, int, int);
+
+int ra_dbody_main_800188A0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800188A0((int)a0, (int)a1, (int)a2, (int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80018D9C MatchedMain80018D9C: decomp/src/main/main_80018D9C.c
+ * frame 0x0, 0 call sites */
+int rad_main_80018D9C(unsigned int);
+
+int ra_dbody_main_80018D9C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80018D9C((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80018F50 MatchedMain80018F50: decomp/src/main/main_80018F50.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80018F50(unsigned int, int, unsigned int, unsigned int);
+
+int ra_dbody_main_80018F50(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80018F50((unsigned int)a0, (int)a1, (unsigned int)a2, (unsigned int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80019014 MatchedMain80019014: decomp/src/main/main_80019014.c
+ * frame 0x0, 0 call sites */
+void rad_main_80019014(int);
+
+int ra_dbody_main_80019014(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80019014((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80019020 MatchedMain80019020: decomp/src/main/main_80019020.c
+ * frame 0x0, 0 call sites */
+void rad_main_80019020(int, int);
+
+int ra_dbody_main_80019020(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80019020((int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x8001B1A0 MatchedMain8001B1A0: decomp/src/main/main_8001B1A0.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8001B1A0(unsigned int, unsigned int, unsigned char, int);
+
+int ra_dbody_main_8001B1A0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001B1A0((unsigned int)a0, (unsigned int)a1, (unsigned char)a2, (int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x8001B424 MatchedMain8001B424: decomp/src/main/main_8001B424.c
+ * frame 0x0, 0 call sites */
+void rad_main_8001B424(int, int, int);
+
+int ra_dbody_main_8001B424(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001B424((int)a0, (int)a1, (int)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x8001B61C MatchedMain8001B61C: decomp/src/main/main_8001B61C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8001B61C(int);
+
+int ra_dbody_main_8001B61C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001B61C((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x8001FC7C MatchedMain8001FC7C: decomp/src/main/main_8001FC7C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8001FC7C(void);
+
+int ra_dbody_main_8001FC7C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001FC7C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x8001FF88 MatchedMain8001FF88: decomp/src/main/main_8001FF88.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8001FF88(unsigned int, unsigned short, int, unsigned short, unsigned short);
+
+int ra_dbody_main_8001FF88(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    const uint32_t a4 = ra_lw(cpu->gpr[29] + 0x10u);
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8001FF88((unsigned int)a0, (unsigned short)a1, (int)a2, (unsigned short)a3, (unsigned short)a4);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80020068 MatchedMain80020068: decomp/src/main/main_80020068.c
+ * frame 0x0, 0 call sites */
+void rad_main_80020068(void);
+
+int ra_dbody_main_80020068(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80020068();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80020090 MatchedMain80020090: decomp/src/main/main_80020090.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80020090(short);
+
+int ra_dbody_main_80020090(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80020090((short)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800200D4 MatchedMain800200D4: decomp/src/main/main_800200D4.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_800200D4(short);
+
+int ra_dbody_main_800200D4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800200D4((short)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800205D8 MatchedMain800205D8: decomp/src/main/main_800205D8.c
+ * frame 0x0, 0 call sites */
+void rad_main_800205D8(int);
+
+int ra_dbody_main_800205D8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800205D8((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x80049164u;
+    return 1;
+}
+
+/* ---- main 0x8002090C MatchedMain8002090C: decomp/src/main/main_8002090C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_8002090C(void);
+
+int ra_dbody_main_8002090C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_8002090C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80020928 MatchedMain80020928: decomp/src/main/main_80020928.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80020928(void);
+
+int ra_dbody_main_80020928(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80020928();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80021470 MatchedMain80021470: decomp/src/main/main_80021470.c
+ * frame 0x8, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80021470(unsigned int, int);
+
+int ra_dbody_main_80021470(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80021470((unsigned int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80021580 MatchedMain80021580: decomp/src/main/main_80021580.c
+ * frame 0x0, 0 call sites */
+int rad_main_80021580(unsigned int, unsigned int);
+
+int ra_dbody_main_80021580(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80021580((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80021638 MatchedMain80021638: decomp/src/main/main_80021638.c
+ * frame 0x0, 0 call sites */
+void rad_main_80021638(unsigned int, int, int);
+
+int ra_dbody_main_80021638(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80021638((unsigned int)a0, (int)a1, (int)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800223A4 MatchedMain800223A4: decomp/src/main/main_800223A4.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_800223A4(unsigned char);
+
+int ra_dbody_main_800223A4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800223A4((unsigned char)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80022428 MatchedMain80022428: decomp/src/main/main_80022428.c
+ * frame 0x0, 0 call sites */
+void rad_main_80022428(unsigned int);
+
+int ra_dbody_main_80022428(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80022428((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- main 0x800224C4 MatchedMain800224C4: decomp/src/main/main_800224C4.c
+ * frame 0x0, 0 call sites */
+void rad_main_800224C4(void);
+
+int ra_dbody_main_800224C4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800224C4();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800234DC MatchedMain800234DC: decomp/src/main/main_800234DC.c
+ * frame 0x0, 0 call sites */
+int rad_main_800234DC(void);
+
+int ra_dbody_main_800234DC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_800234DC();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80023534 MatchedMain80023534: decomp/src/main/main_80023534.c
+ * frame 0x0, 0 call sites */
+void rad_main_80023534(unsigned int, int, int, unsigned int);
+
+int ra_dbody_main_80023534(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80023534((unsigned int)a0, (int)a1, (int)a2, (unsigned int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800239DC MatchedMain800239DC: decomp/src/main/main_800239DC.c
+ * frame 0x0, 0 call sites */
+void rad_main_800239DC(unsigned int);
+
+int ra_dbody_main_800239DC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800239DC((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80023DF8 MatchedMain80023DF8: decomp/src/main/main_80023DF8.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80023DF8(unsigned int);
+
+int ra_dbody_main_80023DF8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80023DF8((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80023ECC MatchedMain80023ECC: decomp/src/main/main_80023ECC.c
+ * frame 0x0, 0 call sites */
+void rad_main_80023ECC(void);
+
+int ra_dbody_main_80023ECC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80023ECC();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- main 0x80024110 MatchedMain80024110: decomp/src/main/main_80024110.c
+ * frame 0x0, 0 call sites */
+int rad_main_80024110(int, int);
+
+int ra_dbody_main_80024110(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80024110((int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x800251DC MatchedMain800251DC: decomp/src/main/main_800251DC.c
+ * frame 0x0, 0 call sites */
+void rad_main_800251DC(void);
+
+int ra_dbody_main_800251DC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800251DC();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- main 0x800251F0 MatchedMain800251F0: decomp/src/main/main_800251F0.c
+ * frame 0x0, 0 call sites */
+void rad_main_800251F0(void);
+
+int ra_dbody_main_800251F0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_800251F0();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x80025EC0 MatchedMain80025EC0: decomp/src/main/main_80025EC0.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_main_80025EC0(unsigned int, unsigned int);
+
+int ra_dbody_main_80025EC0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_main_80025EC0((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- main 0x800271C0 MatchedMain800271C0: decomp/src/main/main_800271C0.c
+ * frame 0x0, 0 call sites */
+unsigned int rad_main_800271C0(int);
+
+int ra_dbody_main_800271C0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_main_800271C0((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x800271E8 MatchedMain800271E8: decomp/src/main/main_800271E8.c
+ * frame 0x0, 0 call sites */
+unsigned int rad_main_800271E8(unsigned int);
+
+int ra_dbody_main_800271E8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_main_800271E8((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x800272EC MatchedMain800272EC: decomp/src/main/main_800272EC.c
+ * frame 0x0, 0 call sites */
+unsigned int rad_main_800272EC(unsigned int);
+
+int ra_dbody_main_800272EC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_main_800272EC((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- main 0x80027300 MatchedMain80027300: decomp/src/main/main_80027300.c
+ * frame 0x0, 0 call sites */
+int rad_main_80027300(int, unsigned int);
+
+int ra_dbody_main_80027300(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_main_80027300((int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- menus 0x80060C3C MatchedMenus80060C3C: decomp/src/menus/menus_80060C3C.c
+ * frame 0x0, 0 call sites */
+void rad_menus_80060C3C(void);
+
+int ra_dbody_menus_80060C3C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80060C3C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x0000000Cu;
+    return 1;
+}
+
+/* ---- menus 0x800634F8 MatchedMenus800634F8: decomp/src/menus/menus_800634F8.c
+ * frame 0x0, 0 call sites */
+int rad_menus_800634F8(void);
+
+int ra_dbody_menus_800634F8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_menus_800634F8();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- menus 0x80063504 MatchedMenus80063504: decomp/src/menus/menus_80063504.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_80063504(int);
+
+int ra_dbody_menus_80063504(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80063504((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x8006370C MatchedMenus8006370C: decomp/src/menus/menus_8006370C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_8006370C(int);
+
+int ra_dbody_menus_8006370C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_8006370C((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x80066AA0 MatchedMenus80066AA0: decomp/src/menus/menus_80066AA0.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_80066AA0(void);
+
+int ra_dbody_menus_80066AA0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80066AA0();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x80068BB8 MatchedMenus80068BB8: decomp/src/menus/menus_80068BB8.c
+ * frame 0x0, 0 call sites */
+void rad_menus_80068BB8(int);
+
+int ra_dbody_menus_80068BB8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80068BB8((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- menus 0x800696E0 MatchedMenus800696E0: decomp/src/menus/menus_800696E0.c
+ * frame 0x8, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_800696E0(unsigned int, short);
+
+int ra_dbody_menus_800696E0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_800696E0((unsigned int)a0, (short)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x80069C28 MatchedMenus80069C28: decomp/src/menus/menus_80069C28.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_80069C28(unsigned int, int, unsigned char);
+
+int ra_dbody_menus_80069C28(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80069C28((unsigned int)a0, (int)a1, (unsigned char)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x8006A71C MatchedMenus8006A71C: decomp/src/menus/menus_8006A71C.c
+ * frame 0x0, 0 call sites */
+int rad_menus_8006A71C(void);
+
+int ra_dbody_menus_8006A71C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_menus_8006A71C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- menus 0x80073014 MatchedMenus80073014: decomp/src/menus/menus_80073014.c
+ * frame 0x0, 0 call sites */
+void rad_menus_80073014(unsigned int);
+
+int ra_dbody_menus_80073014(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80073014((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x800730B0 MatchedMenus800730B0: decomp/src/menus/menus_800730B0.c
+ * frame 0x0, 0 call sites */
+void rad_menus_800730B0(void);
+
+int ra_dbody_menus_800730B0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_800730B0();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- menus 0x80073134 MatchedMenus80073134: decomp/src/menus/menus_80073134.c
+ * frame 0x0, 0 call sites */
+int rad_menus_80073134(void);
+
+int ra_dbody_menus_80073134(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_menus_80073134();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- menus 0x80073164 MatchedMenus80073164: decomp/src/menus/menus_80073164.c
+ * frame 0x0, 0 call sites */
+void rad_menus_80073164(int, int);
+
+int ra_dbody_menus_80073164(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80073164((int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- menus 0x80075890 MatchedMenus80075890: decomp/src/menus/menus_80075890.c
+ * frame 0x8, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_menus_80075890(unsigned int, int, int, int);
+
+int ra_dbody_menus_80075890(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_menus_80075890((unsigned int)a0, (int)a1, (int)a2, (int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8005EDEC MatchedRace8005EDEC: decomp/src/race/race_8005EDEC.c
+ * frame 0x0, 0 call sites */
+void rad_race_8005EDEC(int, int);
+
+int ra_dbody_race_8005EDEC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8005EDEC((int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- race 0x8005FC48 MatchedRace8005FC48: decomp/src/race/race_8005FC48.c
+ * frame 0x8, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8005FC48(int, int, int);
+
+int ra_dbody_race_8005FC48(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8005FC48((int)a0, (int)a1, (int)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8005FD28 MatchedRace8005FD28: decomp/src/race/race_8005FD28.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8005FD28(signed char, signed char);
+
+int ra_dbody_race_8005FD28(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8005FD28((signed char)a0, (signed char)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006049C MatchedRace8006049C: decomp/src/race/race_8006049C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8006049C(unsigned int, int, unsigned char);
+
+int ra_dbody_race_8006049C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006049C((unsigned int)a0, (int)a1, (unsigned char)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800611A4 MatchedRace800611A4: decomp/src/race/race_800611A4.c
+ * frame 0x0, 0 call sites */
+void rad_race_800611A4(unsigned int);
+
+int ra_dbody_race_800611A4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800611A4((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0xFFFFFFFFu;
+    return 1;
+}
+
+/* ---- race 0x80062DA4 MatchedRace80062DA4: decomp/src/race/race_80062DA4.c
+ * frame 0x0, 0 call sites */
+int rad_race_80062DA4(unsigned int);
+
+int ra_dbody_race_80062DA4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80062DA4((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800631A8 MatchedRace800631A8: decomp/src/race/race_800631A8.c
+ * frame 0x0, 0 call sites */
+int rad_race_800631A8(unsigned int);
+
+int ra_dbody_race_800631A8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_800631A8((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80063768 MatchedRace80063768: decomp/src/race/race_80063768.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80063768(int, unsigned int);
+
+int ra_dbody_race_80063768(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80063768((int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800637A4 MatchedRace800637A4: decomp/src/race/race_800637A4.c
+ * frame 0x0, 0 call sites */
+int rad_race_800637A4(unsigned int);
+
+int ra_dbody_race_800637A4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_800637A4((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800637E4 MatchedRace800637E4: decomp/src/race/race_800637E4.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_800637E4(unsigned int, unsigned int);
+
+int ra_dbody_race_800637E4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800637E4((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80063804 MatchedRace80063804: decomp/src/race/race_80063804.c
+ * frame 0x0, 0 call sites */
+int rad_race_80063804(unsigned int);
+
+int ra_dbody_race_80063804(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80063804((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800638F4 MatchedRace800638F4: decomp/src/race/race_800638F4.c
+ * frame 0x0, 0 call sites */
+int rad_race_800638F4(unsigned int);
+
+int ra_dbody_race_800638F4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_800638F4((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80063A14 MatchedRace80063A14: decomp/src/race/race_80063A14.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80063A14(unsigned int, unsigned int);
+
+int ra_dbody_race_80063A14(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80063A14((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80063EDC MatchedRace80063EDC: decomp/src/race/race_80063EDC.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80063EDC(int, unsigned int);
+
+int ra_dbody_race_80063EDC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80063EDC((int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80063F28 MatchedRace80063F28: decomp/src/race/race_80063F28.c
+ * frame 0x0, 0 call sites */
+int rad_race_80063F28(unsigned int);
+
+int ra_dbody_race_80063F28(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80063F28((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80063F30 MatchedRace80063F30: decomp/src/race/race_80063F30.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80063F30(int, unsigned int);
+
+int ra_dbody_race_80063F30(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80063F30((int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80063F80 MatchedRace80063F80: decomp/src/race/race_80063F80.c
+ * frame 0x0, 0 call sites */
+int rad_race_80063F80(unsigned int);
+
+int ra_dbody_race_80063F80(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80063F80((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80063F88 MatchedRace80063F88: decomp/src/race/race_80063F88.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80063F88(unsigned int, unsigned int);
+
+int ra_dbody_race_80063F88(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80063F88((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80063FA4 MatchedRace80063FA4: decomp/src/race/race_80063FA4.c
+ * frame 0x0, 0 call sites */
+int rad_race_80063FA4(unsigned int);
+
+int ra_dbody_race_80063FA4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80063FA4((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80064274 MatchedRace80064274: decomp/src/race/race_80064274.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80064274(unsigned int, unsigned int);
+
+int ra_dbody_race_80064274(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80064274((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800657C0 MatchedRace800657C0: decomp/src/race/race_800657C0.c
+ * frame 0x0, 0 call sites */
+unsigned short rad_race_800657C0(int);
+
+int ra_dbody_race_800657C0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_race_800657C0((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80065800 MatchedRace80065800: decomp/src/race/race_80065800.c
+ * frame 0x0, 0 call sites */
+void rad_race_80065800(unsigned int);
+
+int ra_dbody_race_80065800(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80065800((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x000000FFu;
+    return 1;
+}
+
+/* ---- race 0x8006580C MatchedRace8006580C: decomp/src/race/race_8006580C.c
+ * frame 0x0, 0 call sites */
+void rad_race_8006580C(unsigned int);
+
+int ra_dbody_race_8006580C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006580C((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x000000FFu;
+    return 1;
+}
+
+/* ---- race 0x80065818 MatchedRace80065818: decomp/src/race/race_80065818.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80065818(unsigned int, int);
+
+int ra_dbody_race_80065818(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80065818((unsigned int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006583C MatchedRace8006583C: decomp/src/race/race_8006583C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8006583C(unsigned int, int);
+
+int ra_dbody_race_8006583C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006583C((unsigned int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80066110 MatchedRace80066110: decomp/src/race/race_80066110.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80066110(unsigned int);
+
+int ra_dbody_race_80066110(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80066110((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80067C4C MatchedRace80067C4C: decomp/src/race/race_80067C4C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80067C4C(unsigned int);
+
+int ra_dbody_race_80067C4C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80067C4C((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006822C MatchedRace8006822C: decomp/src/race/race_8006822C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8006822C(unsigned int, short);
+
+int ra_dbody_race_8006822C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006822C((unsigned int)a0, (short)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80069588 MatchedRace80069588: decomp/src/race/race_80069588.c
+ * frame 0x0, 0 call sites */
+short rad_race_80069588(unsigned int, unsigned int);
+
+int ra_dbody_race_80069588(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80069588((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80069DEC MatchedRace80069DEC: decomp/src/race/race_80069DEC.c
+ * frame 0x0, 0 call sites */
+void rad_race_80069DEC(unsigned int);
+
+int ra_dbody_race_80069DEC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80069DEC((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000002u;
+    return 1;
+}
+
+/* ---- race 0x80069FE0 MatchedRace80069FE0: decomp/src/race/race_80069FE0.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80069FE0(unsigned int, short);
+
+int ra_dbody_race_80069FE0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80069FE0((unsigned int)a0, (short)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006B080 MatchedRace8006B080: decomp/src/race/race_8006B080.c
+ * frame 0x0, 0 call sites */
+void rad_race_8006B080(unsigned int);
+
+int ra_dbody_race_8006B080(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006B080((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006B498 MatchedRace8006B498: decomp/src/race/race_8006B498.c
+ * frame 0x0, 0 call sites */
+int rad_race_8006B498(unsigned int);
+
+int ra_dbody_race_8006B498(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_8006B498((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x8006D51C MatchedRace8006D51C: decomp/src/race/race_8006D51C.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8006D51C(int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
+
+int ra_dbody_race_8006D51C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    const uint32_t a4 = ra_lw(cpu->gpr[29] + 0x10u);
+    const uint32_t a5 = ra_lw(cpu->gpr[29] + 0x14u);
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006D51C((int)a0, (unsigned int)a1, (unsigned int)a2, (unsigned int)a3, (unsigned int)a4, (unsigned int)a5);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006EBBC MatchedRace8006EBBC: decomp/src/race/race_8006EBBC.c
+ * frame 0x0, 0 call sites */
+void rad_race_8006EBBC(int, int);
+
+int ra_dbody_race_8006EBBC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006EBBC((int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006F198 MatchedRace8006F198: decomp/src/race/race_8006F198.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8006F198(unsigned int);
+
+int ra_dbody_race_8006F198(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006F198((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8006F1B8 MatchedRace8006F1B8: decomp/src/race/race_8006F1B8.c
+ * frame 0x0, 0 call sites */
+void rad_race_8006F1B8(unsigned int);
+
+int ra_dbody_race_8006F1B8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8006F1B8((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x000002D0u;
+    return 1;
+}
+
+/* ---- race 0x80070154 MatchedRace80070154: decomp/src/race/race_80070154.c
+ * frame 0x0, 0 call sites */
+int rad_race_80070154(unsigned int, unsigned int, unsigned int);
+
+int ra_dbody_race_80070154(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80070154((unsigned int)a0, (unsigned int)a1, (unsigned int)a2);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800713FC MatchedRace800713FC: decomp/src/race/race_800713FC.c
+ * frame 0x0, 0 call sites */
+void rad_race_800713FC(void);
+
+int ra_dbody_race_800713FC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800713FC();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80072C30 MatchedRace80072C30: decomp/src/race/race_80072C30.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80072C30(unsigned int, unsigned int);
+
+int ra_dbody_race_80072C30(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80072C30((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8007462C MatchedRace8007462C: decomp/src/race/race_8007462C.c
+ * frame 0x0, 0 call sites */
+void rad_race_8007462C(void);
+
+int ra_dbody_race_8007462C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8007462C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000020u;
+    return 1;
+}
+
+/* ---- race 0x80075498 MatchedRace80075498: decomp/src/race/race_80075498.c
+ * frame 0x30, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80075498(unsigned int, short);
+
+int ra_dbody_race_80075498(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x30u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80075498((unsigned int)a0, (short)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800759C0 MatchedRace800759C0: decomp/src/race/race_800759C0.c
+ * frame 0x10, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_800759C0(unsigned int, short);
+
+int ra_dbody_race_800759C0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x10u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800759C0((unsigned int)a0, (short)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80075BFC MatchedRace80075BFC: decomp/src/race/race_80075BFC.c
+ * frame 0x10, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80075BFC(unsigned int, short);
+
+int ra_dbody_race_80075BFC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x10u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80075BFC((unsigned int)a0, (short)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80076BD4 MatchedRace80076BD4: decomp/src/race/race_80076BD4.c
+ * frame 0x0, 0 call sites */
+void rad_race_80076BD4(unsigned int);
+
+int ra_dbody_race_80076BD4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80076BD4((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0xFFFFFFFFu;
+    return 1;
+}
+
+/* ---- race 0x800781D4 MatchedRace800781D4: decomp/src/race/race_800781D4.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_800781D4(unsigned int, int);
+
+int ra_dbody_race_800781D4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800781D4((unsigned int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800783C4 MatchedRace800783C4: decomp/src/race/race_800783C4.c
+ * frame 0x0, 0 call sites */
+void rad_race_800783C4(void);
+
+int ra_dbody_race_800783C4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800783C4();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80078988 MatchedRace80078988: decomp/src/race/race_80078988.c
+ * frame 0x0, 0 call sites */
+void rad_race_80078988(int, int);
+
+int ra_dbody_race_80078988(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80078988((int)a0, (int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = ra_lw(0x800564C8u);
+    return 1;
+}
+
+/* ---- race 0x80078DCC MatchedRace80078DCC: decomp/src/race/race_80078DCC.c
+ * frame 0x0, 0 call sites */
+int rad_race_80078DCC(void);
+
+int ra_dbody_race_80078DCC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_80078DCC();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800796E0 MatchedRace800796E0: decomp/src/race/race_800796E0.c
+ * frame 0x0, 0 call sites */
+void rad_race_800796E0(void);
+
+int ra_dbody_race_800796E0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800796E0();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000001u;
+    return 1;
+}
+
+/* ---- race 0x80079BFC MatchedRace80079BFC: decomp/src/race/race_80079BFC.c
+ * frame 0x0, 0 call sites */
+void rad_race_80079BFC(void);
+
+int ra_dbody_race_80079BFC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80079BFC();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8007A214 MatchedRace8007A214: decomp/src/race/race_8007A214.c
+ * frame 0x8, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8007A214(void);
+
+int ra_dbody_race_8007A214(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8007A214();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8007E4CC MatchedRace8007E4CC: decomp/src/race/race_8007E4CC.c
+ * frame 0x0, 0 call sites */
+void rad_race_8007E4CC(unsigned int);
+
+int ra_dbody_race_8007E4CC(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8007E4CC((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = 0x00000004u;
+    return 1;
+}
+
+/* ---- race 0x8007E590 MatchedRace8007E590: decomp/src/race/race_8007E590.c
+ * frame 0x0, 0 call sites */
+int rad_race_8007E590(int, unsigned int);
+
+int ra_dbody_race_8007E590(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_8007E590((int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x8007F578 MatchedRace8007F578: decomp/src/race/race_8007F578.c
+ * frame 0x8, 0 call sites */
+unsigned int rad_race_8007F578(int);
+
+int ra_dbody_race_8007F578(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_race_8007F578((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x8007F758 MatchedRace8007F758: decomp/src/race/race_8007F758.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8007F758(void);
+
+int ra_dbody_race_8007F758(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8007F758();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x8007F8F0 MatchedRace8007F8F0: decomp/src/race/race_8007F8F0.c
+ * frame 0x8, 0 call sites */
+int rad_race_8007F8F0(int);
+
+int ra_dbody_race_8007F8F0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_8007F8F0((int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x8007F9C8 MatchedRace8007F9C8: decomp/src/race/race_8007F9C8.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_8007F9C8(void);
+
+int ra_dbody_race_8007F9C8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_8007F9C8();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800802E4 MatchedRace800802E4: decomp/src/race/race_800802E4.c
+ * frame 0x8, 0 call sites */
+unsigned int rad_race_800802E4(unsigned int, unsigned int);
+
+int ra_dbody_race_800802E4(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x8u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_race_800802E4((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800805B0 MatchedRace800805B0: decomp/src/race/race_800805B0.c
+ * frame 0x0, 0 call sites */
+void rad_race_800805B0(void);
+
+int ra_dbody_race_800805B0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800805B0();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800805B8 MatchedRace800805B8: decomp/src/race/race_800805B8.c
+ * frame 0x0, 0 call sites */
+void rad_race_800805B8(void);
+
+int ra_dbody_race_800805B8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800805B8();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80082304 MatchedRace80082304: decomp/src/race/race_80082304.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80082304(void);
+
+int ra_dbody_race_80082304(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80082304();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80082558 MatchedRace80082558: decomp/src/race/race_80082558.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80082558(unsigned int, unsigned int, int, int);
+
+int ra_dbody_race_80082558(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    const uint32_t a2 = cpu->gpr[6];
+    const uint32_t a3 = cpu->gpr[7];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80082558((unsigned int)a0, (unsigned int)a1, (int)a2, (int)a3);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x80082584 MatchedRace80082584: decomp/src/race/race_80082584.c
+ * frame 0x0, 0 call sites */
+unsigned char rad_race_80082584(unsigned int);
+
+int ra_dbody_race_80082584(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_race_80082584((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800825B0 MatchedRace800825B0: decomp/src/race/race_800825B0.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_800825B0(unsigned int);
+
+int ra_dbody_race_800825B0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_800825B0((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800832D8 MatchedRace800832D8: decomp/src/race/race_800832D8.c
+ * frame 0x0, 0 call sites */
+unsigned char rad_race_800832D8(unsigned int, unsigned int);
+
+int ra_dbody_race_800832D8(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    const uint32_t a1 = cpu->gpr[5];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_race_800832D8((unsigned int)a0, (unsigned int)a1);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x8008412C MatchedRace8008412C: decomp/src/race/race_8008412C.c
+ * frame 0x0, 0 call sites */
+int rad_race_8008412C(unsigned int);
+
+int ra_dbody_race_8008412C(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_8008412C((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x80084D44 MatchedRace80084D44: decomp/src/race/race_80084D44.c
+ * frame 0x0, 0 call sites; $v0 dead at the return (no caller reads it) */
+void rad_race_80084D44(unsigned int);
+
+int ra_dbody_race_80084D44(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    rad_race_80084D44((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    return 1;
+}
+
+/* ---- race 0x800851D0 MatchedRace800851D0: decomp/src/race/race_800851D0.c
+ * frame 0x0, 0 call sites */
+int rad_race_800851D0(unsigned int);
+
+int ra_dbody_race_800851D0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_800851D0((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+/* ---- race 0x800855B0 MatchedRace800855B0: decomp/src/race/race_800855B0.c
+ * frame 0x0, 0 call sites */
+int rad_race_800855B0(unsigned int);
+
+int ra_dbody_race_800855B0(struct CPUState *cpu)
+{
+    RaDCtx ctx;
+    const uint32_t a0 = cpu->gpr[4];
+    ra_dbody_enter(&ctx, cpu, NULL, 0x0u);
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)(int32_t)rad_race_800855B0((unsigned int)a0);
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+#endif /* RA_DECOMP_MATCHED */
 
 /* ---- RA43: resume overrides at the call sites that can switch threads */
 static int ra_dres_0(struct CPUState *cpu) { return ra_dbody_resume(cpu, 0u); }

@@ -108,6 +108,280 @@ set(RA_DECOMP_CALL_SRCS
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_800270B0.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/race_800835D4.c"
     "${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8003AD90.c")
+set(RA_DECOMP_MATCHED
+    "main/main_80011F80.c"
+    "main/main_80012074.c"
+    "main/main_8001255C.c"
+    "main/main_80013A74.c"
+    "main/main_80013AAC.c"
+    "main/main_80013AD8.c"
+    "main/main_80013E3C.c"
+    "main/main_80014068.c"
+    "main/main_80014F98.c"
+    "main/main_80015EA4.c"
+    "main/main_8001649C.c"
+    "main/main_80016B94.c"
+    "main/main_80017368.c"
+    "main/main_80017918.c"
+    "main/main_80018330.c"
+    "main/main_80018640.c"
+    "main/main_80018888.c"
+    "main/main_800188A0.c"
+    "main/main_80018D9C.c"
+    "main/main_80018F50.c"
+    "main/main_80019014.c"
+    "main/main_80019020.c"
+    "main/main_8001B1A0.c"
+    "main/main_8001B424.c"
+    "main/main_8001B61C.c"
+    "main/main_8001FC7C.c"
+    "main/main_8001FF88.c"
+    "main/main_80020068.c"
+    "main/main_80020090.c"
+    "main/main_800200D4.c"
+    "main/main_800205D8.c"
+    "main/main_8002090C.c"
+    "main/main_80020928.c"
+    "main/main_80021470.c"
+    "main/main_80021580.c"
+    "main/main_80021638.c"
+    "main/main_800223A4.c"
+    "main/main_80022428.c"
+    "main/main_800224C4.c"
+    "main/main_800234DC.c"
+    "main/main_80023534.c"
+    "main/main_800239DC.c"
+    "main/main_80023DF8.c"
+    "main/main_80023ECC.c"
+    "main/main_80024110.c"
+    "main/main_800251DC.c"
+    "main/main_800251F0.c"
+    "main/main_80025EC0.c"
+    "main/main_800271C0.c"
+    "main/main_800271E8.c"
+    "main/main_800272EC.c"
+    "main/main_80027300.c"
+    "menus/menus_80060C3C.c"
+    "menus/menus_800634F8.c"
+    "menus/menus_80063504.c"
+    "menus/menus_8006370C.c"
+    "menus/menus_80066AA0.c"
+    "menus/menus_80068BB8.c"
+    "menus/menus_800696E0.c"
+    "menus/menus_80069C28.c"
+    "menus/menus_8006A71C.c"
+    "menus/menus_80073014.c"
+    "menus/menus_800730B0.c"
+    "menus/menus_80073134.c"
+    "menus/menus_80073164.c"
+    "menus/menus_80075890.c"
+    "race/race_8005EDEC.c"
+    "race/race_8005FC48.c"
+    "race/race_8005FD28.c"
+    "race/race_8006049C.c"
+    "race/race_800611A4.c"
+    "race/race_80062DA4.c"
+    "race/race_800631A8.c"
+    "race/race_80063768.c"
+    "race/race_800637A4.c"
+    "race/race_800637E4.c"
+    "race/race_80063804.c"
+    "race/race_800638F4.c"
+    "race/race_80063A14.c"
+    "race/race_80063EDC.c"
+    "race/race_80063F28.c"
+    "race/race_80063F30.c"
+    "race/race_80063F80.c"
+    "race/race_80063F88.c"
+    "race/race_80063FA4.c"
+    "race/race_80064274.c"
+    "race/race_800657C0.c"
+    "race/race_80065800.c"
+    "race/race_8006580C.c"
+    "race/race_80065818.c"
+    "race/race_8006583C.c"
+    "race/race_80066110.c"
+    "race/race_80067C4C.c"
+    "race/race_8006822C.c"
+    "race/race_80069588.c"
+    "race/race_80069DEC.c"
+    "race/race_80069FE0.c"
+    "race/race_8006B080.c"
+    "race/race_8006B498.c"
+    "race/race_8006D51C.c"
+    "race/race_8006EBBC.c"
+    "race/race_8006F198.c"
+    "race/race_8006F1B8.c"
+    "race/race_80070154.c"
+    "race/race_800713FC.c"
+    "race/race_80072C30.c"
+    "race/race_8007462C.c"
+    "race/race_80075498.c"
+    "race/race_800759C0.c"
+    "race/race_80075BFC.c"
+    "race/race_80076BD4.c"
+    "race/race_800781D4.c"
+    "race/race_800783C4.c"
+    "race/race_80078988.c"
+    "race/race_80078DCC.c"
+    "race/race_800796E0.c"
+    "race/race_80079BFC.c"
+    "race/race_8007A214.c"
+    "race/race_8007E4CC.c"
+    "race/race_8007E590.c"
+    "race/race_8007F578.c"
+    "race/race_8007F758.c"
+    "race/race_8007F8F0.c"
+    "race/race_8007F9C8.c"
+    "race/race_800802E4.c"
+    "race/race_800805B0.c"
+    "race/race_800805B8.c"
+    "race/race_80082304.c"
+    "race/race_80082558.c"
+    "race/race_80082584.c"
+    "race/race_800825B0.c"
+    "race/race_800832D8.c"
+    "race/race_8008412C.c"
+    "race/race_80084D44.c"
+    "race/race_800851D0.c"
+    "race/race_800855B0.c")
+set(RA_DECOMP_MATCHED_SRCS
+    "${RA_MATCHED_DIR}/main_80011F80.c"
+    "${RA_MATCHED_DIR}/main_80012074.c"
+    "${RA_MATCHED_DIR}/main_8001255C.c"
+    "${RA_MATCHED_DIR}/main_80013A74.c"
+    "${RA_MATCHED_DIR}/main_80013AAC.c"
+    "${RA_MATCHED_DIR}/main_80013AD8.c"
+    "${RA_MATCHED_DIR}/main_80013E3C.c"
+    "${RA_MATCHED_DIR}/main_80014068.c"
+    "${RA_MATCHED_DIR}/main_80014F98.c"
+    "${RA_MATCHED_DIR}/main_80015EA4.c"
+    "${RA_MATCHED_DIR}/main_8001649C.c"
+    "${RA_MATCHED_DIR}/main_80016B94.c"
+    "${RA_MATCHED_DIR}/main_80017368.c"
+    "${RA_MATCHED_DIR}/main_80017918.c"
+    "${RA_MATCHED_DIR}/main_80018330.c"
+    "${RA_MATCHED_DIR}/main_80018640.c"
+    "${RA_MATCHED_DIR}/main_80018888.c"
+    "${RA_MATCHED_DIR}/main_800188A0.c"
+    "${RA_MATCHED_DIR}/main_80018D9C.c"
+    "${RA_MATCHED_DIR}/main_80018F50.c"
+    "${RA_MATCHED_DIR}/main_80019014.c"
+    "${RA_MATCHED_DIR}/main_80019020.c"
+    "${RA_MATCHED_DIR}/main_8001B1A0.c"
+    "${RA_MATCHED_DIR}/main_8001B424.c"
+    "${RA_MATCHED_DIR}/main_8001B61C.c"
+    "${RA_MATCHED_DIR}/main_8001FC7C.c"
+    "${RA_MATCHED_DIR}/main_8001FF88.c"
+    "${RA_MATCHED_DIR}/main_80020068.c"
+    "${RA_MATCHED_DIR}/main_80020090.c"
+    "${RA_MATCHED_DIR}/main_800200D4.c"
+    "${RA_MATCHED_DIR}/main_800205D8.c"
+    "${RA_MATCHED_DIR}/main_8002090C.c"
+    "${RA_MATCHED_DIR}/main_80020928.c"
+    "${RA_MATCHED_DIR}/main_80021470.c"
+    "${RA_MATCHED_DIR}/main_80021580.c"
+    "${RA_MATCHED_DIR}/main_80021638.c"
+    "${RA_MATCHED_DIR}/main_800223A4.c"
+    "${RA_MATCHED_DIR}/main_80022428.c"
+    "${RA_MATCHED_DIR}/main_800224C4.c"
+    "${RA_MATCHED_DIR}/main_800234DC.c"
+    "${RA_MATCHED_DIR}/main_80023534.c"
+    "${RA_MATCHED_DIR}/main_800239DC.c"
+    "${RA_MATCHED_DIR}/main_80023DF8.c"
+    "${RA_MATCHED_DIR}/main_80023ECC.c"
+    "${RA_MATCHED_DIR}/main_80024110.c"
+    "${RA_MATCHED_DIR}/main_800251DC.c"
+    "${RA_MATCHED_DIR}/main_800251F0.c"
+    "${RA_MATCHED_DIR}/main_80025EC0.c"
+    "${RA_MATCHED_DIR}/main_800271C0.c"
+    "${RA_MATCHED_DIR}/main_800271E8.c"
+    "${RA_MATCHED_DIR}/main_800272EC.c"
+    "${RA_MATCHED_DIR}/main_80027300.c"
+    "${RA_MATCHED_DIR}/menus_80060C3C.c"
+    "${RA_MATCHED_DIR}/menus_800634F8.c"
+    "${RA_MATCHED_DIR}/menus_80063504.c"
+    "${RA_MATCHED_DIR}/menus_8006370C.c"
+    "${RA_MATCHED_DIR}/menus_80066AA0.c"
+    "${RA_MATCHED_DIR}/menus_80068BB8.c"
+    "${RA_MATCHED_DIR}/menus_800696E0.c"
+    "${RA_MATCHED_DIR}/menus_80069C28.c"
+    "${RA_MATCHED_DIR}/menus_8006A71C.c"
+    "${RA_MATCHED_DIR}/menus_80073014.c"
+    "${RA_MATCHED_DIR}/menus_800730B0.c"
+    "${RA_MATCHED_DIR}/menus_80073134.c"
+    "${RA_MATCHED_DIR}/menus_80073164.c"
+    "${RA_MATCHED_DIR}/menus_80075890.c"
+    "${RA_MATCHED_DIR}/race_8005EDEC.c"
+    "${RA_MATCHED_DIR}/race_8005FC48.c"
+    "${RA_MATCHED_DIR}/race_8005FD28.c"
+    "${RA_MATCHED_DIR}/race_8006049C.c"
+    "${RA_MATCHED_DIR}/race_800611A4.c"
+    "${RA_MATCHED_DIR}/race_80062DA4.c"
+    "${RA_MATCHED_DIR}/race_800631A8.c"
+    "${RA_MATCHED_DIR}/race_80063768.c"
+    "${RA_MATCHED_DIR}/race_800637A4.c"
+    "${RA_MATCHED_DIR}/race_800637E4.c"
+    "${RA_MATCHED_DIR}/race_80063804.c"
+    "${RA_MATCHED_DIR}/race_800638F4.c"
+    "${RA_MATCHED_DIR}/race_80063A14.c"
+    "${RA_MATCHED_DIR}/race_80063EDC.c"
+    "${RA_MATCHED_DIR}/race_80063F28.c"
+    "${RA_MATCHED_DIR}/race_80063F30.c"
+    "${RA_MATCHED_DIR}/race_80063F80.c"
+    "${RA_MATCHED_DIR}/race_80063F88.c"
+    "${RA_MATCHED_DIR}/race_80063FA4.c"
+    "${RA_MATCHED_DIR}/race_80064274.c"
+    "${RA_MATCHED_DIR}/race_800657C0.c"
+    "${RA_MATCHED_DIR}/race_80065800.c"
+    "${RA_MATCHED_DIR}/race_8006580C.c"
+    "${RA_MATCHED_DIR}/race_80065818.c"
+    "${RA_MATCHED_DIR}/race_8006583C.c"
+    "${RA_MATCHED_DIR}/race_80066110.c"
+    "${RA_MATCHED_DIR}/race_80067C4C.c"
+    "${RA_MATCHED_DIR}/race_8006822C.c"
+    "${RA_MATCHED_DIR}/race_80069588.c"
+    "${RA_MATCHED_DIR}/race_80069DEC.c"
+    "${RA_MATCHED_DIR}/race_80069FE0.c"
+    "${RA_MATCHED_DIR}/race_8006B080.c"
+    "${RA_MATCHED_DIR}/race_8006B498.c"
+    "${RA_MATCHED_DIR}/race_8006D51C.c"
+    "${RA_MATCHED_DIR}/race_8006EBBC.c"
+    "${RA_MATCHED_DIR}/race_8006F198.c"
+    "${RA_MATCHED_DIR}/race_8006F1B8.c"
+    "${RA_MATCHED_DIR}/race_80070154.c"
+    "${RA_MATCHED_DIR}/race_800713FC.c"
+    "${RA_MATCHED_DIR}/race_80072C30.c"
+    "${RA_MATCHED_DIR}/race_8007462C.c"
+    "${RA_MATCHED_DIR}/race_80075498.c"
+    "${RA_MATCHED_DIR}/race_800759C0.c"
+    "${RA_MATCHED_DIR}/race_80075BFC.c"
+    "${RA_MATCHED_DIR}/race_80076BD4.c"
+    "${RA_MATCHED_DIR}/race_800781D4.c"
+    "${RA_MATCHED_DIR}/race_800783C4.c"
+    "${RA_MATCHED_DIR}/race_80078988.c"
+    "${RA_MATCHED_DIR}/race_80078DCC.c"
+    "${RA_MATCHED_DIR}/race_800796E0.c"
+    "${RA_MATCHED_DIR}/race_80079BFC.c"
+    "${RA_MATCHED_DIR}/race_8007A214.c"
+    "${RA_MATCHED_DIR}/race_8007E4CC.c"
+    "${RA_MATCHED_DIR}/race_8007E590.c"
+    "${RA_MATCHED_DIR}/race_8007F578.c"
+    "${RA_MATCHED_DIR}/race_8007F758.c"
+    "${RA_MATCHED_DIR}/race_8007F8F0.c"
+    "${RA_MATCHED_DIR}/race_8007F9C8.c"
+    "${RA_MATCHED_DIR}/race_800802E4.c"
+    "${RA_MATCHED_DIR}/race_800805B0.c"
+    "${RA_MATCHED_DIR}/race_800805B8.c"
+    "${RA_MATCHED_DIR}/race_80082304.c"
+    "${RA_MATCHED_DIR}/race_80082558.c"
+    "${RA_MATCHED_DIR}/race_80082584.c"
+    "${RA_MATCHED_DIR}/race_800825B0.c"
+    "${RA_MATCHED_DIR}/race_800832D8.c"
+    "${RA_MATCHED_DIR}/race_8008412C.c"
+    "${RA_MATCHED_DIR}/race_80084D44.c"
+    "${RA_MATCHED_DIR}/race_800851D0.c"
+    "${RA_MATCHED_DIR}/race_800855B0.c")
 set(RA_DECOMP_RESUME
     "main/main_800171F8.c|main_800171F8"
     "main/main_80017C08.c|main_80017C08"
@@ -254,6 +528,7 @@ set(RA_DECOMP_ACCEPTED
     "models/main_800270B0.c|DecompMain800270B0|53D3D3476149D653"
     "models/race_800835D4.c|DecompRace800835D4|620C5F543509F315"
     "models/main_8003AD90.c|DecompMain8003AD90|9058803AAF5C8D27")
+set(RA_DECOMP_MATCHED_ACCEPTED)
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80011C98.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011C98=rad_main_80011C98;func_80011F80=rad_main_80011C98_func_80011F80;func_80013A20=rad_main_80011C98_func_80013A20")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/main/main_80015FC4.c"
@@ -462,3 +737,275 @@ set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/rac
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800835D4_guest=rad_race_800835D4")
 set_source_files_properties("${RA_DECOMP_ROOT}/decomp/src_nonmatching/models/main_8003AD90.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8003AD90_guest=rad_main_8003AD90")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80011F80.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80011F80=rad_main_80011F80")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80012074.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80012074=rad_main_80012074")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001255C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001255C=rad_main_8001255C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80013A74.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013A74=rad_main_80013A74")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80013AAC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013AAC=rad_main_80013AAC")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80013AD8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013AD8=rad_main_80013AD8")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80013E3C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013E3C=rad_main_80013E3C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80014068.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80014068=rad_main_80014068")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80014F98.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80014F98=rad_main_80014F98")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80015EA4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80015EA4=rad_main_80015EA4")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001649C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001649C=rad_main_8001649C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80016B94.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80016B94=rad_main_80016B94")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80017368.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017368=rad_main_80017368")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80017918.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017918=rad_main_80017918")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80018330.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018330=rad_main_80018330")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80018640.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018640=rad_main_80018640")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80018888.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018888=rad_main_80018888")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800188A0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800188A0=rad_main_800188A0")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80018D9C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018D9C=rad_main_80018D9C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80018F50.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018F50=rad_main_80018F50")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80019014.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80019014=rad_main_80019014")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80019020.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80019020=rad_main_80019020")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001B1A0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001B1A0=rad_main_8001B1A0")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001B424.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001B424=rad_main_8001B424")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001B61C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001B61C=rad_main_8001B61C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001FC7C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FC7C=rad_main_8001FC7C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8001FF88.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FF88=rad_main_8001FF88")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80020068.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020068=rad_main_80020068")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80020090.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020090=rad_main_80020090")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800200D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800200D4=rad_main_800200D4")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800205D8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800205D8=rad_main_800205D8")
+set_source_files_properties("${RA_MATCHED_DIR}/main_8002090C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8002090C=rad_main_8002090C")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80020928.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020928=rad_main_80020928")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80021470.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021470=rad_main_80021470")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80021580.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021580=rad_main_80021580")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80021638.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021638=rad_main_80021638")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800223A4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800223A4=rad_main_800223A4")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80022428.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80022428=rad_main_80022428")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800224C4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800224C4=rad_main_800224C4")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800234DC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800234DC=rad_main_800234DC")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80023534.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023534=rad_main_80023534")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800239DC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800239DC=rad_main_800239DC")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80023DF8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023DF8=rad_main_80023DF8")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80023ECC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023ECC=rad_main_80023ECC")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80024110.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80024110=rad_main_80024110")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800251DC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800251DC=rad_main_800251DC")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800251F0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800251F0=rad_main_800251F0")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80025EC0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80025EC0=rad_main_80025EC0")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800271C0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800271C0=rad_main_800271C0")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800271E8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800271E8=rad_main_800271E8")
+set_source_files_properties("${RA_MATCHED_DIR}/main_800272EC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800272EC=rad_main_800272EC")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80027300.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80027300=rad_main_80027300")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80060C3C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80060C3C=rad_menus_80060C3C")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_800634F8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800634F8=rad_menus_800634F8")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80063504.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063504=rad_menus_80063504")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_8006370C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006370C=rad_menus_8006370C")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80066AA0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80066AA0=rad_menus_80066AA0")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80068BB8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80068BB8=rad_menus_80068BB8")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_800696E0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800696E0=rad_menus_800696E0")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80069C28.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069C28=rad_menus_80069C28")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_8006A71C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006A71C=rad_menus_8006A71C")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80073014.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80073014=rad_menus_80073014")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_800730B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800730B0=rad_menus_800730B0")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80073134.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80073134=rad_menus_80073134")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80073164.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80073164=rad_menus_80073164")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_80075890.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80075890=rad_menus_80075890")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8005EDEC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005EDEC=rad_race_8005EDEC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8005FC48.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005FC48=rad_race_8005FC48")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8005FD28.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005FD28=rad_race_8005FD28")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006049C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006049C=rad_race_8006049C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800611A4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800611A4=rad_race_800611A4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80062DA4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062DA4=rad_race_80062DA4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800631A8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800631A8=rad_race_800631A8")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063768.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063768=rad_race_80063768")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800637A4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800637A4=rad_race_800637A4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800637E4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800637E4=rad_race_800637E4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063804.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063804=rad_race_80063804")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800638F4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800638F4=rad_race_800638F4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063A14.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063A14=rad_race_80063A14")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063EDC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063EDC=rad_race_80063EDC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063F28.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063F28=rad_race_80063F28")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063F30.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063F30=rad_race_80063F30")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063F80.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063F80=rad_race_80063F80")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063F88.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063F88=rad_race_80063F88")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80063FA4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063FA4=rad_race_80063FA4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80064274.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80064274=rad_race_80064274")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800657C0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800657C0=rad_race_800657C0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80065800.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80065800=rad_race_80065800")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006580C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006580C=rad_race_8006580C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80065818.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80065818=rad_race_80065818")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006583C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006583C=rad_race_8006583C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80066110.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80066110=rad_race_80066110")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80067C4C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067C4C=rad_race_80067C4C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006822C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006822C=rad_race_8006822C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80069588.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069588=rad_race_80069588")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80069DEC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069DEC=rad_race_80069DEC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80069FE0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069FE0=rad_race_80069FE0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006B080.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006B080=rad_race_8006B080")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006B498.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006B498=rad_race_8006B498")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006D51C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006D51C=rad_race_8006D51C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006EBBC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006EBBC=rad_race_8006EBBC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006F198.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006F198=rad_race_8006F198")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006F1B8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006F1B8=rad_race_8006F1B8")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80070154.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80070154=rad_race_80070154")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800713FC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800713FC=rad_race_800713FC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80072C30.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80072C30=rad_race_80072C30")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007462C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007462C=rad_race_8007462C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80075498.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80075498=rad_race_80075498")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800759C0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800759C0=rad_race_800759C0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80075BFC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80075BFC=rad_race_80075BFC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80076BD4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80076BD4=rad_race_80076BD4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800781D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800781D4=rad_race_800781D4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800783C4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800783C4=rad_race_800783C4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80078988.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80078988=rad_race_80078988")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80078DCC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80078DCC=rad_race_80078DCC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800796E0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800796E0=rad_race_800796E0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80079BFC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80079BFC=rad_race_80079BFC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007A214.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007A214=rad_race_8007A214")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007E4CC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007E4CC=rad_race_8007E4CC")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007E590.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007E590=rad_race_8007E590")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007F578.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007F578=rad_race_8007F578")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007F758.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007F758=rad_race_8007F758")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007F8F0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007F8F0=rad_race_8007F8F0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8007F9C8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007F9C8=rad_race_8007F9C8")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800802E4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800802E4=rad_race_800802E4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800805B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800805B0=rad_race_800805B0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800805B8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800805B8=rad_race_800805B8")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80082304.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80082304=rad_race_80082304")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80082558.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80082558=rad_race_80082558")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80082584.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80082584=rad_race_80082584")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800825B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800825B0=rad_race_800825B0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800832D8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800832D8=rad_race_800832D8")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8008412C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8008412C=rad_race_8008412C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80084D44.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084D44=rad_race_80084D44")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800851D0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800851D0=rad_race_800851D0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800855B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800855B0=rad_race_800855B0")

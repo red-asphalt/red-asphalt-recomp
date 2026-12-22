@@ -2168,9 +2168,13 @@ def site_graph(fl: Flow, sites):
     return g
 
 
-def def_value(i: Insn):
+def def_value(i: Insn, fl: Flow = None, k=None):
     """A value a thunk can replay for i's definition: ('const', v),
-    ('lw', address) or None."""
+    ('lw', address) or None. A load is ('lw', address) only when it reads its
+    named variable itself (_plain_load at index k of fl): a lui %hi plus an
+    index (`lw $v0, %lo(D_X)($at)` after `addu $at, $at, $v0`) reads an
+    element the thunk cannot name (RA79, found by the checker: main
+    0x8001B55C left $v0 = D_800546F4[0])."""
     op = i.op
     if op == 13 and i.rs == 0:
         return ("const", i.word & 0xFFFF)
@@ -2186,7 +2190,7 @@ def def_value(i: Insn):
         off = int(m.group(4), 0) if m.group(4) else 0
         a = (int(m.group(3), 16) + off) & 0xFFFFFFFF
         if op == 0x23:
-            return ("lw", a)
+            return ("lw", a) if fl is not None and _plain_load(fl, k) else None
         if op == 9 and m.group(1) == "%lo":
             return ("const", a)
     return None

@@ -429,6 +429,53 @@ Not covered yet: a body where two sites of one callee can follow the same
 call (for example `race_8007DAF4.c`, six calls of one function with a
 condition between), which needs the C call's identity, not just the order.
 
+### Matched C as bodies (RA79)
+
+The decomp's matched C (`decomp/src/<unit>/<unit>_<addr>.c`, about a
+thousand functions) compiles to the original bytes, but it uses raw
+pointers: compiled for the host it would read host memory. The bodies
+above are written against `psx_mem.h` by the decomp for that reason.
+`tools/local/c_port.py` writes such a body from matched C instead:
+
+```mermaid
+flowchart LR
+    M[decomp/src matched C] -->|gcc -E| P[pycparser AST]
+    P -->|c_port.py| B[modeled-memory body<br/>build/ra_matched, never committed]
+    B -->|thunk_gen.py| T[thunk + ports.def entry]
+    T --> G[in-game checks<br/>RA_NATIVE_CHECK, fault, defaults]
+```
+
+- Every pointer value becomes a guest address (`psx_u32`); pointer
+  arithmetic is scaled by the guest size of the pointed type, from a MIPS
+  o32 layout of the decomp's types (int and long 4 bytes, pointers 4,
+  natural alignment).
+- Every read or write of an object in guest memory (through a pointer, a
+  member, an array element, a global) becomes `psx_r*` / `psx_w*` at its
+  address. A global's address is its `D_XXXXXXXX` name or the decomp's
+  symbol files (`config/symbols/<unit>.txt`).
+- Integer types keep their width and signedness; plain `char` is unsigned,
+  as the original compiler's. A division by anything but a nonzero
+  constant goes through `psx_div_*` (a zero divisor stops: the body
+  declines and the original runs its `break`). A shift by a variable is
+  masked to 5 bits, as `sllv` / `srlv` / `srav` do.
+- Locals and parameters stay host variables.
+- The accessors' site argument is the function's own address. The
+  bridge's accessors use the site only to name a stop (`guest_mem.c`); the
+  checks compare outcomes, so the decomp's per-instruction site rule (its
+  `memory_model.py`) is not needed here.
+
+Phase 1 refuses calls (so only leaves), floating point, inline assembly,
+string literals, bitfields, struct values (copies, by-value parameters),
+local arrays or structs, static locals, the address of a local, function
+pointers, 64-bit integers and a global with no known address
+(`c_port.py report` lists every file with its reason). `decomp_calls.toml`
+lists such bodies as `[[matched]]` (`file` under `decomp/src/`); their pin
+is the hash of the translation, so a change of the source or of the tool
+leaves an accepted one opt-in. CMake runs `c_port.py` at configure time
+(it needs pycparser: `pip install pycparser`); if any translation fails,
+only these bodies are left out (`RA_DECOMP_MATCHED` guards their thunks and
+`ports.def` lines). `RA_NATIVE=Matched*` names them all.
+
 ## 4. The decomp as test oracle
 
 `ra-native-test` compiles the decomp's own matched source files for the host
@@ -441,7 +488,8 @@ in-game differential check.
 
 - No decomp source is copied into this repository. Ports are new code that
   cites the decomp file they follow. The oracle test reads the decomp
-  checkout at build time.
+  checkout at build time, and the matched C translations (RA79) are made
+  in the build tree at configure time.
 - Decomp evidence IDs (B/M/R/T...) stay in the decomp. This repository's
   jobs use `RA` IDs.
 - Matching-build concerns (compiler steering, `// !FAKE` marks, `AVOID_UB`

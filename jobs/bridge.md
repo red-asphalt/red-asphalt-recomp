@@ -3164,6 +3164,148 @@ with the hand-written ones.
 | DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip, codes, car, story and light routes | DEMO0..2 in their recorded digests; all 15 finished; 0 declined, 0 dropped, no body stops, 0 diverged; `0x8003AD90` 30,757 calls; resume points 5,654 real resumes, all came back |
 | the same with `RA_RESUME_FORCE=1` (but ARENA and pause) | DEMO0..2 in their digests; all 13 finished; 882,154 of 882,154 forced resumes came back, 0 declined, 0 dropped |
 
+## RA79 - Matched C as bodies (stage 3)
+
+Status: Review.
+
+After RA78 nothing was left on this side of the bridge: every body the
+decomp writes against modeled memory (`decomp/src_nonmatching/`) is wired
+or refused for a reason that is the decomp's. The census (RA52) found the
+race is not host-CPU bound, and the functions that cost the most guest
+cycles have no modeled body at all. The decomp's matched C
+(`decomp/src/`, 1,010 files) is the larger source: it compiles to the
+original bytes, but with raw pointers, so it cannot run on the host as it
+is. Only 6 of the 1,010 use GTE inline assembly.
+
+### Change
+
+- `tools/local/c_port.py` (new): translates one matched file into a
+  modeled-memory body (documentation/03, "Matched C as bodies"). `gcc -E`
+  with the decomp's include path, then pycparser (`pip install
+  pycparser`); the decomp's types laid out as MIPS o32; every pointer a
+  guest address (`psx_u32`), pointer arithmetic scaled by the guest size;
+  every access of guest memory a `psx_r*` / `psx_w*` at its address (site
+  = the function's address); plain `char` unsigned; division by anything
+  but a nonzero constant through `psx_div_*`; a variable shift masked to 5
+  bits; read-modify-write as one evaluation of the address. Phase 1
+  refuses calls, floating point, inline assembly, string literals,
+  bitfields, struct values, local arrays or records, static locals, the
+  address of a local, function pointers, 64-bit integers and a global
+  with no known address. `c_port.py report` lists every file and why.
+- `thunk_gen.py`: `[[matched]]` entries in `decomp_calls.toml` (`file`
+  under `decomp/src/`). The body is the translation (made into
+  `build/ra_matched`, never committed); its pin is the translation's hash,
+  so a change of the source or of `c_port.py` leaves an accepted one
+  opt-in. Their thunks and `ports.def` lines sit under
+  `#ifdef RA_DECOMP_MATCHED`.
+- `recomp/CMakeLists.txt`: `c_port.py write` for each matched entry at
+  configure time; if every one translates, `RA_DECOMP_MATCHED=1` and the
+  translations join the build (`-fwrapv`); if any fails, only these bodies
+  are left out.
+- `native_registry.c`: `RA_NATIVE` takes a name prefix (`Matched*`), and
+  its buffer is 8 KB (a list of 137 names was cut at 1 KB).
+- Framework (patch): `FO_MAX_OVERRIDES` 512 -> 1024 (`FO_INDEX_BITS` 11);
+  the bridge now registers 527 overrides.
+- `decomp_asm.def_value` (found by the checks, below): a load names a
+  fixed address only when its base is the `lui %hi` of the same symbol
+  (`_plain_load`). `lui $at, %hi(D_X); addu $at, $at, $v0; lw $v0,
+  %lo(D_X)($at)` reads `D_X[i]`; the thunk had replayed `$v0 = D_X`.
+- `decomp_calls.toml`: 136 `[[matched]]` leaves, opt-in, no credit: those
+  that translate, that `thunk_gen.py report` accepts, that the coverage
+  runs reach and that no port replaces yet.
+- Tests: `test_c_port.py` (layout and pointer scaling, globals, division
+  and shift forms, refusals, a record walk compiled and run against a
+  guest RAM with `char` signedness, a zero divisor stops), and an indexed
+  symbol load has no replay value. Tool tests 121.
+
+`c_port.py report` (decomp at `c9f86287`): 207 of 1,010 files translate.
+Refused: 578 for calls, 180 for a local array or record, 25 for struct
+values, parameters or returns, 9 for bitfields, 3 for floating point, 6
+that pycparser cannot parse (GTE inline assembly), 1 for a 64-bit
+integer. Of the 207, `thunk_gen.py report` wires 198; 137 of those are
+reached in the coverage runs and not replaced by a port.
+
+### The check that found a bug
+
+With every call checked (DEMO0, DEMO1), main `0x8001B55C` diverged on
+about 45% of its calls (701 of 1,549 in DEMO0), always in `$v0`. The
+translation is right (`D_80054830 = D_800546F4[D_80098EC8]`); the thunk
+was not. The function is void, but the checker compares `$v0`, which the
+original leaves holding the loaded element; `def_value` took the load for
+one of `D_800546F4` itself. With the fix `thunk_gen.py` refuses the body
+(`$v0` not reproducible, and a caller may read it), so it is not wired.
+
+The same load shape is in the accepted race `0x80065588` (the car setup,
+credit 151): its thunk replayed `$v0 = D_8008685C` for
+`D_8008685C[D_80099948]`. Its checks matched because the index was 0 on
+every checked call. Now its `$v0` is found dead at the return (no caller
+reads it), so the thunk no longer writes it and the checker skips it, as
+for the other such bodies. Its pin is unchanged (the source is); the runs
+below check it again.
+
+### Results
+
+The 136 bodies, opt-in (`RA_NATIVE` names them; `Matched*` is all of
+them). The two hot menu bodies (`0x80066AA0`, `0x80073134`: 102M calls
+on the menus and ending tours) are checked every 50th call; the other 134
+on every call.
+
+| Run | Result |
+| --- | --- |
+| defaults, checks off (DEMO0..2, scripted race) | DEMO0..2 in their recorded digests; all finished; 0 declined, 0 dropped, no body stops (race `0x80065588` with its `$v0` change) |
+| all 136 + defaults, checks off (DEMO0..2, race, menus, ending) | DEMO0..2 in their recorded digests; all finished; all 136 reached, 187,285,316 calls; 0 declined, 0 dropped, no body stops |
+| the 134 + `0x80065588`, `RA_NATIVE_CHECK=1` (DEMO0..2, race, menus, ending) | DEMO0..2 in their digests; all finished; 2,829,500 checks, all matched, 0 abandoned, 0 declined; `0x80065588` 43 of 43 |
+| the hot two, `RA_NATIVE_CHECK=50` (menus, ending) | 2,064,703 checks, all matched |
+| main `0x800205D8` alone, `RA_NATIVE_CHECK=1` (DEMO0, DEMO1, race) | 3 of 3 matched (its one caller is `0x80065588`; with that body checked, its callees run as recorded originals, so it needs that body off) |
+| the same sets, `RA_NATIVE_CHECK_FAULT=1` (DEMO0, race, menus; the hot two on ending; `0x800205D8` on DEMO0) | caught on every checked call: 1,415,875, 670,257 and 1 |
+
+All 136 are leaves (no call), so rule 4 does not apply. Credits
+(`self_avg` of the checked originals, weighted by checked calls), to go
+in `decomp_calls.toml` on acceptance (`Matched` dropped from the names):
+
+```
+Main80011F80 22  Main80012074 6  Main8001255C 6  Main80013A74 28
+Main80013AAC 25  Main80013AD8 15  Main80013E3C 7  Main80014068 45
+Main80014F98 48  Main80015EA4 37  Main8001649C 166  Main80016B94 9
+Main80017368 264  Main80017918 3  Main80018330 30  Main80018640 8
+Main80018888 3  Main800188A0 4  Main80018D9C 13  Main80018F50 24
+Main80019014 3  Main80019020 4  Main8001B1A0 77  Main8001B424 8
+Main8001B61C 14  Main8001FC7C 102  Main8001FF88 28  Main80020068 10
+Main80020090 21  Main800200D4 20  Main800205D8 7  Main8002090C 9
+Main80020928 23  Main80021470 5911  Main80021580 17  Main80021638 5
+Main800223A4 15  Main80022428 20  Main800224C4 4  Main800234DC 6
+Main80023534 7  Main800239DC 4  Main80023DF8 13  Main80023ECC 5
+Main80024110 19  Main800251DC 5  Main800251F0 4  Main80025EC0 15
+Main800271C0 7  Main800271E8 7  Main800272EC 7  Main80027300 16
+Menus80060C3C 33  Menus800634F8 5  Menus80063504 49  Menus8006370C 49
+Menus80066AA0 11  Menus80068BB8 6  Menus800696E0 958  Menus80069C28 142
+Menus8006A71C 5  Menus80073014 3  Menus800730B0 4  Menus80073134 8
+Menus80073164 4  Menus80075890 218  Race8005EDEC 6  Race8005FC48 21
+Race8005FD28 9  Race8006049C 40  Race800611A4 3  Race80062DA4 2
+Race800631A8 2  Race80063768 14  Race800637A4 12  Race800637E4 12
+Race80063804 2  Race800638F4 34  Race80063A14 40  Race80063EDC 27
+Race80063F28 2  Race80063F30 20  Race80063F80 2  Race80063F88 11
+Race80063FA4 2  Race80064274 23  Race800657C0 36  Race80065800 3
+Race8006580C 3  Race80065818 7  Race8006583C 11  Race80066110 7
+Race80067C4C 76  Race8006822C 30  Race80069588 68  Race80069DEC 28
+Race80069FE0 40  Race8006B080 5  Race8006B498 9  Race8006D51C 30
+Race8006EBBC 4  Race8006F198 9  Race8006F1B8 10  Race80070154 26
+Race800713FC 2  Race80072C30 42  Race8007462C 15  Race80075498 767
+Race800759C0 526  Race80075BFC 1029  Race80076BD4 4  Race800781D4 51
+Race800783C4 2  Race80078988 24  Race80078DCC 2  Race800796E0 5
+Race80079BFC 18  Race8007A214 40  Race8007E4CC 12  Race8007E590 42
+Race8007F578 19  Race8007F758 61  Race8007F8F0 74  Race8007F9C8 14
+Race800802E4 5517  Race800805B0 2  Race800805B8 2  Race80082304 85
+Race80082558 13  Race80082584 16  Race800825B0 22  Race800832D8 29
+Race8008412C 5  Race80084D44 40  Race800851D0 2  Race800855B0 9
+```
+
+Sum 17,848; the largest are main `0x80021470` (5,911) and race
+`0x800802E4` (5,517).
+
+Proposed for acceptance: the 136, with these credits.
+
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

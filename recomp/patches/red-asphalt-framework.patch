@@ -259,23 +259,24 @@ index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab4589470699
  /* Register the game's text range for one-shot game-start detection.
   * First dispatch into [lo, hi) calls cdrom_notify_game_started(). */
 diff --git a/runtime/include/func_override.h b/runtime/include/func_override.h
-index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..3b1c21f220ef103d000b7d086e66a2e24690d7dc 100644
+index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..8ca9a619deabcd90f46b0b05da8353179017cc7d 100644
 --- a/runtime/include/func_override.h
 +++ b/runtime/include/func_override.h
-@@ -116,7 +116,11 @@ struct CPUState;
+@@ -116,7 +116,12 @@ struct CPUState;
  extern "C" {
  #endif
  
 -#define FO_MAX_OVERRIDES   128
 +/* A game that checks its native ports registers one override per port, per
 + * resume site and per recorded callee (Red Asphalt: over 128 by RA55, over
-+ * 250 by RA65); a full table refuses the rest with FO_ERR_FULL. Dispatch
-+ * finds an entry through a hash index, so the size costs no per-call time. */
-+#define FO_MAX_OVERRIDES   512
++ * 250 by RA65, over 512 by RA79); a full table refuses the rest with
++ * FO_ERR_FULL. Dispatch finds an entry through a hash index, so the size
++ * costs no per-call time. */
++#define FO_MAX_OVERRIDES   1024
  #define FO_MAX_ID          64
  #define FO_MAX_GUARD_WORDS 4
  
-@@ -151,7 +155,10 @@ int func_override_add(const char *id, uint32_t addr, FuncOverrideFn fn,
+@@ -151,7 +156,10 @@ int func_override_add(const char *id, uint32_t addr, FuncOverrideFn fn,
   * miss is counted, see func_override_get_ex). Use this when the address
   * belongs to overlay/dirty RAM that other code may occupy at other times —
   * the guard makes "wrong code resident" a decline instead of a corruption.
@@ -287,7 +288,7 @@ index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..3b1c21f220ef103d000b7d086e66a2e2
  int func_override_add_guarded(const char *id, uint32_t addr, FuncOverrideFn fn,
                                const uint32_t *expected_words, int n_words,
                                int32_t credit);
-@@ -202,6 +209,24 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
+@@ -202,6 +210,24 @@ int func_override_add_package_scoped(const char *id, uint32_t addr, FuncOverride
   * calls. Save/load and rewind must defer until this returns to zero. */
  int func_override_active(void);
  
@@ -809,7 +810,7 @@ index 6aca77e14e0a37fc5a63e96ce7f5cb8d5f1c0503..b5e89aba07a8306a4d0595a8b9cae49c
       * entry point. Apply the validated plan before the first guest instruction. */
      mod_runtime_on_dispatch(target);
 diff --git a/runtime/src/func_override.c b/runtime/src/func_override.c
-index 97985f6b83d53d9785aca49040c9682423d2a98f..30ec79cd9abc5fd59379f677de8e3696f8b45fdc 100644
+index 97985f6b83d53d9785aca49040c9682423d2a98f..7b95331ecf99223825bbb86c88b782b40eee4479 100644
 --- a/runtime/src/func_override.c
 +++ b/runtime/src/func_override.c
 @@ -59,14 +59,68 @@ static uint32_t s_bypass_phys = 0;
@@ -820,7 +821,7 @@ index 97985f6b83d53d9785aca49040c9682423d2a98f..30ec79cd9abc5fd59379f677de8e3696
 +/* phys -> entry index: open addressing (linear probing) over a power-of-two
 + * table at least twice the entry limit, so a probe ends at an empty slot.
 + * Kept in step with s_entries: an add inserts, a removal rebuilds. */
-+#define FO_INDEX_BITS 10
++#define FO_INDEX_BITS 11
 +#define FO_INDEX_SIZE (1 << FO_INDEX_BITS)
 +_Static_assert(FO_INDEX_SIZE >= 2 * FO_MAX_OVERRIDES, "index at most half full");
 +static int16_t s_index[FO_INDEX_SIZE];   /* entry index + 1; 0 = empty */

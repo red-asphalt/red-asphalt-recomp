@@ -1,0 +1,848 @@
+#!/usr/bin/env python3
+"""c_port.py - the decomp's matched C as a modeled-memory body (RA79).
+
+The matching decomp (a separate repository, read only; $RA_DECOMP_ROOT)
+has C for about a thousand functions that compiles to the original bytes
+(decomp/src/<unit>/<unit>_<addr>.c). That C uses raw pointers: compiled
+for the host it would read host memory. The bridge (thunk_gen.py, RA38)
+runs only modeled-memory bodies, whose every guest access goes through
+psx_mem.h. This tool writes such a body from matched C:
+
+  - every value of pointer type becomes a guest address (psx_u32), and
+    pointer arithmetic is scaled by the GUEST size of the pointed type
+    (MIPS o32 layout: int and long 4 bytes, pointers 4, natural alignment);
+  - every read or write of an object in guest memory (through a pointer,
+    a member, an array element, a global variable) becomes psx_r* / psx_w*
+    at its address; a global's address is its D_XXXXXXXX name or the
+    decomp's symbol files (config/symbols/<unit>.txt);
+  - integer types keep their width and signedness (plain char is unsigned,
+    as the original compiler's: CMake builds decomp sources with
+    -funsigned-char); a division by a value that is not a nonzero constant
+    goes through psx_div_* (a zero divisor stops, as the original's break);
+    a shift by a value that is not a constant is masked to 5 bits (MIPS
+    sllv / srlv / srav);
+  - locals and parameters stay host variables (their address may not be
+    taken).
+
+The accessors' site argument (the original instruction address) is the
+function's own address: the bridge's accessors use it only to name a stop
+(guest_mem.c), and the in-game checks compare the outcome, not the access
+order. A body made here is NOT a decomp artifact: it is never committed,
+it is generated into the build tree, and it is checked in game like every
+body (AGENTS.md, decomp body ports).
+
+Refused (phase 1, RA79): calls (any function call), floating point, inline
+assembly, string literals, bitfields, struct or union values (copies,
+by-value parameters), local arrays or structs, static locals, the address
+of a local, function pointers, 64-bit integers, a global without a known
+address.
+
+Needs pycparser (pip install pycparser) and a C preprocessor (gcc, as the
+build's).
+
+  python recomp/tools/local/c_port.py report [FILES]     what translates, and why not
+  python recomp/tools/local/c_port.py write FILE OUT     translate one file (unit/unit_addr.c)
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+try:
+    from pycparser import c_ast, c_parser
+except ImportError:                      # pragma: no cover
+    c_ast = c_parser = None
+
+DECOMP = Path(os.environ.get("RA_DECOMP_ROOT", "D:/Projects/RED-ASPHALT-PSX-decomp")) / "decomp"
+UNITS = ("main", "menus", "race")
+
+
+class Refuse(Exception):
+    """The source uses something phase 1 does not translate."""
+
+
+# ---- guest types (MIPS o32) ------------------------------------------------------
+class T:
+    __slots__ = ("kind", "size", "align", "signed", "to", "n", "fields", "name")
+
+    def __init__(self, kind, size=0, align=1, signed=False, to=None, n=None, fields=None, name=None):
+        self.kind, self.size, self.align, self.signed = kind, size, align, signed
+        self.to, self.n, self.fields, self.name = to, n, fields, name
+
+    def __repr__(self):
+        if self.kind == "int":
+            return f"{'s' if self.signed else 'u'}{self.size * 8}"
+        if self.kind == "ptr":
+            return f"ptr({self.to!r})"
+        if self.kind == "arr":
+            return f"arr({self.to!r},{self.n})"
+        return f"{self.kind}:{self.name}"
+
+    is_int = property(lambda s: s.kind == "int")
+    is_ptr = property(lambda s: s.kind == "ptr")
+    is_scalar = property(lambda s: s.kind in ("int", "ptr"))
+
+
+VOID = T("void")
+S8, U8 = T("int", 1, 1, True), T("int", 1, 1, False)
+S16, U16 = T("int", 2, 2, True), T("int", 2, 2, False)
+S32, U32 = T("int", 4, 4, True), T("int", 4, 4, False)
+INT = S32
+HOST = {(1, True): "signed char", (1, False): "unsigned char", (2, True): "short",
+        (2, False): "unsigned short", (4, True): "int", (4, False): "unsigned int"}
+
+
+def ptr(t):
+    return T("ptr", 4, 4, False, to=t)
+
+
+def host(t: T) -> str:
+    """The host C type of a scalar guest type."""
+    if t.is_ptr:
+        return "psx_u32"
+    if t.is_int:
+        return HOST[(t.size, t.signed)]
+    if t.kind == "void":
+        return "void"
+    raise Refuse(f"no host type for {t!r}")
+
+
+def promote(t: T) -> T:
+    return INT if t.is_int and t.size < 4 else t
+
+
+def arith(a: T, b: T) -> T:
+    a, b = promote(a), promote(b)
+    return U32 if (not a.signed or not b.signed) else S32
+
+
+def int_type(names):
+    names = [n for n in names if n not in ("const", "volatile")]
+    s = " ".join(sorted(names))
+    signed = "unsigned" not in names
+    if "char" in names:
+        return T("int", 1, 1, "signed" in names)          # plain char is unsigned (see above)
+    if "short" in names:
+        return S16 if signed else U16
+    if names.count("long") >= 2:
+        raise Refuse("64-bit integer")
+    if "float" in names or "double" in names:
+        raise Refuse("floating point")
+    if "void" in names:
+        return VOID
+    if set(names) <= {"int", "long", "signed", "unsigned"} and names:
+        return S32 if signed else U32
+    raise Refuse(f"type {s}")
+
+
+# ---- the translation unit ----------------------------------------------------------
+def symbols(unit):
+    """Named globals' addresses from the decomp's symbol files (the unit's,
+    then main's)."""
+    out = {}
+    for u in ([unit, "main"] if unit != "main" else ["main"]):
+        p = DECOMP / "config" / "symbols" / f"{u}.txt"
+        if not p.exists():
+            continue
+        for m in re.finditer(r"^\s*(\w+)\s*=\s*0x([0-9A-Fa-f]+)\s*;", p.read_text(encoding="utf-8"), re.M):
+            out.setdefault(m.group(1), int(m.group(2), 16))
+    return out
+
+
+def compiler():
+    """The C preprocessor: $RA_CPP, gcc or cc on PATH, else the build's C
+    compiler (recomp/build/CMakeCache.txt)."""
+    cc = os.environ.get("RA_CPP") or shutil.which("gcc") or shutil.which("cc")
+    if cc:
+        return cc
+    cache = Path(__file__).resolve().parents[2] / "build" / "CMakeCache.txt"
+    if cache.exists():
+        m = re.search(r"^CMAKE_C_COMPILER:FILEPATH=(.+)$", cache.read_text(encoding="utf-8", errors="replace"), re.M)
+        if m and Path(m.group(1).strip()).exists():
+            return m.group(1).strip()
+    return "gcc"
+
+
+def preprocess(path: Path) -> str:
+    cc = compiler()
+    cmd = [cc, "-E", "-P", "-nostdinc", f"-I{DECOMP / 'include'}",
+           f"-I{DECOMP / 'third_party' / 'psyq-4.0' / 'include'}",
+           "-D__attribute__(x)=", "-D__extension__=", str(path)]
+    env = dict(os.environ)
+    d = os.path.dirname(os.path.abspath(cc)) if os.path.dirname(cc) else ""
+    if d:                                    # MinGW's cc1 needs its own DLLs on PATH
+        env["PATH"] = d + os.pathsep + env.get("PATH", "")
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if r.returncode:
+        raise Refuse("preprocessor: " + r.stderr.strip().splitlines()[0] if r.stderr.strip() else "preprocessor failed")
+    return r.stdout
+
+
+class Unit:
+    def __init__(self, ast, unit):
+        self.typedefs, self.tags, self.enums = {}, {}, {}
+        self.globals, self.funcs = {}, {}
+        self.syms = symbols(unit)
+        self.defs, self.layouts = {}, {}
+        for e in ast.ext:
+            if isinstance(e, c_ast.Typedef):
+                self.typedefs[e.name] = e.type
+                self._scan_tags(e.type)
+            elif isinstance(e, c_ast.Decl):
+                self._scan_tags(e.type)
+                if e.name is None:
+                    continue
+                if isinstance(e.type, c_ast.FuncDecl):
+                    self.funcs[e.name] = e
+                else:
+                    self.globals[e.name] = e
+            elif isinstance(e, c_ast.FuncDef):
+                self.defs[e.decl.name] = e
+                self.funcs[e.decl.name] = e.decl
+
+    def _scan_tags(self, node):
+        """Struct / union definitions and enumerators anywhere in a type."""
+        if node is None:
+            return
+        if isinstance(node, (c_ast.Struct, c_ast.Union)) and node.decls is not None and node.name:
+            self.tags[(type(node).__name__, node.name)] = node
+        if isinstance(node, c_ast.Enum) and node.values is not None:
+            v = -1
+            for en in node.values.enumerators:
+                v = self.const(en.value) if en.value is not None else v + 1
+                self.enums[en.name] = v
+        for _, c in node.children():
+            self._scan_tags(c)
+
+    # -- types
+    def type_of(self, node) -> T:
+        if isinstance(node, c_ast.TypeDecl):
+            return self.type_of(node.type)
+        if isinstance(node, c_ast.Typename):
+            return self.type_of(node.type)
+        if isinstance(node, c_ast.PtrDecl):
+            return ptr(self.type_of(node.type))
+        if isinstance(node, c_ast.ArrayDecl):
+            el = self.type_of(node.type)
+            if node.dim is None:
+                return T("arr", 0, el.align, to=el, n=0)
+            n = self.const(node.dim)
+            return T("arr", el.size * n, el.align, to=el, n=n)
+        if isinstance(node, c_ast.FuncDecl):
+            return T("func", name="func")
+        if isinstance(node, c_ast.IdentifierType):
+            if len(node.names) == 1 and node.names[0] in self.typedefs:
+                return self.type_of(self.typedefs[node.names[0]])
+            return int_type(node.names)
+        if isinstance(node, c_ast.Enum):
+            return S32
+        if isinstance(node, (c_ast.Struct, c_ast.Union)):
+            return self.record(node)
+        raise Refuse(f"type node {type(node).__name__}")
+
+    def record(self, node) -> T:
+        kind = type(node).__name__
+        d = node if node.decls is not None else self.tags.get((kind, node.name))
+        if d is None:
+            return T("struct", 0, 1, name=node.name or "?")      # incomplete
+        key = (kind, node.name) if node.name else id(d)
+        if key in self.layouts:              # also a record that points to itself
+            return self.layouts[key]
+        rec = T("struct", 0, 1, fields={}, name=node.name or "?")
+        self.layouts[key] = rec
+        fields, off, size, align = rec.fields, 0, 0, 1
+        for f in d.decls:
+            if f.bitsize is not None:
+                raise Refuse("bitfield")
+            ft = self.type_of(f.type)
+            if ft.kind == "func":
+                raise Refuse("function in a record")
+            a = max(ft.align, 1)
+            align = max(align, a)
+            if kind == "Struct":
+                off = (off + a - 1) // a * a
+                if f.name:
+                    fields[f.name] = (ft, off)
+                elif ft.fields:                  # anonymous member
+                    for k, (t2, o2) in ft.fields.items():
+                        fields[k] = (t2, off + o2)
+                off += ft.size
+                size = off
+            else:
+                if f.name:
+                    fields[f.name] = (ft, 0)
+                size = max(size, ft.size)
+        size = (size + align - 1) // align * align
+        rec.size, rec.align = size, align
+        return rec
+
+    def const(self, node) -> int:
+        """An integer constant expression."""
+        if isinstance(node, c_ast.Constant):
+            if node.type in ("int", "unsigned int", "long int", "unsigned long int", "long", "unsigned long"):
+                return literal(node.value)[0]
+            if node.type == "char":
+                return char_value(node.value)
+            raise Refuse(f"constant {node.value}")
+        if isinstance(node, c_ast.ID) and node.name in self.enums:
+            return self.enums[node.name]
+        if isinstance(node, c_ast.UnaryOp):
+            if node.op == "sizeof":
+                e = node.expr
+                return (self.type_of(e) if isinstance(e, c_ast.Typename) else None).size
+            v = self.const(node.expr)
+            return {"-": -v, "+": v, "~": ~v, "!": int(not v)}[node.op]
+        if isinstance(node, c_ast.BinaryOp):
+            a, b = self.const(node.left), self.const(node.right)
+            ops = {"+": a + b, "-": a - b, "*": a * b, "<<": a << b, ">>": a >> b, "&": a & b,
+                   "|": a | b, "^": a ^ b}
+            if node.op in ops:
+                return ops[node.op]
+            if node.op in ("/", "%") and b:
+                return int(a / b) if node.op == "/" else a - int(a / b) * b
+        if isinstance(node, c_ast.Cast):
+            return self.const(node.expr)
+        raise Refuse("not a constant expression")
+
+
+def literal(text):
+    """(value, guest type) of an integer literal."""
+    s = text.lower()
+    suf = re.search(r"[ul]+$", s)
+    suf = suf.group(0) if suf else ""
+    body = s[:len(s) - len(suf)]
+    v = int(body, 16) if body.startswith("0x") else int(body, 8) if body.startswith("0") and len(body) > 1 else int(body)
+    if "ll" in suf:
+        raise Refuse("64-bit integer literal")
+    if "u" in suf:
+        t = U32
+    elif v <= 0x7FFFFFFF:
+        t = S32
+    elif body.startswith("0") and v <= 0xFFFFFFFF:
+        t = U32
+    else:
+        raise Refuse(f"literal {text} beyond int")
+    if v > 0xFFFFFFFF:
+        raise Refuse(f"literal {text} beyond 32 bits")
+    return v, t
+
+
+def char_value(text):
+    s = text[1:-1]
+    if s.startswith("\\"):
+        esc = {"n": 10, "t": 9, "0": 0, "r": 13, "\\": 92, "'": 39, '"': 34}
+        if s[1] == "x":
+            return int(s[2:], 16)
+        if s[1] in esc and len(s) == 2:
+            return esc[s[1]]
+        return int(s[1:], 8)
+    return ord(s)
+
+
+# ---- expressions -----------------------------------------------------------------------
+READ = {1: "psx_r8", 2: "psx_r16", 4: "psx_r32"}
+WRITE = {1: "psx_w8", 2: "psx_w16", 4: "psx_w32"}
+
+
+class Fn:
+    def __init__(self, unit: Unit, fdef, addr):
+        self.u, self.fdef, self.site = unit, fdef, f"0x{addr:08X}u"
+        self.scopes = [{}]
+        self.tmp = 0
+        self.ret = None
+        self.addr_taken = set()
+
+    # -- scopes
+    def lookup(self, name):
+        for s in reversed(self.scopes):
+            if name in s:
+                return s[name]
+        return None
+
+    def t(self, prefix="t"):
+        self.tmp += 1
+        return f"_rp_{prefix}{self.tmp}"
+
+    def gaddr(self, name):
+        if re.fullmatch(r"D_[0-9A-F]{8}", name):
+            return int(name[2:], 16)
+        if name in self.u.syms:
+            return self.u.syms[name]
+        raise Refuse(f"global {name} has no known address")
+
+    # -- loads and stores
+    def load(self, addr, t: T) -> str:
+        if t.is_ptr:
+            return f"psx_r32({self.site}, {addr})"
+        if t.is_int:
+            return f"(({host(t)})psx_{'r' + str(t.size * 8)}({self.site}, {addr}))"
+        raise Refuse(f"load of {t!r}")
+
+    def store(self, addr, t: T, val) -> str:
+        if not t.is_scalar:
+            raise Refuse(f"store of {t!r}")
+        return f"{WRITE[t.size]}({self.site}, {addr}, (psx_u32)({val}))"
+
+    # -- lvalues: ('var', name, T) | ('mem', addr, T)
+    def lv(self, n):
+        if isinstance(n, c_ast.ID):
+            v = self.lookup(n.name)
+            if v is not None:
+                return ("var", n.name, v)
+            g = self.u.globals.get(n.name)
+            if g is None:
+                raise Refuse(f"unknown name {n.name}")
+            return ("mem", f"0x{self.gaddr(n.name):08X}u", self.u.type_of(g.type))
+        if isinstance(n, c_ast.UnaryOp) and n.op == "*":
+            code, t = self.rv(n.expr)
+            if not t.is_ptr:
+                raise Refuse("dereference of a non-pointer")
+            if t.to.kind in ("func", "void"):
+                raise Refuse("dereference of a function or void pointer")
+            return ("mem", code, t.to)
+        if isinstance(n, c_ast.ArrayRef):
+            b, bt = self.rv(n.name)
+            i, it = self.rv(n.subscript)
+            if it.is_ptr and bt.is_int:
+                b, bt, i, it = i, it, b, bt
+            if not bt.is_ptr or not it.is_int:
+                raise Refuse("subscript")
+            return ("mem", f"({b} + (psx_u32)({i}) * {bt.to.size}u)", bt.to)
+        if isinstance(n, c_ast.StructRef):
+            if n.type == "->":
+                b, bt = self.rv(n.name)
+                if not bt.is_ptr or bt.to.fields is None:
+                    raise Refuse("-> on a non-record pointer")
+                rt = bt.to
+            else:
+                k, b, rt = self.lv(n.name)
+                if k != "mem" or rt.fields is None:
+                    raise Refuse(". on a local record")
+            if n.field.name not in rt.fields:
+                raise Refuse(f"no field {n.field.name}")
+            ft, off = rt.fields[n.field.name]
+            return ("mem", f"({b} + {off}u)" if off else b, ft)
+        raise Refuse(f"lvalue {type(n).__name__}")
+
+    def value_of(self, lvalue):
+        k, a, t = lvalue
+        if t.kind == "arr":                      # decays to its address
+            if k != "mem":
+                raise Refuse("local array")
+            return a, ptr(t.to)
+        if t.kind == "func":
+            raise Refuse("function as a value")
+        if k == "var":
+            return a, t
+        if not t.is_scalar:
+            raise Refuse(f"record value {t!r}")
+        return self.load(a, t), t
+
+    def assign(self, lvalue, val, vt, t_expected=None):
+        """Code of `lvalue = val` (the value of the expression is the stored value)."""
+        k, a, t = lvalue
+        if not t.is_scalar:
+            raise Refuse("record assignment")
+        v = self.conv(val, vt, t)
+        if k == "var":
+            return f"({a} = {v})", t
+        x, y = self.t("a"), self.t("v")
+        return f"({{ psx_u32 {x} = {a}; {host(t)} {y} = {v}; {self.store(x, t, y)}; {y}; }})", t
+
+    def conv(self, code, frm: T, to: T):
+        if to.is_ptr:
+            if frm.is_ptr or frm.is_int:
+                return f"(psx_u32)({code})"
+        if to.is_int:
+            if frm.is_int or frm.is_ptr:
+                return f"({host(to)})({code})"
+        if to.kind == "void":
+            return f"(void)({code})"
+        raise Refuse(f"conversion {frm!r} -> {to!r}")
+
+    # -- rvalues: (code, T)
+    def rv(self, n):
+        if isinstance(n, c_ast.Constant):
+            if n.type == "string":
+                raise Refuse("string literal")
+            if n.type == "char":
+                return str(char_value(n.value)), INT
+            if n.type in ("float", "double"):
+                raise Refuse("floating point")
+            v, t = literal(n.value)
+            return (f"0x{v:X}u" if not t.signed else str(v)), t
+        if isinstance(n, c_ast.ID):
+            if self.lookup(n.name) is None and n.name in self.u.enums:
+                return f"({self.u.enums[n.name]})", INT
+            if self.lookup(n.name) is None and n.name in self.u.funcs and n.name not in self.u.globals:
+                raise Refuse("function address")
+            return self.value_of(self.lv(n))
+        if isinstance(n, (c_ast.ArrayRef, c_ast.StructRef)):
+            return self.value_of(self.lv(n))
+        if isinstance(n, c_ast.UnaryOp):
+            return self.unary(n)
+        if isinstance(n, c_ast.BinaryOp):
+            return self.binary(n)
+        if isinstance(n, c_ast.Assignment):
+            return self.assignment(n)
+        if isinstance(n, c_ast.TernaryOp):
+            c, ct = self.rv(n.cond)
+            a, at = self.rv(n.iftrue)
+            b, bt = self.rv(n.iffalse)
+            if at.is_ptr or bt.is_ptr:
+                rt = at if at.is_ptr else bt
+            elif at.kind == "void" and bt.kind == "void":
+                rt = VOID
+            else:
+                rt = arith(at, bt)
+            if rt.kind == "void":
+                return f"({c} ? {a} : {b})", VOID
+            return f"({c} ? {self.conv(a, at, rt)} : {self.conv(b, bt, rt)})", rt
+        if isinstance(n, c_ast.Cast):
+            to = self.u.type_of(n.to_type)
+            code, frm = self.rv(n.expr)
+            if to.kind == "void":
+                return f"((void)({code}))", VOID
+            if not to.is_scalar:
+                raise Refuse("cast to a record")
+            return f"({self.conv(code, frm, to)})", to
+        if isinstance(n, c_ast.ExprList):
+            parts = [self.rv(e) for e in n.exprs]
+            return "(" + ", ".join(p[0] for p in parts) + ")", parts[-1][1]
+        if isinstance(n, c_ast.FuncCall):
+            raise Refuse("call (phase 1 takes leaves only)")
+        raise Refuse(f"expression {type(n).__name__}")
+
+    def unary(self, n):
+        op = n.op
+        if op == "sizeof":
+            e = n.expr
+            t = self.u.type_of(e) if isinstance(e, c_ast.Typename) else self.type_only(e)
+            return f"{t.size}u", U32
+        if op == "&":
+            if isinstance(n.expr, c_ast.ID) and self.lookup(n.expr.name) is not None:
+                raise Refuse("address of a local")
+            k, a, t = self.lv(n.expr)
+            if k != "mem":
+                raise Refuse("address of a local")
+            return a, ptr(t)
+        if op == "*":
+            return self.value_of(self.lv(n))
+        if op in ("++", "--", "p++", "p--"):
+            lvalue = self.lv(n.expr)
+            k, a, t = lvalue
+            if not t.is_scalar:
+                raise Refuse("increment of a record")
+            step = f"{t.to.size}u" if t.is_ptr else "1"
+            sign = "+" if "+" in op else "-"
+            post = op.startswith("p")
+            o, x = self.t("o"), self.t("a")
+            h = host(t)
+            if k == "var":
+                if t.is_ptr:
+                    if post:
+                        return f"({{ psx_u32 {o} = {a}; {a} = {o} {sign} {step}; {o}; }})", t
+                    return f"({a} = {a} {sign} {step})", t
+                return (f"({a}{op[1:]})" if post else f"({op}{a})"), t
+            new = f"({h})({o} {sign} {step})"
+            res = o if post else self.t("n")
+            if post:
+                return (f"({{ psx_u32 {x} = {a}; {h} {o} = {self.load(x, t)}; "
+                        f"{self.store(x, t, new)}; {o}; }})"), t
+            return (f"({{ psx_u32 {x} = {a}; {h} {o} = {self.load(x, t)}; {h} {res} = {new}; "
+                    f"{self.store(x, t, res)}; {res}; }})"), t
+        code, t = self.rv(n.expr)
+        if op == "!":
+            return f"(!{code})", INT
+        if not t.is_int:
+            raise Refuse(f"unary {op} on {t!r}")
+        pt = promote(t)
+        return f"({op}({host(pt)})({code}))", pt
+
+    def type_only(self, e):
+        """The type of an expression without translating it (sizeof)."""
+        save = self.tmp
+        try:
+            return self.rv(e)[1] if not isinstance(e, (c_ast.ID, c_ast.ArrayRef, c_ast.StructRef)) or \
+                (isinstance(e, c_ast.ID) and self.lookup(e.name) is not None) else self.lv(e)[2]
+        finally:
+            self.tmp = save
+
+    def binary(self, n):
+        op = n.op
+        a, at = self.rv(n.left)
+        b, bt = self.rv(n.right)
+        if op in ("&&", "||"):
+            return f"({a} {op} {b})", INT
+        if op in ("==", "!=", "<", ">", "<=", ">="):
+            if at.is_ptr or bt.is_ptr:
+                return f"((psx_u32)({a}) {op} (psx_u32)({b}))", INT
+            ct = arith(at, bt)
+            return f"(({host(ct)})({a}) {op} ({host(ct)})({b}))", INT
+        if op in ("+", "-") and (at.is_ptr or bt.is_ptr):
+            if at.is_ptr and bt.is_ptr and op == "-":
+                return f"((int)((psx_u32)({a}) - (psx_u32)({b})) / {at.to.size})", S32
+            if at.is_ptr and bt.is_int:
+                return f"((psx_u32)({a}) {op} (psx_u32)({b}) * {at.to.size}u)", at
+            if bt.is_ptr and at.is_int and op == "+":
+                return f"((psx_u32)({b}) + (psx_u32)({a}) * {bt.to.size}u)", bt
+            raise Refuse("pointer arithmetic")
+        if not (at.is_int and bt.is_int):
+            raise Refuse(f"binary {op} on {at!r}, {bt!r}")
+        if op in ("<<", ">>"):
+            lt = promote(at)
+            cnt = b if isinstance(n.right, c_ast.Constant) else f"(({b}) & 31)"
+            return f"(({host(lt)})({a}) {op} {cnt})", lt
+        ct = arith(at, bt)
+        h = host(ct)
+        if op in ("/", "%") and not self.nonzero_const(n.right, ct):
+            fn = {("/", True): "psx_div_s32", ("%", True): "psx_rem_s32",
+                  ("/", False): "psx_divu_u32", ("%", False): "psx_remu_u32"}[(op, ct.signed)]
+            return f"(({h}){fn}({self.site}, (psx_u32)({h})({a}), (psx_u32)({h})({b})))", ct
+        return f"(({h})({a}) {op} ({h})({b}))", ct
+
+    def nonzero_const(self, node, ct):
+        try:
+            v = self.u.const(node)
+        except Refuse:
+            return False
+        return v != 0 and not (ct.signed and v == -1)
+
+    def assignment(self, n):
+        lvalue = self.lv(n.lvalue)
+        k, a, t = lvalue
+        if n.op == "=":
+            v, vt = self.rv(n.rvalue)
+            return self.assign(lvalue, v, vt)
+        op = n.op[:-1]
+        if not t.is_scalar:
+            raise Refuse("compound assignment to a record")
+        r, rt = self.rv(n.rvalue)
+        h = host(t)
+        if k == "var":
+            cur, x, pre = a, None, ""
+        else:
+            x = self.t("a")
+            cur = self.t("c")
+            pre = f"psx_u32 {x} = {a}; {h} {cur} = {self.load(x, t)}; "
+        if t.is_ptr:
+            if op not in ("+", "-") or not rt.is_int:
+                raise Refuse("pointer compound assignment")
+            new = f"((psx_u32)({cur}) {op} (psx_u32)({r}) * {t.to.size}u)"
+        elif op in ("<<", ">>"):
+            lt = promote(t)
+            cnt = r if isinstance(n.rvalue, c_ast.Constant) else f"(({r}) & 31)"
+            new = f"(({host(lt)})({cur}) {op} {cnt})"
+        else:
+            if not rt.is_int:
+                raise Refuse("compound assignment with a pointer")
+            ct = arith(t, rt)
+            hc = host(ct)
+            if op in ("/", "%") and not self.nonzero_const(n.rvalue, ct):
+                fn = {("/", True): "psx_div_s32", ("%", True): "psx_rem_s32",
+                      ("/", False): "psx_divu_u32", ("%", False): "psx_remu_u32"}[(op, ct.signed)]
+                new = f"(({hc}){fn}({self.site}, (psx_u32)({hc})({cur}), (psx_u32)({hc})({r})))"
+            else:
+                new = f"(({hc})({cur}) {op} ({hc})({r}))"
+        y = self.t("v")
+        if k == "var":
+            return f"({a} = ({h})({new}))", t
+        return f"({{ {pre}{h} {y} = ({h})({new}); {self.store(x, t, y)}; {y}; }})", t
+
+    # -- statements
+    def stmt(self, s, ind):
+        p = "    " * ind
+        if s is None or isinstance(s, c_ast.EmptyStatement):
+            return [p + ";"]
+        if isinstance(s, c_ast.Compound):
+            self.scopes.append({})
+            out = [p + "{"]
+            for it in s.block_items or []:
+                out += self.stmt(it, ind + 1)
+            out.append(p + "}")
+            self.scopes.pop()
+            return out
+        if isinstance(s, c_ast.Decl):
+            return self.local(s, p)
+        if isinstance(s, c_ast.If):
+            c, _ = self.rv(s.cond)
+            out = [p + f"if ({c})"] + self.block(s.iftrue, ind)
+            if s.iffalse is not None:
+                out += [p + "else"] + self.block(s.iffalse, ind)
+            return out
+        if isinstance(s, c_ast.While):
+            c, _ = self.rv(s.cond)
+            return [p + f"while ({c})"] + self.block(s.stmt, ind)
+        if isinstance(s, c_ast.DoWhile):
+            body = self.block(s.stmt, ind)
+            c, _ = self.rv(s.cond)
+            return [p + "do"] + body + [p + f"while ({c});"]
+        if isinstance(s, c_ast.For):
+            self.scopes.append({})
+            pre = []
+            if isinstance(s.init, c_ast.DeclList):
+                for d in s.init.decls:
+                    pre += self.local(d, p + "    ")
+                init = ""
+            else:
+                init = self.rv(s.init)[0] if s.init is not None else ""
+            c = self.rv(s.cond)[0] if s.cond is not None else ""
+            nx = self.rv(s.next)[0] if s.next is not None else ""
+            body = self.block(s.stmt, ind + (1 if pre else 0))
+            self.scopes.pop()
+            loop = [("    " * (ind + (1 if pre else 0))) + f"for ({init}; {c}; {nx})"] + body
+            return ([p + "{"] + pre + loop + [p + "}"]) if pre else loop
+        if isinstance(s, c_ast.Switch):
+            c, ct = self.rv(s.cond)
+            if not ct.is_int:
+                raise Refuse("switch on a non-integer")
+            return [p + f"switch (({host(promote(ct))})({c}))"] + self.block(s.stmt, ind)
+        if isinstance(s, c_ast.Case):
+            out = [p + f"case {self.u.const(s.expr)}:"]
+            for it in s.stmts or []:
+                out += self.stmt(it, ind + 1)
+            return out
+        if isinstance(s, c_ast.Default):
+            out = [p + "default:"]
+            for it in s.stmts or []:
+                out += self.stmt(it, ind + 1)
+            return out
+        if isinstance(s, c_ast.Break):
+            return [p + "break;"]
+        if isinstance(s, c_ast.Continue):
+            return [p + "continue;"]
+        if isinstance(s, c_ast.Goto):
+            return [p + f"goto {s.name};"]
+        if isinstance(s, c_ast.Label):
+            return [f"{s.name}:"] + self.stmt(s.stmt, ind)
+        if isinstance(s, c_ast.Return):
+            if s.expr is None:
+                return [p + "return;"]
+            v, vt = self.rv(s.expr)
+            if self.ret.kind == "void":
+                return [p + f"{v};", p + "return;"]
+            return [p + f"return {self.conv(v, vt, self.ret)};"]
+        if isinstance(s, c_ast.Pragma):
+            return []
+        # an expression statement
+        v, _ = self.rv(s)
+        return [p + f"{v};"]
+
+    def block(self, s, ind):
+        if isinstance(s, c_ast.Compound):
+            return self.stmt(s, ind)
+        return ["    " * ind + "{"] + self.stmt(s, ind + 1) + ["    " * ind + "}"]
+
+    def local(self, d, p):
+        if "static" in (d.storage or []) or "extern" in (d.storage or []):
+            raise Refuse("static or extern local")
+        if isinstance(d.type, c_ast.FuncDecl):
+            raise Refuse("local function declaration")
+        t = self.u.type_of(d.type)
+        if not t.is_scalar:
+            raise Refuse("local array or record")
+        self.scopes[-1][d.name] = t
+        if d.init is None:
+            return [p + f"{host(t)} {d.name};"]
+        if isinstance(d.init, c_ast.InitList):
+            raise Refuse("initializer list")
+        v, vt = self.rv(d.init)
+        return [p + f"{host(t)} {d.name} = {self.conv(v, vt, t)};"]
+
+    def run(self):
+        fd = self.fdef.decl.type
+        self.ret = self.u.type_of(fd.type)
+        if not (self.ret.is_scalar or self.ret.kind == "void"):
+            raise Refuse("record return")
+        params = []
+        for pdecl in (fd.args.params if fd.args else []):
+            if isinstance(pdecl, c_ast.EllipsisParam):
+                raise Refuse("variadic")
+            if isinstance(pdecl, c_ast.Typename):          # (void)
+                if self.u.type_of(pdecl.type).kind == "void":
+                    continue
+                raise Refuse("unnamed parameter")
+            pt = self.u.type_of(pdecl.type)
+            if pt.kind == "arr":
+                pt = ptr(pt.to)
+            if not pt.is_scalar:
+                raise Refuse("record parameter")
+            self.scopes[0][pdecl.name] = pt
+            params.append(f"{host(pt)} {pdecl.name}")
+        body = self.stmt(self.fdef.body, 0)
+        rh = host(self.ret)
+        name = self.fdef.decl.name
+        return [f"{rh} {name}({', '.join(params) or 'void'})"] + body
+
+
+def translate(path: Path):
+    """(text, None) for a translated file, or (None, reason)."""
+    if c_parser is None:
+        return None, "pycparser is not installed (pip install pycparser)"
+    unit, a = path.stem.split("_")[:2]
+    addr = int(a, 16)
+    name = f"func_{a.upper()}"
+    try:
+        src = preprocess(path)
+        ast = c_parser.CParser().parse(src, str(path))
+    except Refuse as e:
+        return None, str(e)
+    except Exception as e:                      # pycparser's ParseError
+        return None, f"parse: {str(e).splitlines()[0][:120]}"
+    u = Unit(ast, unit)
+    others = [k for k in u.defs if k != name]
+    if name not in u.defs:
+        return None, f"{name} not defined"
+    if others:
+        return None, "other functions defined in the file: " + ", ".join(sorted(others))
+    try:
+        lines = Fn(u, u.defs[name], addr).run()
+    except Refuse as e:
+        return None, str(e)
+    rel = path.relative_to(DECOMP.parent).as_posix() if DECOMP.parent in path.parents else path.name
+    head = [f"/* {name}: generated by c_port.py (RA79) from {rel}; not a decomp artifact, not",
+            " * committed: every guest access through psx_mem.h (site = the function's address). */",
+            "#ifdef NON_MATCHING", '#include "psx_mem.h"', ""]
+    return "\n".join(head + lines + ["#endif /* NON_MATCHING */", ""]), None
+
+
+def main(argv):
+    if len(argv) >= 1 and argv[0] == "write" and len(argv) == 3:
+        src = Path(argv[1])
+        if not src.is_absolute():
+            src = DECOMP / "src" / src
+        text, why = translate(src)
+        if text is None:
+            print(f"c_port: {src.name}: {why}", file=sys.stderr)
+            return 1
+        out = Path(argv[2])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8", newline="\n")
+        return 0
+    if len(argv) >= 1 and argv[0] == "report":
+        files = [Path(f) if Path(f).is_absolute() else DECOMP / "src" / f for f in argv[1:]] or \
+            sorted(p for u in UNITS for p in (DECOMP / "src" / u).glob(f"{u}_*.c"))
+        n, why = 0, {}
+        for f in files:
+            text, r = translate(f)
+            if text is not None:
+                n += 1
+                print(f"{f.parent.name}/{f.name}: OK")
+            else:
+                print(f"{f.parent.name}/{f.name}: no - {r}")
+                key = re.sub(r"\b(func|D)_[0-9A-F]{8}\b|\b\w+ has no known address", "X", r)
+                why[key] = why.get(key, 0) + 1
+        print(f"{n} of {len(files)} files translate")
+        for k, v in sorted(why.items(), key=lambda kv: -kv[1])[:20]:
+            print(f"  {v:4d}  {k}")
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

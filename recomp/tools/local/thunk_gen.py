@@ -842,7 +842,7 @@ class Analysis:
             if kind in ("entry", "call"):
                 keep = True
                 continue
-            v = da.def_value(self.ins[k])
+            v = da.def_value(self.ins[k], self.fl, k)
             if v is None:
                 return ("unres", f"set at 0x{self.ins[k].addr:08X} ({self.ins[k].mn})")
             vals.add(v)
@@ -1146,6 +1146,42 @@ def load_config():
     return cfg.get("body", [])
 
 
+def load_matched():
+    """RA79: matched decomp C wired through c_port.py (file under decomp/src/)."""
+    cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    out = []
+    for e in cfg.get("matched", []):
+        e = dict(e)
+        e["matched"] = True
+        out.append(e)
+    return out
+
+
+MATCHED_DIR = RECOMP / "build" / "ra_matched"
+
+
+def entry_path(e) -> Path:
+    """The body file of an entry: the checkout's NON_MATCHING body, or for a
+    matched entry (RA79) its translation by c_port.py (made here, in the
+    build tree; CMake makes the same at configure time)."""
+    if not e.get("matched"):
+        return DECOMP / "src_nonmatching" / e["file"]
+    import c_port
+    src = DECOMP / "src" / e["file"]
+    out = MATCHED_DIR / Path(e["file"]).name
+    text, why = c_port.translate(src) if src.exists() else (None, "not in the checkout")
+    if text is None:
+        raise SystemExit(f"{e['file']}: c_port.py cannot translate it: {why}")
+    if not out.exists() or out.read_text(encoding="utf-8") != text:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8", newline="\n")
+    return out
+
+
+def rel_source(e) -> str:
+    return f"decomp/src/{e['file']}" if e.get("matched") else f"decomp/src_nonmatching/{e['file']}"
+
+
 def load_leaves():
     """RA41: the hand-wired leaf bodies (decomp_bodies.c, their ports.def
     lines kept by hand); listed only for their pins."""
@@ -1164,7 +1200,7 @@ def changed_pins(entries):
     out = []
     for e in entries:
         if e.get("accepted"):
-            path = DECOMP / "src_nonmatching" / e["file"]
+            path = DECOMP / "src_nonmatching" / e["file"] if not e.get("matched") else entry_path(e)
             if not path.exists() or source_hash(path) != str(e["accepted"]).upper():
                 out.append(e["name"])
     return out
@@ -1176,13 +1212,14 @@ def accept(names):
         print("accept: name the bodies (see decomp_calls.toml)")
         return 2
     text = CONFIG.read_text(encoding="utf-8")
-    by_name = {e["name"]: e for e in load_config() + load_leaves()}
+    by_name = {e["name"]: e for e in load_config() + load_matched() + load_leaves()}
     for n in names:
         e = by_name.get(n)
         if e is None:
             print(f"accept: no body named {n}")
             return 2
-        h = source_hash(DECOMP / "src_nonmatching" / e["file"])
+        # RA79: a matched entry's pin is its translation's (source and tool)
+        h = source_hash(entry_path(e) if e.get("matched") else DECOMP / "src_nonmatching" / e["file"])
         i = text.find(f'name = "{n}"\n')
         j = text.find("\n\n", i)
         j = len(text.rstrip("\n")) if j < 0 else j
@@ -1209,7 +1246,8 @@ def emit_body(a: Analysis, entry, resumes):
     b = a.body
     t = tag(b)
     body_fn = f"rad_{t}"
-    rel = f"decomp/src_nonmatching/{b.path.parent.name}/{b.path.name}"
+    rel = rel_source(entry) if "file" in entry else \
+        f"decomp/src_nonmatching/{b.path.parent.name}/{b.path.name}"
     out = []
     w = out.append
     w(f"/* ---- {b.unit} 0x{b.addr:08X} {entry['name']}: {rel}")
@@ -1427,6 +1465,8 @@ def source_path(e, a: Analysis):
     """The source CMake compiles: the checkout's, or for a resumable or
     tagged body the copy `thunk_gen.py transform` writes under RA_RESUME_DIR
     (RA43, RA48)."""
+    if e.get("matched"):
+        return f"${{RA_MATCHED_DIR}}/{Path(e['file']).name}"
     if transformed(a):
         return f"${{RA_RESUME_DIR}}/{tag(a.body)}.c"
     return f"${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e['file']}"
@@ -1586,14 +1626,16 @@ def capacity(gen_c, ports_text, callees_text):
 
 
 def generate(check):
-    entries = load_config()
+    entries = load_config() + load_matched()
     results = []
     bad = 0
     for e in entries:
-        path = DECOMP / "src_nonmatching" / e["file"]
+        path = entry_path(e)
         b = Body(path)
         a = Analysis(b)
-        if not a.ok:
+        if a.ok and e.get("matched") and (transformed(a) or a.plan):
+            a.errors.append("RA79: a matched body that needs a build-time transform")
+        if not a.ok or a.errors:
             bad += 1
             print(f"{e['file']}: cannot be wired:")
             for x in a.errors:
@@ -1610,15 +1652,28 @@ def generate(check):
          '#include "decomp_calls.h"', ""]
     resumes = []
     for e, a in results:
-        c.extend(emit_body(a, e, resumes))
+        if not e.get("matched"):
+            c.extend(emit_body(a, e, resumes))
+    mt = [(e, a) for e, a in results if e.get("matched")]
+    if mt:
+        # RA79: compiled only when CMake translated every matched entry
+        c += ["#ifdef RA_DECOMP_MATCHED", ""]
+        for e, a in mt:
+            c.extend(emit_body(a, e, resumes))
+        c += ["#endif /* RA_DECOMP_MATCHED */", ""]
     c.extend(emit_resume_table(resumes))
     gen_c = "\n".join(c).rstrip("\n") + "\n"
     # CMake
     m = [HEADER.format(name=GEN_CMAKE.name).replace("/*", "#").replace(" * ", "# ").replace(" */", "#"),
          "set(RA_DECOMP_CALL_SRCS"]
     for e, a in results:
-        m.append(f'    "{source_path(e, a)}"')
+        if not e.get("matched"):
+            m.append(f'    "{source_path(e, a)}"')
     m[-1] += ")"
+    # RA79: matched decomp C, translated by c_port.py at configure time into
+    # RA_MATCHED_DIR (never committed), "file" and the translation's pin
+    m.append("set(RA_DECOMP_MATCHED" + "".join(f'\n    "{e["file"]}"' for e, a in mt) + ")")
+    m.append("set(RA_DECOMP_MATCHED_SRCS" + "".join(f'\n    "{source_path(e, a)}"' for e, a in mt) + ")")
     # RA43 / RA48: resumable and tagged bodies are compiled from a copy made
     # at build time by `thunk_gen.py transform` (decomp code: never
     # committed), "file|tag"
@@ -1632,7 +1687,8 @@ def generate(check):
         m.append("set(RA_DECOMP_RESUME)")
     # RA40: accepted bodies and their source pins, "file|name|hash"; the
     # build leaves a body whose source changed opt-in (RA_DBODY_CHANGED)
-    acc = [e for e in leaves if e.get("accepted")] + [e for e, a in results if e.get("accepted")]
+    acc = [e for e in leaves if e.get("accepted")] + \
+        [e for e, a in results if e.get("accepted") and not e.get("matched")]
     if acc:
         m.append("set(RA_DECOMP_ACCEPTED")
         for e in acc:
@@ -1640,6 +1696,9 @@ def generate(check):
         m[-1] += ")"
     else:
         m.append("set(RA_DECOMP_ACCEPTED)")
+    macc = [e for e, a in mt if e.get("accepted")]
+    m.append("set(RA_DECOMP_MATCHED_ACCEPTED" + "".join(
+        f'\n    "{Path(e["file"]).name}|{e["name"]}|{str(e["accepted"]).upper()}"' for e in macc) + ")")
     for e, a in results:
         defs = ";".join(renames(a))
         m.append(f'set_source_files_properties("{source_path(e, a)}"')
@@ -1647,7 +1706,12 @@ def generate(check):
     gen_cmake = "\n".join(m) + "\n"
     # ports.def
     pr = []
-    for e, a in results:
+    order = [(e, a) for e, a in results if not e.get("matched")] + \
+        ([(None, None)] if mt else []) + mt
+    for e, a in order:
+        if e is None:
+            pr.append("#ifdef RA_DECOMP_MATCHED   /* RA79: matched decomp C (c_port.py) */")
+            continue
         b = a.body
         flags = ["RA_PORT_CALLS" if a.sites else "RA_PORT_PURE"]
         if not e.get("accepted"):
@@ -1658,9 +1722,11 @@ def generate(check):
             flags.append("RA_PORT_HOME")
         g0, g1 = a.guards
         pr.append(f'RA_PORT(ra_dbody_{tag(b)}, 0x{b.addr:08X}u, "{b.unit}", "{e["name"]}",')
-        pr.append(f'        "decomp/src_nonmatching/{e["file"]}", {int(e.get("credit", 0))}u, '
+        pr.append(f'        "{rel_source(e)}", {int(e.get("credit", 0))}u, '
                   f'{" | ".join(flags)}, 0x{a.frame:X}u,')
         pr.append(f'        0x{g0:08X}u, 0x{g1:08X}u)')
+    if mt:
+        pr.append("#endif /* RA_DECOMP_MATCHED */")
     ports_text = PORTS.read_text(encoding="utf-8")
     new_ports = splice(ports_text, "\n".join(pr) + "\n", PORTS)
     # callees.def

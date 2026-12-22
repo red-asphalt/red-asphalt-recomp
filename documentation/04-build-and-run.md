@@ -16,7 +16,9 @@ Prerequisites:
   `C:/msys64/mingw64` and puts its `bin` **first** on `PATH` for every step.
   A different `libstdc++-6.dll` earlier on `PATH` makes the recompiler exit
   silently (psxrecomp/docs/WINDOWS_TOOLCHAIN_TRAPS.md).
-- **Python 3.11+** (the framework's overlay tools need 3.11).
+- **Python 3.11+** (the framework's overlay tools need 3.11), with
+  `pycparser` (`pip install pycparser`) for the matched C bodies (RA79;
+  without it the build leaves only those out).
 - **Git** with LF checkouts in this repository:
 
   ```sh

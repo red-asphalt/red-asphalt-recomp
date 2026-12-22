@@ -300,8 +300,21 @@ class Synthetic(unittest.TestCase):
 
     def test_symbol_load_value(self):
         lw = (0x23 << 26) | (1 << 21) | (A1 << 16) | 0x64C8
-        P = self.program({self.F: [(lw, "lw", "$a1, %lo(D_800564C8)($at)"), JR_RA, NOP]})
-        self.assertEqual(da.def_value(P.funcs[self.F][0]), ("lw", 0x800564C8))
+        P = self.program({self.F: [(lui(1, 0x8005), "lui", "$at, %hi(D_800564C8)"),
+                                   (lw, "lw", "$a1, %lo(D_800564C8)($at)"), JR_RA, NOP]})
+        fl = P.flow(self.F)
+        self.assertEqual(da.def_value(fl.ins[1], fl, 1), ("lw", 0x800564C8))
+        self.assertIsNone(da.def_value(fl.ins[1]))          # no flow: the base is unknown
+
+    def test_indexed_symbol_load_has_no_value(self):
+        # RA79, found by the checker (main 0x8001B55C): `lui $at, %hi(D_X);
+        # addu $at, $at, $v0; lw $v0, %lo(D_X)($at)` reads D_X[i], not D_X
+        lw = (0x23 << 26) | (1 << 21) | (V0 << 16) | 0x46F4
+        P = self.program({self.F: [(lui(1, 0x8005), "lui", "$at, %hi(D_800546F4)"),
+                                   (addu(1, 1, V0), "addu", "$at, $at, $v0"),
+                                   (lw, "lw", "$v0, %lo(D_800546F4)($at)"), JR_RA, NOP]})
+        fl = P.flow(self.F)
+        self.assertIsNone(da.def_value(fl.ins[2], fl, 2))
 
     def test_thread_hazard(self):
         # RA39: a guest thread switch drops a port's host frame (main
