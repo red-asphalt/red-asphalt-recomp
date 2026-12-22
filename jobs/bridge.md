@@ -3166,7 +3166,7 @@ with the hand-written ones.
 
 ## RA79 - Matched C as bodies (stage 3)
 
-Status: Review.
+Status: Done (2026-12-22). User accepted.
 
 After RA78 nothing was left on this side of the bridge: every body the
 decomp writes against modeled memory (`decomp/src_nonmatching/`) is wired
@@ -3304,6 +3304,24 @@ Sum 17,848; the largest are main `0x80021470` (5,911) and race
 `0x800802E4` (5,517).
 
 Proposed for acceptance: the 136, with these credits.
+
+### Accepted (2026-12-22)
+
+Pinned with `thunk_gen.py accept` (the translations unchanged since the
+checks), credits as above in `decomp_calls.toml`. On by default in
+Modernized: 246 decomp bodies, 253 ports with the hand-written ones.
+
+The pin check of the matched bodies had a bug: the translation pins were
+compared before RA40's check reset the list of changed bodies
+(`RA_DECOMP_CHANGED`), so a changed translation would have warned but
+stayed on. The list is now reset once, before both checks; with a pin
+changed by hand the body is named in `RA_DBODY_CHANGED` (stays opt-in),
+with the real pins it is empty.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| DEMO0..2, scripted race, menus, ending, ending2, ARENA, cards, pause, equip, codes, car, story and light routes | DEMO0..2 in their recorded digests; all 15 finished; all 136 reached, 330,837,417 calls; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` (but ARENA and pause) | DEMO0..2 in their digests; all 13 finished; 886,752 of 886,752 forced resumes came back (5,297 real ones), 0 declined, 0 dropped, no body stops |
 
 
 ## RA14 - Impure port validation

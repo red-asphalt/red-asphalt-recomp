@@ -159,6 +159,8 @@ if(RA_DECOMP_BODIES)
     # preprocessor). Any translation that fails leaves only these bodies
     # out (RA_DECOMP_MATCHED guards their ports and thunks).
     set(RA_DECOMP_MATCHED_ON OFF)
+    # the changed pins of both checks (the matched one below, RA40's after it)
+    set(RA_DECOMP_CHANGED "")
     if(RA_DECOMP_CALLS AND RA_DECOMP_MATCHED)
         set(_ra_m_ok ON)
         if(NOT Python3_Interpreter_FOUND)
@@ -213,7 +215,6 @@ if(RA_DECOMP_BODIES)
     # RA40: an accepted body is on by default only while its source is
     # the one it was checked with (the pin in decomp_calls.toml; RA41: the
     # hand-wired leaves too). A missing source counts as changed.
-    set(RA_DECOMP_CHANGED "")
     foreach(_ra_acc ${RA_DECOMP_ACCEPTED})
         string(REPLACE "|" ";" _ra_acc "${_ra_acc}")
         list(GET _ra_acc 0 _ra_acc_file)
