@@ -3456,7 +3456,7 @@ codes, car, story and camera routes; "six": the first six of them.
 | the same with `RA_RESUME_FORCE=1` | the same; 326,430,772 forced resumes, all came back, and 675,856 real ones |
 | the same, camera route twice more, for race `0x80060074` | its three points 209 / 209 each; 42,054,737 forced resumes, all came back |
 | defaults only, six routes | all finished, digests kept; 0 declined, 0 dropped |
-| the 319 non-hot bodies with calls, `RA_NATIVE_CHECK=1`, in passes until each was checked (six routes, then the other nine) | 317 bodies, 1,975,074 calls checked, all matched. Not compared: 67 checks abandoned at thread switches and 11 calls run while another check was open (menus `0x8006BF48`, `0x8006BF90`, main `0x80025D00`, `0x8002261C`, `0x80025150`) |
+| the 319 non-hot bodies with calls, `RA_NATIVE_CHECK=1`, in passes until each was checked (six routes, the other nine, then the camera route until race `0x80060074` came up, on the seventh try: 209 / 209) | 318 bodies, 1,975,283 calls checked, all matched; the one left is menus `0x8006BF48` (RA80's open item). Not compared: 67 checks abandoned at thread switches and 11 calls run while another check was open (menus `0x8006BF48`, `0x8006BF90`, main `0x80025D00`, `0x8002261C`, `0x80025150`) |
 | the hot two (menus `0x80073020`, main `0x80026170`), every 50th call (DEMO0..2, race) | 820,619 checks, all matched; digests kept. The race did not finish in its 25 minutes at this rate |
 | the hot two, every 1000th call (race, menus, ending) | 139,149 checks, all matched; all finished |
 | fault control: DEMO0 and the race with the 319, DEMO0 with the hot two | caught every checked call (113,793 and 179,462) |
@@ -3468,10 +3468,6 @@ the 321 bodies 12 had no resume: the 10 in RA80's open item, and main
 
 ### Open
 
-- Race `0x80060074` (accepted, on by default) is not checked on this
-  build: it runs only when a timed effect falls on the car the camera
-  follows, and in six checked camera runs it did not. It matched 209 / 209
-  in RA62, before its three calls became resume points.
 - Main `0x800195B4` and `0x80019698` (accepted) were not forced on this
   build: RA77's staged route was not repeated.
 - One checked DEMO0 run on the earlier build (2026-12-24) ended with a
