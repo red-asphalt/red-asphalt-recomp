@@ -3326,7 +3326,7 @@ with the real pins it is empty.
 
 ## RA80 - Matched C with calls (RA79 follow-up)
 
-Status: Review (2026-12-25).
+Status: Done (2026-12-25). User accepted.
 
 RA79 took the matched leaves. Of the 1,010 matched files, 578 were
 refused only for their calls. This job lets `c_port.py` translate those,
@@ -3389,17 +3389,28 @@ with every body on, are in RA81's table: all finished, 0 dropped.
   (they return before them), forced or not. Main `0x80025FB4`,
   `0x8002609C`, `0x80026130`, `0x80026170`, `0x800261F0`, `0x8002635C`,
   `0x800264CC`, `0x80027064`; race `0x8007F86C`, `0x80080378`. Their
-  checked calls all matched. An owner decision; proposed: they stay
-  opt-in.
+  checked calls all matched. They stay opt-in.
 - Rule 1 is not met on the final build for menus `0x8006BF48` (one call
   and a return): its callee stays switched out past the checker's limit
   (`RA_CALLREC_MAX_ESCAPES`) on every route, so all its 51 checks were
   abandoned. One check matched before RA81. Two wrappers of the same kind
-  were left out above; proposed: it stays opt-in.
+  were left out above. It stays opt-in.
+
+### Accepted (2026-12-25)
+
+241 of the 252 pinned with `thunk_gen.py accept`, the 11 above not. On by
+default in Modernized: 487 decomp bodies, 494 ports with the hand-written
+ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| RA81's 15 routes | DEMO0..2 in their recorded digests; all finished; every accepted body reached, 968,067,219 calls; 672,137 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 324,752,707 forced resumes, all came back, and 679,046 real ones |
+| RA77's staged menus route with `RA_RESUME_FORCE=1` | main `0x800195B4` 6 / 6 and `0x80019698` 11 / 11 forced resumes came back, 82,451,749 in all; 0 declined, 0 dropped. Three waits for a phase ran out, as in RA77, where the probe did the same with the bodies off |
 
 ## RA81 - Every call is a resume point (RA80 follow-up)
 
-Status: Review (2026-12-25).
+Status: Done (2026-12-25). User accepted.
 
 A body survives a thread switch inside its guest call only at a resume
 point (RA43), and those were placed only where the callee itself can
@@ -3464,12 +3475,11 @@ codes, car, story and camera routes; "six": the first six of them.
 Over the unchecked runs 846 of the 919 points came back at least once
 (777 forced, 69 by a real switch only); no route calls the other 73. Of
 the 321 bodies 12 had no resume: the 10 in RA80's open item, and main
-`0x800195B4` and `0x80019698`, whose one point needs RA77's staged route.
+`0x800195B4` and `0x80019698`, whose one point needs RA77's staged route
+(repeated with RA80's acceptance: 6 and 11 forced resumes came back).
 
 ### Open
 
-- Main `0x800195B4` and `0x80019698` (accepted) were not forced on this
-  build: RA77's staged route was not repeated.
 - One checked DEMO0 run on the earlier build (2026-12-24) ended with a
   lost debug connection and left no crash dump. Not explained; every
   DEMO0 run since finished.
