@@ -26,6 +26,9 @@ def parse(v: str):
         return v
 
 
+READS = {"frame", "read_ram", "ping"}     # safe to send again
+
+
 class Client:
     def __init__(self, port: int = 4470, timeout: float = 30.0):
         self.port, self.timeout = port, timeout
@@ -51,12 +54,15 @@ class Client:
 
     def call(self, cmd: str, **params):
         """Send one command; reconnect and resend once if the server dropped
-        the connection (it can during boot and long stalls)."""
-        try:
-            return self._call(cmd, **params)
-        except (ConnectionError, OSError):
-            self._reconnect()
-            return self._call(cmd, **params)
+        the connection (it closes one after each command, and can during boot
+        and long stalls), a read up to five times (a long checked run polls
+        the frame tens of thousands of times)."""
+        for left in range(5 if cmd in READS else 1, 0, -1):
+            try:
+                return self._call(cmd, **params)
+            except (ConnectionError, OSError):
+                self._reconnect()
+        return self._call(cmd, **params)
 
     def _call(self, cmd: str, **params):
         req = {"id": self.next_id, "cmd": cmd, **params}

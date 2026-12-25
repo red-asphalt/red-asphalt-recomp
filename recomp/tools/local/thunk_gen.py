@@ -50,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decomp_asm as da  # noqa: E402
+import c_lower  # noqa: E402
 import resume_xform as rx  # noqa: E402
 
 try:
@@ -406,17 +407,95 @@ def array_views(text, a):
 def da_caller_area_stores(P, addr):
     """RA43: offsets above the function's own frame (from its entry $sp) that
     it stores to: its argument home area (0..15) and the caller's frame."""
-    ins = P.piece(addr)
-    if ins is None:
+    ins = P.piece(addr) or P._raw_body(addr)     # RA81: library code after a BIOS stub has no piece
+    if not ins:
         return [0x7FFF]
     fr = da.frame_size(ins)
+    late = fr == 0                      # RA81: $sp lowered past the prologue (0x80038DE8), or never
     out = []
-    for i in ins:
+    for k, i in enumerate(ins):
+        if late and i.op == 9 and i.rs == 29 and i.rt == 29 and i.word & 0x8000:
+            fr = 0x10000 - (i.word & 0xFFFF)
+        elif late and k >= 2 and da.is_jr_ra(ins[k - 2]):
+            fr = 0
         if (i.word >> 26) in (0x28, 0x29, 0x2B) and ((i.word >> 21) & 31) == 29:
             off = i.word & 0xFFFF
             off = off - 0x10000 if off & 0x8000 else off
             if off >= fr:
                 out.append(off - fr)
+    return out
+
+
+_homes = {}
+
+
+def home_records():
+    """RA81: (unit, address) of the entries with `home = true`: their resume
+    record also uses their argument home area, so a wired caller keeps its own
+    record out of it."""
+    if CONFIG not in _homes:
+        out = set()
+        for e in load_config() + load_matched():
+            m = re.search(r"(main|race|menus)_([0-9A-Fa-f]{8})", Path(e["file"]).stem)
+            if e.get("home") and m:
+                out.add((m.group(1), int(m.group(2), 16)))
+        _homes[CONFIG] = out
+    return _homes[CONFIG]
+
+
+def home_in_use(unit, addr):
+    """RA81: None when every caller of the function reserves its argument home
+    area (the 16 bytes at the caller's lowered $sp) and keeps nothing there;
+    else why not. When the function's address is taken, every function with a
+    call through a register counts as a caller."""
+    for u in CALLERS[unit]:
+        P = program(u)
+        by_ptr = P.escapes(addr)
+        callers = set()
+        for i in P.insns().values():
+            if i.op == 2 and da.branch_target(i) == addr and P.func_start(i.addr) != addr:
+                return f"0x{i.addr:08X} jumps to it"
+            ptr = by_ptr and i.op == 0 and i.funct == 9
+            if ptr:
+                w = P.word_at(i.addr - 4) or 0
+                if w >> 16 == 0x2400 | i.rs and w & 0xFFFF in (0xA0, 0xB0, 0xC0):
+                    ptr = False                 # a BIOS call
+            if ptr or (da.is_jal(i) and da.branch_target(i) == addr):
+                callers.add(P.func_start(i.addr))
+        for c in sorted(callers):
+            ins = P.piece(c)
+            # a late prologue counts too: a home offset used before it is seen below
+            if ins is None or not any(i.op == 9 and i.rs == 29 and i.rt == 29 and
+                                      0x8000 <= (i.word & 0xFFFF) <= 0xFFF0 for i in ins):
+                return f"its caller 0x{c:08X} has no frame the tool can read"
+            for i in ins:
+                low = (i.word & 0xFFFF) < 16 and i.rs == 29
+                if low and (i.op >= 0x20 or (i.op in (8, 9) and i.rt != 29)):
+                    return f"its caller 0x{c:08X} uses the home area at 0x{i.addr:08X}"
+    return None
+
+
+def resume_plan(text, b, names, again=False):
+    """(the text to rewrite or None for text itself, its resume_xform.Plan):
+    the C as it is when resume_xform takes it, else with its calls put in
+    statements of their own (RA81, c_lower.py)."""
+    try:
+        return None, rx.plan(text, b.self_name, names, again)
+    except rx.Refused as e:
+        why = e
+    try:
+        low = c_lower.lower(text, b.self_name, names, call_returns(b, names))
+    except rx.Refused as e:
+        raise rx.Refused(f"{why}; {e}" if str(e) != str(why) else str(e)) from None
+    return low, rx.plan(low, b.self_name, names, again)
+
+
+def call_returns(b, names):
+    """callee name (with its RA48 tag) -> (C return type, kind)."""
+    out = {}
+    for n in names:
+        r = b.callees[n.split("__c")[0]].ret
+        out[n] = (r.text, "void" if r.void else "pointer" if r.pointer else "signed" if r.signed else "unsigned")
     return out
 
 
@@ -443,10 +522,41 @@ def data_words():
 
 
 
+_taken = []
+
+
+def addr_taken(a):
+    """RA80: True when some listing may hold the address of the variable
+    holding a: an addiu / ori / addu of its %lo or %gp_rel (the address,
+    not a load or store), or a .word naming it. The variable is the
+    nearest symbol at or below a; with none, True."""
+    if not _taken:
+        syms, took = set(), set()
+        for f in (DECOMP / "asm").rglob("*.s"):
+            text = f.read_text(encoding="utf-8", errors="replace")
+            syms |= {int(x, 16) for x in re.findall(r"\bD_([0-9A-F]{8})\b", text)}
+            took |= {int(x, 16) for x in re.findall(
+                r"\b(?:addiu|ori|addu)\s[^\n]*%(?:lo|gp_rel)\(D_([0-9A-F]{8})", text)}
+            took |= {int(x, 16) for x in re.findall(r"\.word\s+D_([0-9A-F]{8})", text)}
+        _taken.append((sorted(syms), took))
+    syms, took = _taken[0]
+    import bisect
+    j = bisect.bisect_right(syms, a) - 1
+    return j < 0 or syms[j] in took
+
+
 def program(unit):
     if unit not in _programs:
         _programs[unit] = da.Program(DECOMP / "asm", UNITS[unit])
     return _programs[unit]
+
+
+def program_of(unit):
+    """RA80: the listings of unit alone (program() adds the units it calls)."""
+    key = (unit,)
+    if key not in _programs:
+        _programs[key] = da.Program(DECOMP / "asm", [unit])
+    return _programs[key]
 
 
 # The programs whose code can call a function of a unit: a main function is
@@ -546,12 +656,16 @@ def c_calls(text, fn_name, names):
         for k in s.kids:
             parent[id(k)] = s
 
+    # RA80: a site at the function's own entry orders nothing (it is before
+    # every jal); c_port.py's translations give it to every access
+    entry = int(fn_name[5:13], 16) if re.match(r"func_[0-9A-Fa-f]{8}", fn_name) else None
+
     def anchors(lo, hi):
         out = []
         for name, a, b in rx.calls_in(toks, lo, hi):
             if ACCESS.fullmatch(name) and a + 2 < len(toks):
                 v = _num(toks[a + 2].text)
-                if v is not None and v >= 0x80000000:
+                if v is not None and v >= 0x80000000 and v != entry:
                     out.append(v)
         return out
 
@@ -643,7 +757,10 @@ class Analysis:
         self.v0 = None             # void body: ('keep',) | ('const', v) | ('lw', a)
         self.guards = None
         self.plan = None           # RA43: resume_xform.Plan of a resumable body
+        self.val_off = 0           # RA81: where the record's words are, from the lowered $sp
         self.home = False          # RA43: the record also uses the argument home area
+        self.again = False         # RA81: a resume forms the frame records' addresses again
+        self.lowered = False       # RA81: the C goes through c_lower.py first
         self.rec_off = 0           # RA43: the record's offset from the lowered $sp
         P = program(body.unit)
         ins = P.piece(body.addr)        # RA78: also a function inside another's glabel
@@ -707,6 +824,14 @@ class Analysis:
             s.live = P.call_reads(fl, s.k) & da.ALL_ARGS
             if P.word_at(s.target) is None or P.word_at(s.target + 4) is None:
                 self.errors.append(f"callee 0x{s.target:08X} is in no listing (no residency guard)")
+            elif body.unit == "main" and program_of("main").word_at(s.target) is None and \
+                    P.piece(s.target) is None:
+                # RA80: a main body's call into the overlay range that starts
+                # no race function is the other overlay's (main 0x80015FEC
+                # calls menus 0x80078B78, mid-function in race): its guard
+                # words would never match
+                self.errors.append(f"callee 0x{s.target:08X} starts no function of race "
+                                   f"(the menus overlay's code; no residency guard)")
             elif P.thread_hazard(s.target):
                 # RA39: a thread switch in a guest call drops the port's host
                 # frame (the HLE scheduler keeps no host stack) and the thread
@@ -725,7 +850,7 @@ class Analysis:
             self._tags(amb)
             if self.errors:
                 return
-        if any(s.hazard for s in self.sites):
+        if self.sites:
             self._resumable(P)
             if self.errors:
                 return
@@ -752,7 +877,7 @@ class Analysis:
                         continue
                     bad = False
                     for j, v in c.lits.items():
-                        r = self._resolve(da.at_call(self.fl, s.k, 4 + j))
+                        r = self._resolve(da.at_call(self.fl, s.k, 4 + j), (s.k + 1,))
                         if r[0] == "const" and r[1] != v:
                             bad = True
                     if not bad:
@@ -778,14 +903,12 @@ class Analysis:
         caller-allocated argument home area above the entry $sp when the
         original itself writes there (so the caller reserved it). A switching
         callee whose original writes into its caller's area (our frame bottom)
-        moves the record up past that home area."""
+        moves the record up past that home area.
+        RA81: every call is a resume point, not only those whose callee can
+        switch threads: an interrupt handler can ask for a switch, and the
+        framework makes it at the next interrupt poll, inside any callee."""
         b = self.body
-        hz = [s for s in self.sites if s.hazard]
-        names = {s.name for s in hz}
-        for s in self.sites:
-            if s.hazard is None and s.name in names:
-                self.errors.append(f"{s.name}: both a switching and a non-switching site")
-                return
+        names = {s.name for s in self.sites}
         # RA56: a caller-frame record is the original's bytes at the lowered
         # $sp plus the offset of the addiu at its site (psx_frame_record reads
         # the same resident instruction); the resume record starts above it
@@ -800,9 +923,9 @@ class Analysis:
                 w = P.word_at(site)
                 frecs.append(((w & 0xFFFF) + size + 3) & ~3)
         try:
-            text = b.source()
-            pl = rx.plan(array_views(text, self) if self.arrays else text,
-                         b.self_name, names)
+            text = array_views(b.source(), self) if self.arrays else b.source()
+            low, pl = resume_plan(text, b, names)
+            self.lowered = low is not None
         except rx.Refused as e:
             self.errors.append(f"not resumable: {e}")
             return
@@ -811,14 +934,27 @@ class Analysis:
         if own and not self.home:
             self.errors.append("the original writes above its argument home area")
             return
-        self.rec_off = 0
-        for s in hz:
-            st = da_caller_area_stores(P, s.target)
-            if any(o >= 16 for o in st):
-                self.errors.append(f"callee 0x{s.target:08X} writes above its home area (into this frame)")
+        homes = home_records()
+        if (b.unit, b.addr) in homes:
+            # RA81: a record that does not fit in the frame also takes the
+            # home area the original leaves alone
+            why = home_in_use(b.unit, b.addr)
+            if why:
+                self.errors.append(f"home = true, but {why}")
                 return
+            self.home = True
+        self.rec_off = 0
+        taken = set()               # callees that write the lowest 16 bytes of the frame
+        for s in self.sites:
+            st = da_caller_area_stores(P, s.target)
+            if st or arg_slots(b.callees[s.name].params)[1] > 4:
+                taken.add(s.name)
             if st:
-                self.rec_off = 16
+                # RA81: also past its home area, into its own stack arguments
+                self.rec_off = max(self.rec_off, 16, (max(st) + 4 + 3) & ~3)
+            if any((u, s.target) in homes for u in (b.unit, "main") + (("race",) if b.unit == "main" else ())):
+                self.rec_off = max(self.rec_off, 16)
+                taken.add(s.name)
         # RA55: a callee's arguments past $a3 go to the lowered $sp + 0x10 on;
         # the record starts above the largest such area
         args = [0x10 + 4 * (arg_slots(b.callees[s.name].params)[1] - 4) for s in self.sites
@@ -827,22 +963,35 @@ class Analysis:
         room = self.frame + (16 if self.home else 0) - self.rec_off
         need = RECORD_HEADER + 4 * pl.record_words
         if need > room:
+            # RA81: the addresses of its own frame records need no word
+            self.again = True
+            pl = resume_plan(text, b, names, True)[1]
+            need = RECORD_HEADER + 4 * pl.record_words
+        self.val_off = self.rec_off + RECORD_HEADER
+        if need > room >= RECORD_HEADER and self.rec_off >= 16 and pl.record_words <= 4 and \
+                not any(pl.live[pt.n] and pt.callee in taken for pt in pl.points):
+            # RA81: the words of the points that have any go to the area for
+            # the callee's register arguments, which those callees leave alone
+            self.val_off = 0
+            need = RECORD_HEADER
+        if need > room:
             self.errors.append(f"not resumable: the record needs {need} bytes ({pl.record_words} live "
                                f"variables of {len(pl.vars)}), "
                                f"the frame has {room}")
             return
         self.plan = pl
-        for s in hz:
+        for s in self.sites:
             s.resume = True
 
-    def _resolve(self, origins):
+    def _resolve(self, origins, ends=None):
+        """ends: where the value is used (RA80, da.def_value)."""
         vals = set()
         keep = False
         for kind, k in origins:
             if kind in ("entry", "call"):
                 keep = True
                 continue
-            v = da.def_value(self.ins[k], self.fl, k)
+            v = da.def_value(self.ins[k], self.fl, k, ends, addr_taken)
             if v is None:
                 return ("unres", f"set at 0x{self.ins[k].addr:08X} ({self.ins[k].mn})")
             vals.add(v)
@@ -864,7 +1013,7 @@ class Analysis:
                 if r in da.ARGS and r - 4 < nargs:
                     s.regs[r] = ("carg", r - 4)
                 else:
-                    s.regs[r] = self._resolve(o)
+                    s.regs[r] = self._resolve(o, (s.k + 1,))
         # trust: a kept register is equal only if every call it is carried
         # from had it equal (greatest fixpoint over the sites)
         by_k = {s.k: s for s in self.sites}
@@ -890,7 +1039,7 @@ class Analysis:
                                        f"by the callee but not reproducible ({why})")
         if b.proto.ret.void:
             o = da.at_return(self.fl, 2)
-            v = self._resolve(o)
+            v = self._resolve(o, self.fl.exits)
             # $v0 after a call is the callee's result when its prototype
             # returns one; after a void callee it is whatever came before
             written = False
@@ -1099,8 +1248,11 @@ def report(paths):
                 print(f"    $v0 at return: {fmt_reg(a.v0)}")
             if a.plan:
                 pts = ", ".join(f"0x{s.addr:08X}" for s in a.sites if s.resume)
-                print(f"    resumable (RA43): resume points at {pts}; record of {RECORD_HEADER + 4 * a.plan.record_words} "
-                      f"bytes at $sp+0x{a.rec_off:X}{' (also the argument home area)' if a.home else ''}")
+                print(f"    resumable (RA43): resume points at {pts}; record of "
+                      f"{RECORD_HEADER + 4 * a.plan.record_words} "
+                      f"bytes at $sp+0x{a.rec_off:X}"
+                      f"{f' (its words at $sp+0x{a.val_off:X})' if a.val_off < a.rec_off else ''}"
+                      f"{' (also the argument home area)' if a.home else ''}")
     print(f"{n_ok} of {len(paths)} bodies can be wired")
 
 
@@ -1274,7 +1426,7 @@ def emit_body(a: Analysis, entry, resumes):
             w(f"    {{ 0x{s.ra:08X}u, 0x{s.target:08X}u, 0x{cmp:X}u, 0x{mask(a.graph[s]):X}ull, {rs}u }},"
               f"  /* {n_(idx[s])} jal 0x{s.addr:08X}{' (resume point)' if s.resume else ''} */")
         w("};")
-        rec = (f", 1u, 0x{a.rec_off:X}u" if a.plan else ", 0u, 0u")
+        rec = (f", 1u, 0x{a.rec_off:X}u, 0x{a.val_off:X}u" if a.plan else ", 0u, 0u, 0u")
         w(f"static const RaDBody s_{t} = {{ s_{t}_sites, {len(a.sites)}u, 0x{mask(a.graph[None]):X}ull{rec} }};")
         w("")
         names = []
@@ -1428,25 +1580,44 @@ def emit_resumable_wrapper(a: Analysis, t, body_fn):
     return out
 
 
-def emit_resume_table(resumes):
-    """RA43: the resume sites and one override trampoline each."""
+def emit_resume_table(resumes, n_plain=None):
+    """RA43: the resume sites and one override trampoline each. RA80: those
+    from n_plain on are matched bodies' (last, so the others keep their
+    index), compiled only with RA_DECOMP_MATCHED."""
+    n_plain = len(resumes) if n_plain is None else n_plain
     out = []
     w = out.append
     w("/* ---- RA43: resume overrides at the call sites that can switch threads */")
     for i in range(len(resumes)):
+        if i == n_plain:
+            w("#ifdef RA_DECOMP_MATCHED")
         w(f"static int ra_dres_{i}(struct CPUState *cpu) {{ return ra_dbody_resume(cpu, {i}u); }}")
+    if len(resumes) > n_plain:
+        w("#endif")
     w("")
     w("const RaDResume g_ra_dresume[] = {")
     for i, (name, a, s, k) in enumerate(resumes):
+        if i == n_plain:
+            w("#ifdef RA_DECOMP_MATCHED")
         b = a.body
         P = program(b.unit)
         g0, g1 = P.word_at(s.ra), P.word_at(s.ra + 4)
         w(f'    {{ "{name}@{s.ra:08X}", 0x{s.ra:08X}u, 0x{b.addr:08X}u, {{ 0x{g0:08X}u, 0x{g1:08X}u }}, '
-          f'0x{a.rec_off:X}u, {k}, {len(a.plan.points)}u, ra_dbody_{tag(b)}_resume, ra_dres_{i} }},')
-    if not resumes:
+          f'0x{a.rec_off:X}u, {k}, {len(a.plan.points)}u, '
+          f'ra_dbody_{tag(b)}_resume, ra_dres_{i} }},')
+    if len(resumes) > n_plain:
+        w("#endif")
+    if not n_plain:
         w("    { 0 }")
     w("};")
-    w(f"const unsigned g_ra_dresume_count = {len(resumes)}u;")
+    if len(resumes) > n_plain:
+        w("#ifdef RA_DECOMP_MATCHED")
+        w(f"const unsigned g_ra_dresume_count = {len(resumes)}u;")
+        w("#else")
+        w(f"const unsigned g_ra_dresume_count = {n_plain}u;")
+        w("#endif")
+    else:
+        w(f"const unsigned g_ra_dresume_count = {len(resumes)}u;")
     w("")
     return out
 
@@ -1465,10 +1636,10 @@ def source_path(e, a: Analysis):
     """The source CMake compiles: the checkout's, or for a resumable or
     tagged body the copy `thunk_gen.py transform` writes under RA_RESUME_DIR
     (RA43, RA48)."""
-    if e.get("matched"):
-        return f"${{RA_MATCHED_DIR}}/{Path(e['file']).name}"
     if transformed(a):
         return f"${{RA_RESUME_DIR}}/{tag(a.body)}.c"
+    if e.get("matched"):
+        return f"${{RA_MATCHED_DIR}}/{Path(e['file']).name}"
     return f"${{RA_DECOMP_ROOT}}/decomp/src_nonmatching/{e['file']}"
 
 
@@ -1496,7 +1667,8 @@ def transform(src: str, out: str) -> int:
     """RA43 / RA48: write the copy of a resumable or tagged body (src: its
     path under src_nonmatching/) to out. Build-time only; the output is
     decomp code."""
-    path = DECOMP / "src_nonmatching" / src
+    # RA80: or a matched body's translation (c_port.py, RA_MATCHED_DIR)
+    path = Path(src) if Path(src).is_absolute() else DECOMP / "src_nonmatching" / src
     a = Analysis(Body(path))
     if not a.ok or not transformed(a):
         print(f"transform {src}: not a resumable, tagged or frame-view body:", *a.errors, sep="\n    ")
@@ -1527,12 +1699,12 @@ def transform(src: str, out: str) -> int:
         what.insert(0, "RA43 resume points")
         names = {s.name for s in a.sites if s.resume}
         names |= {new for old, new in renamed if old in names}
-        ret_types, ret_kind = {}, {}
-        for n in names:
-            r = b.callees[n.split("__c")[0]].ret
-            ret_types[n] = r.text
-            ret_kind[n] = "void" if r.void else "pointer" if r.pointer else "signed" if r.signed else "unsigned"
-        pl = rx.plan(text, b.self_name, names)
+        rets = call_returns(b, names)
+        ret_types, ret_kind = {n: r[0] for n, r in rets.items()}, {n: r[1] for n, r in rets.items()}
+        low, pl = resume_plan(text, b, names, a.again)
+        if low is not None:
+            what.insert(1, "RA81 calls in statements of their own")
+            text = low
         # a call site can have more than one C call (RA53: the same calls on
         # two paths); the record names the C point, so each resumes its own
         if len(pl.points) != len(a.plan.points):
@@ -1540,8 +1712,9 @@ def transform(src: str, out: str) -> int:
         body = rx.rewrite(text, pl, ret_types, ret_kind)
         i = pl.fn_start
         body = body[:i] + "\n" + rx.PROTOS + body[i:]
+    origin = f"the c_port.py translation {path.name}" if Path(src).is_absolute() else f"decomp/src_nonmatching/{src}"
     hdr = (f"/* {tag(b)}: generated at build time by thunk_gen.py transform from\n"
-           f" * decomp/src_nonmatching/{src} ({', '.join(what)}). Not committed. */\n")
+           f" * {origin} ({', '.join(what)}). Not committed. */\n")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(hdr + body, encoding="utf-8", newline="\n")
     return 0
@@ -1633,8 +1806,6 @@ def generate(check):
         path = entry_path(e)
         b = Body(path)
         a = Analysis(b)
-        if a.ok and e.get("matched") and (transformed(a) or a.plan):
-            a.errors.append("RA79: a matched body that needs a build-time transform")
         if not a.ok or a.errors:
             bad += 1
             print(f"{e['file']}: cannot be wired:")
@@ -1654,6 +1825,7 @@ def generate(check):
     for e, a in results:
         if not e.get("matched"):
             c.extend(emit_body(a, e, resumes))
+    n_plain = len(resumes)
     mt = [(e, a) for e, a in results if e.get("matched")]
     if mt:
         # RA79: compiled only when CMake translated every matched entry
@@ -1661,7 +1833,7 @@ def generate(check):
         for e, a in mt:
             c.extend(emit_body(a, e, resumes))
         c += ["#endif /* RA_DECOMP_MATCHED */", ""]
-    c.extend(emit_resume_table(resumes))
+    c.extend(emit_resume_table(resumes, n_plain))
     gen_c = "\n".join(c).rstrip("\n") + "\n"
     # CMake
     m = [HEADER.format(name=GEN_CMAKE.name).replace("/*", "#").replace(" * ", "# ").replace(" */", "#"),
@@ -1677,7 +1849,7 @@ def generate(check):
     # RA43 / RA48: resumable and tagged bodies are compiled from a copy made
     # at build time by `thunk_gen.py transform` (decomp code: never
     # committed), "file|tag"
-    rs = [(e, a) for e, a in results if transformed(a)]
+    rs = [(e, a) for e, a in results if transformed(a) and not e.get("matched")]
     if rs:
         m.append("set(RA_DECOMP_RESUME")
         for e, a in rs:
@@ -1696,6 +1868,10 @@ def generate(check):
         m[-1] += ")"
     else:
         m.append("set(RA_DECOMP_ACCEPTED)")
+    # RA80: matched bodies with resume points, tags or self calls: their
+    # translation transformed at build time, "translation|tag"
+    m.append("set(RA_DECOMP_MATCHED_RESUME" + "".join(
+        f'\n    "{Path(e["file"]).name}|{tag(a.body)}"' for e, a in mt if transformed(a)) + ")")
     macc = [e for e, a in mt if e.get("accepted")]
     m.append("set(RA_DECOMP_MATCHED_ACCEPTED" + "".join(
         f'\n    "{Path(e["file"]).name}|{e["name"]}|{str(e["accepted"]).upper()}"' for e in macc) + ")")

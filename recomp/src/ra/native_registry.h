@@ -173,6 +173,8 @@ void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);
 /* RA39: guest calls from decomp bodies dropped by a guest thread switch
  * (native/decomp_bodies.c; 0 without the decomp bodies). */
 unsigned long ra_dbody_dropped_calls(void);
+void ra_dbody_dropped_first(uint32_t *target, uint32_t *ra);
+void ra_dbody_write_drop_escape(FILE *f);
 
 /* RA43: resumable decomp bodies (native/decomp_bodies.c): resume overrides
  * at the call sites of the enabled ones, and their counts for the report. */

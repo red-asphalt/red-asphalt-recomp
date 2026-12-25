@@ -95,7 +95,11 @@ int func_80010000(int a, int b, unsigned u) { return a / b + a / 4 + (a << b) + 
 
     def test_refusals(self):
         cases = {
-            "call": "void func_80020000(void); void func_80010000(void) { func_80020000(); }",
+            "call through a pointer": "void func_80010000(void (*f)(void)) { f(); }",
+            "variadic": "int func_80020000(int, ...); void func_80010000(void) { func_80020000(1, 2); }",
+            "a call in a conditional operator and a guest access around it":
+                "extern int D_80012000; int func_80020000(void);"
+                " int func_80010000(int a) { return D_80012000 + (a && func_80020000()); }",
             "local array": "int func_80010000(void) { int a[2]; a[0] = 1; return a[0]; }",
             "address of a local": "int func_80010000(void) { int x = 1; int *p = &x; return *p; }",
             "floating point": "float func_80010000(float f) { return f; }",
@@ -165,6 +169,24 @@ int main(void) {
         # 240 - 2 + 7 + 1 - 128 + 65535 = 65653; h incremented (wraps to 0)
         self.assertEqual(out.stdout.split(), ["65653", "8", "0"])
 
+    def test_calls_declared_with_guest_addresses(self):
+        # RA80: a pointer argument or result is a guest address (psx_u32);
+        # the callee declared after psx_mem.h, as thunk_gen.py reads it
+        text, why = translate(Translate.REC + """
+R *func_80020000(R *r, short n);
+void func_80020010(void);
+int func_80010000(R *r)
+{
+    func_80020010();
+    return func_80020000(r + 1, 3)->w;
+}
+""")
+        self.assertIsNone(why)
+        self.assertIn("extern psx_u32 func_80020000(psx_u32, short);", text)
+        self.assertIn("extern void func_80020010(void);", text)
+        self.assertIn("func_80020000((psx_u32)(((psx_u32)(r) + (psx_u32)(1) * 12u)), (short)(3))", text)
+        self.assertLess(text.index("psx_mem.h"), text.index("extern void func_80020010"))
+
     def test_division_by_zero_stops(self):
         src = "int func_80010000(int a, int b) { return a / b; }"
         drv = r"""
@@ -173,6 +195,44 @@ int main(void) { printf("%d\n", (int)func_80010000(-7, 2)); func_80010000(1, 0);
 """
         out = self.run_c(src, drv)
         self.assertEqual(out.stdout.split(), ["-3", "BREAK7"])
+
+    def test_call_order(self):
+        # RA80: an expression's calls run first (gcc 2.x preexpand_calls):
+        # the callee bumps D_80012000 and moves the pointer D_80012004, so
+        # every read after the call sees its writes; && keeps its order
+        src = """
+extern int D_80012000;
+extern int *D_80012004;
+int func_80020000(int k);
+int func_80010000(int a)
+{
+    int x = D_80012000 + func_80020000(a);
+    *D_80012004 = func_80020000(1);
+    if (D_80012000 > 100 && func_80020000(5))
+        x += 1000;
+    return x;
+}
+"""
+        drv = r"""
+int calls;
+int func_80020000(int k) {
+    calls++;
+    psx_w32(0, 0x80012000u, psx_r32(0, 0x80012000u) + k);
+    psx_w32(0, 0x80012004u, 0x80012100u + 4u * (psx_u32)calls);
+    return 10 * k;
+}
+psx_u32 func_80010000(psx_u32);
+int main(void) {
+    psx_w32(0, 0x80012000u, 5); psx_w32(0, 0x80012004u, 0x80012100u);
+    int r = (int)func_80010000(2);
+    printf("%d %d %u %u\n", r, calls, psx_r32(0, 0x80012000u), psx_r32(0, 0x80012108u));
+    return 0;
+}
+"""
+        out = self.run_c(src, drv)
+        # x = (5 + 2) + 20 = 27; the store goes where the second call left
+        # the pointer (0x80012108); D_80012000 = 8, not > 100: no third call
+        self.assertEqual(out.stdout.split(), ["27", "2", "8", "10"])
 
 
 if __name__ == "__main__":

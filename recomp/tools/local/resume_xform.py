@@ -268,6 +268,7 @@ class Plan:
     after_decls: int              # offset where the resume block goes
     toks: list
     live: dict = field(default_factory=dict)    # point n -> [Var] spilled there
+    again: dict = field(default_factory=dict)   # RA81: point n -> [(Var, expression)] formed again
 
     @property
     def record_words(self):
@@ -396,8 +397,31 @@ def point_live(toks, body, points, vars_):
     return out
 
 
-def plan(text: str, fn_name: str, hazardous: set[str]) -> Plan:
-    """Analyse fn_name in text (comments stripped) for the hazardous callee names."""
+def frame_addresses(toks, names):
+    """RA81: variable -> `psx_frame_record(...)` for each variable whose only
+    write is that call with constant arguments: an address in the body's own
+    frame, the same whenever it is formed."""
+    out = {}
+    for x in names:
+        at = [j for j in range(len(toks)) if toks[j].text == x and toks[j].kind == "id" and
+              (toks[j + 1].text in ASSIGN_OPS or toks[j - 1].text in ("++", "--", "&"))]
+        if len(at) != 1 or toks[at[0] + 1].text != "=" or toks[at[0] + 2].text != "psx_frame_record":
+            continue
+        j = at[0] + 3
+        args = []
+        while toks[j].text != ";":
+            args.append(toks[j])
+            j += 1
+        if [t.kind for t in args] == ["op", "num", "op", "num", "op", "num", "op"] and \
+                [t.text for t in args[::2]] == ["(", ",", ",", ")"]:
+            out[x] = "psx_frame_record" + "".join(t.text + (" " if t.text == "," else "") for t in args)
+    return out
+
+
+def plan(text: str, fn_name: str, hazardous: set[str], again: bool = False) -> Plan:
+    """Analyse fn_name in text (comments stripped) for the hazardous callee names.
+    again (RA81): form the addresses of frame records again at a resume
+    instead of spilling them, for a body whose record does not fit."""
     m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(fn_name) + r"\s*\(([^()]*)\)\s*\{", text)
     if not m:
         raise Refused(f"definition of {fn_name} not found")
@@ -465,8 +489,12 @@ def plan(text: str, fn_name: str, hazardous: set[str]) -> Plan:
     if not points:
         raise Refused("no call that can switch threads in the C")
     vars_ = params + locals_
-    return Plan(vars_, points, m.start(), ob, cb, after_decls, toks,
-                point_live(toks, body, points, vars_))
+    live, frames = point_live(toks, body, points, vars_), {}
+    if again:
+        fa = frame_addresses(toks, names)
+        frames = {n: [(v, fa[v.name]) for v in vs if v.name in fa] for n, vs in live.items()}
+        live = {n: [v for v in vs if v.name not in fa] for n, vs in live.items()}
+    return Plan(vars_, points, m.start(), ob, cb, after_decls, toks, live, frames)
 
 
 def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, str]) -> str:
@@ -516,6 +544,8 @@ def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, 
         lines.append(f"            case {pt.n}u:")
         for i, v in enumerate(pl.live[pt.n]):
             lines.append(f"                {v.name} = ({v.ctype})ra_dbody_rvar({i}u);")
+        for v, x in pl.again.get(pt.n, []):
+            lines.append(f"                {v.name} = {x};")
         tmp = next((t for t in temps if t[0] == f"ra_rt_{pt.n}"), None)
         if tmp:
             k = ret_kind[pt.call[0]]
@@ -535,10 +565,11 @@ def rewrite(text: str, pl: Plan, ret_types: dict[str, str], ret_kind: dict[str, 
     return out
 
 
+# no parameter names: a frame view's macro (RA64, `#define n ...`) comes first
 PROTOS = """/* RA43 resume runtime (native/decomp_bodies.c) */
-void ra_dbody_rsave(unsigned int point, const unsigned int *vals, unsigned int n);
+void ra_dbody_rsave(unsigned int, const unsigned int *, unsigned int);
 unsigned int ra_dbody_resume_point(void);
-unsigned int ra_dbody_rvar(unsigned int i);
+unsigned int ra_dbody_rvar(unsigned int);
 unsigned int ra_dbody_resume_v0(void);
-void *ra_dbody_host_ptr(unsigned int guest);
+void *ra_dbody_host_ptr(unsigned int);
 """

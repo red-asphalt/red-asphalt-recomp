@@ -3324,6 +3324,162 @@ with the real pins it is empty.
 | the same with `RA_RESUME_FORCE=1` (but ARENA and pause) | DEMO0..2 in their digests; all 13 finished; 886,752 of 886,752 forced resumes came back (5,297 real ones), 0 declined, 0 dropped, no body stops |
 
 
+## RA80 - Matched C with calls (RA79 follow-up)
+
+Status: Review (2026-12-25).
+
+RA79 took the matched leaves. Of the 1,010 matched files, 578 were
+refused only for their calls. This job lets `c_port.py` translate those,
+with each callee reached through a thunk, as for the modeled bodies.
+
+### Change
+
+- `c_port.py`: calls to `func_<address>` (or a named callee from the
+  symbol files), declared after `psx_mem.h` with pointers as guest
+  addresses. An expression's calls run first, innermost first and left to
+  right, each into a temporary, as the original compiler orders them (gcc
+  2.x `preexpand_calls`). `&&`, `||`, `?:` and the comma keep their order;
+  where their operands call, the rest of the expression may not access
+  guest memory. Refused: calls through a pointer and to variadic
+  functions. The leaves' translations are byte for byte as in RA79 (their
+  pins hold).
+- `thunk_gen.py`: a matched body with resume points or C call tags is
+  transformed at build time from its translation
+  (`RA_DECOMP_MATCHED_RESUME`); the matched bodies' resume sites come last
+  in the table, under `RA_DECOMP_MATCHED`, so the others keep their index.
+  Two refusals the checks asked for (documentation/03): a main body's
+  callee in the overlay range must start a function of race, and a
+  replayed load must have no store between it and its use that may write
+  the variable (`decomp_asm.def_value`, `thunk_gen.addr_taken`).
+- Report: `dropped_first` (callee and return address of the first dropped
+  guest call) and `dropped_escape` (the scheduler escape that dropped it).
+  The framework counts the interrupt path's thread switches in that ring
+  too (`psx_sched_note_escape`); before, they dropped host frames without
+  moving the escape count.
+- Tables: `RA_RESUME_MAX` 1024, framework `FO_MAX_OVERRIDES` 2048.
+- `decomp_calls.toml`: 252 `[[matched]]` entries with calls, opt-in, with
+  credits from the checks (sum 33,315). Ten are not listed, each with its
+  reason in the file: main `0x80015FEC` and `0x80018828` (the checks found
+  them, above), two wrappers whose callee stays switched out past the
+  checker's limit, two wait loops, and four start-up functions that no
+  check run reached.
+
+### Checks
+
+| Run | Result |
+| --- | --- |
+| every call checked, in passes until each body was checked (DEMO0..2, scripted race, menus, ending) | all finished, digests kept; the 250 non-hot bodies: 1,113,698 of 1,113,708 calls checked, all matched but `0x80015FEC` and `0x80018828` (dropped). Not compared: 10 calls (one abandoned at a thread switch, nine run natively while another check was open) |
+| the hot two (menus `0x80073020`, main `0x80026170`), every 50th call (DEMO0..2, race) | 1,041,646 checks, all matched; digests kept |
+| fault control on DEMO0, each pass's set and the hot two | caught every checked call (60,223, 55,564, 56,195, 215,918) |
+| defaults only | DEMO0..2 in their digests; 0 declined, 0 dropped, no body stops |
+| everything on, no checks | **failed**: DEMO2 and the menus tour ran wild (body stops, over 5,500 declines), one dropped guest call each; the scripted race finished with one dropped call; DEMO0, DEMO1 and ending clean |
+
+The dropped calls had no switching callee. The report's escape entry
+shows the cause (documentation/03, "Every call is a resume point"): the
+game's interrupt handler asks for a thread switch, and the framework
+makes it at the next interrupt poll inside whatever guest code runs, here
+three calls below the body's callee. Every body with calls was exposed,
+the accepted ones too; the many RA80 bodies only made it likely. RA81
+makes every call a resume point. The runs above, repeated on that build
+with every body on, are in RA81's table: all finished, 0 dropped.
+
+### Open
+
+- Rule 4 is not met for 10 bodies: no route reaches any of their calls
+  (they return before them), forced or not. Main `0x80025FB4`,
+  `0x8002609C`, `0x80026130`, `0x80026170`, `0x800261F0`, `0x8002635C`,
+  `0x800264CC`, `0x80027064`; race `0x8007F86C`, `0x80080378`. Their
+  checked calls all matched. An owner decision; proposed: they stay
+  opt-in.
+- Rule 1 is not met on the final build for menus `0x8006BF48` (one call
+  and a return): its callee stays switched out past the checker's limit
+  (`RA_CALLREC_MAX_ESCAPES`) on every route, so all its 51 checks were
+  abandoned. One check matched before RA81. Two wrappers of the same kind
+  were left out above; proposed: it stays opt-in.
+
+## RA81 - Every call is a resume point (RA80 follow-up)
+
+Status: Review (2026-12-25).
+
+A body survives a thread switch inside its guest call only at a resume
+point (RA43), and those were placed only where the callee itself can
+switch. An interrupt can switch inside any callee (RA80), so every call
+of every wired body has to be one.
+
+### Change
+
+- `thunk_gen.py`: every call site of a body is a resume point; a body
+  where one cannot be is refused. `thread_hazard` still names the calls
+  that switch by themselves.
+- `c_lower.py` (new): rewrites a body that `resume_xform.py` refuses as
+  written, so that every call is a statement or the right side of an
+  assignment (a call in a condition, beside an assignment, in a statement
+  expression or a `switch`). The other bodies keep their text.
+- Tight frames: frame record addresses formed again instead of spilled;
+  the variables below the header, in the callee's register argument area,
+  where those callees leave it alone (`val_off`: main `0x8001294C`);
+  `home = true` in `decomp_calls.toml` for a record in the argument home
+  area, refused unless every caller leaves it alone (`home_in_use`). Set
+  for main `0x80014400`, race `0x80060A88`, `0x800611B0`, `0x80072550`,
+  `0x80078228`, `0x8007A4A4`, `0x8007E05C`, `0x8007E3F0` and `0x8007ECC0`.
+- A callee that stores into its own stack arguments (`0x80034DD4`) moves
+  the record above them; the callee-area scan follows a frame lowered
+  after the prologue (`0x80038DE8`) and library code after a BIOS stub
+  (`0x80029C24`).
+- Tables: 919 resume sites, `RA_RESUME_MAX` 2048, framework
+  `FO_MAX_OVERRIDES` 4096 (`FO_INDEX_BITS` 13).
+
+All 321 wired bodies with calls take a resume point at every call (69
+accepted, 252 RA80), 919 sites; before, 47 of them could not. 33 bodies
+go through `c_lower.py`.
+
+### Found by the checks
+
+A first version gave 5 tight bodies a one-word header: `$ra`, the point
+and a 7-bit check. The checked menus tour (2026-12-24, frame 18132)
+aborted in main `0x8001294C` (heap free): the original, running for a
+check, returned from its first call, and the `$s0` it had saved in the
+record's place (`0x80109160`, a heap pointer) passed for a record, so the
+body continued in its error path. 1,039 of the 131,072 aligned heap
+addresses pass at that slot. Every header is two words again, a full word
+of it tag; the runs before the fix do not count for the acceptance.
+
+### Checks
+
+All on the build with the two-word headers. "15 routes": DEMO0..2, the
+scripted race, the menus, ending, ending2, ARENA, cards, pause, equip,
+codes, car, story and camera routes; "six": the first six of them.
+
+| Run | Result |
+| --- | --- |
+| everything on (505 ports), no checks, 15 routes | all finished, DEMO0..2 in their digests; 0 declined, 0 dropped, no body stops; 674,525 real resumes |
+| the same with `RA_RESUME_FORCE=1` | the same; 326,430,772 forced resumes, all came back, and 675,856 real ones |
+| the same, camera route twice more, for race `0x80060074` | its three points 209 / 209 each; 42,054,737 forced resumes, all came back |
+| defaults only, six routes | all finished, digests kept; 0 declined, 0 dropped |
+| the 319 non-hot bodies with calls, `RA_NATIVE_CHECK=1`, in passes until each was checked (six routes, then the other nine) | 317 bodies, 1,975,074 calls checked, all matched. Not compared: 67 checks abandoned at thread switches and 11 calls run while another check was open (menus `0x8006BF48`, `0x8006BF90`, main `0x80025D00`, `0x8002261C`, `0x80025150`) |
+| the hot two (menus `0x80073020`, main `0x80026170`), every 50th call (DEMO0..2, race) | 820,619 checks, all matched; digests kept. The race did not finish in its 25 minutes at this rate |
+| the hot two, every 1000th call (race, menus, ending) | 139,149 checks, all matched; all finished |
+| fault control: DEMO0 and the race with the 319, DEMO0 with the hot two | caught every checked call (113,793 and 179,462) |
+
+Over the unchecked runs 846 of the 919 points came back at least once
+(777 forced, 69 by a real switch only); no route calls the other 73. Of
+the 321 bodies 12 had no resume: the 10 in RA80's open item, and main
+`0x800195B4` and `0x80019698`, whose one point needs RA77's staged route.
+
+### Open
+
+- Race `0x80060074` (accepted, on by default) is not checked on this
+  build: it runs only when a timed effect falls on the car the camera
+  follows, and in six checked camera runs it did not. It matched 209 / 209
+  in RA62, before its three calls became resume points.
+- Main `0x800195B4` and `0x80019698` (accepted) were not forced on this
+  build: RA77's staged route was not repeated.
+- One checked DEMO0 run on the earlier build (2026-12-24) ended with a
+  lost debug connection and left no crash dump. Not explained; every
+  DEMO0 run since finished.
+- The hand-written ports and wrappers that call guest code still have no
+  resume record.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

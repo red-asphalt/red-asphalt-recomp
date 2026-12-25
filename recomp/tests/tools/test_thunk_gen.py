@@ -5,10 +5,14 @@ against its hand-traced thunks and the generated outputs being current
 (both skipped without the decomp checkout). resume_xform.py (RA43, RA44):
 the transform, its refusals and the record liveness on synthetic bodies.
 C call tags (RA48): anchors and literals on synthetic C, two decomp bodies.
+c_lower.py (RA81): the same calls and values as the body it rewrites (gcc).
 
   python recomp/tests/tools/test_thunk_gen.py
 """
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -17,6 +21,7 @@ from pathlib import Path
 
 RECOMP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RECOMP / "tools" / "local"))
+import c_lower  # noqa: E402
 import decomp_asm as da  # noqa: E402
 import thunk_gen as tg  # noqa: E402
 import resume_xform as rx  # noqa: E402
@@ -315,6 +320,27 @@ class Synthetic(unittest.TestCase):
                                    (lw, "lw", "$v0, %lo(D_800546F4)($at)"), JR_RA, NOP]})
         fl = P.flow(self.F)
         self.assertIsNone(da.def_value(fl.ins[2], fl, 2))
+
+    def test_load_written_before_its_use_has_no_value(self):
+        # RA80, found by the checker (main 0x80018828): $v0 = D_X at the
+        # return, but the function may clear D_X after the load; the thunk
+        # reads D_X at the return
+        lw = (0x23 << 26) | (28 << 21) | (V0 << 16) | 0x0484
+        sw = (0x2B << 26) | (28 << 21) | 0x0484
+        sh = (0x29 << 26) | (A1 << 21) | (3 << 16) | 0x0096       # sh $v1, 0x96($a1)
+        swo = (0x2B << 26) | (28 << 21) | 0x0490                  # another symbol
+        LW = (lw, "lw", "$v0, %gp_rel(D_80054818)($gp)")
+        for body, taken, want in (
+                ([LW, (sw, "sw", "$zero, %gp_rel(D_80054818)($gp)"), JR_RA, NOP], None, None),
+                ([LW, JR_RA, (sw, "sw", "$zero, %gp_rel(D_80054818)($gp)")], None, None),  # slot
+                ([LW, (swo, "sw", "$zero, %gp_rel(D_80054824)($gp)"), JR_RA, NOP], None, "lw"),
+                ([LW, (sh, "sh", "$v1, 0x96($a1)"), JR_RA, NOP], None, None),
+                ([LW, (sh, "sh", "$v1, 0x96($a1)"), JR_RA, NOP], lambda a: False, "lw"),
+                ([LW, (sh, "sh", "$v1, 0x96($a1)"), JR_RA, NOP], lambda a: True, None)):
+            fl = self.program({self.F: body}).flow(self.F)
+            v = da.def_value(fl.ins[0], fl, 0, fl.exits, taken)
+            self.assertEqual(v and v[0], want, body)
+            self.assertEqual(da.def_value(fl.ins[0], fl, 0), ("lw", 0x80054818))   # no use point
 
     def test_thread_hazard(self):
         # RA39: a guest thread switch drops a port's host frame (main
@@ -845,6 +871,26 @@ class CSide(unittest.TestCase):
         (c,) = tg.c_calls(text, "func_80010300", {"func_80020000"})
         self.assertEqual(c.after, 0)
 
+    def test_entry_site_is_no_anchor(self):
+        # RA80: c_port.py translations give every access the function's own
+        # address; an access after the call must not bound its jal from above
+        text = ("void func_80010300(void)\n{\n"
+                "    func_80020000(1);\n"
+                "    psx_w32(0x80010300u, 0x80050000u, 0u);\n}\n")
+        (c,) = tg.c_calls(text, "func_80010300", {"func_80020000"})
+        self.assertEqual((c.after, c.before), (0, 1 << 32))
+
+    def test_callee_in_the_other_overlay_is_refused(self):
+        # RA80: main 0x80015FEC calls menus 0x80078B78; main's program holds
+        # race, where that address is inside func_80078B50
+        import c_port
+        text, why = c_port.translate(DECOMP / "src" / "main" / "main_80015FEC.c")
+        self.assertIsNotNone(text, why)
+        d = Path(tempfile.mkdtemp())
+        (d / "main_80015FEC.c").write_text(text, encoding="utf-8")
+        a = tg.Analysis(tg.Body(d / "main_80015FEC.c"))
+        self.assertTrue(any("callee 0x80078B78 starts no function of race" in x for x in a.errors), a.errors)
+
     def test_types(self):
         self.assertEqual(tg.CType("short").to_reg("x"), "(uint32_t)(int32_t)(x)")
         self.assertEqual(tg.CType("psx_u32").to_reg("x"), "(uint32_t)(x)")
@@ -981,7 +1027,9 @@ class Decomp(unittest.TestCase):
             out = Path(d) / "x.c"
             self.assertEqual(tg.transform("race/race_8007DAF4.c", str(out)), 0)
             x = out.read_text(encoding="utf-8")
-        self.assertIn("if (func_8007DDBC__c0(a, c) >= 0)", x)
+        # RA81: the call in the condition is a statement of its own
+        self.assertRegex(x, r"(ra_rt_\d+) = func_8007DDBC__c0\(a, c\); ra_resume_2: (ra_lt_\d+) = \1; \}\n"
+                            r"    if \(\2 >= 0\) \{")
         self.assertIn("int func_8007DDBC__c5(int, int);", x)
         self.assertIn("ra_dbody_resume_point", x)
         self.assertIn("func_8007DDBC__c3=rad_race_8007DAF4_func_8007DDBC__c3", tg.renames(a))
@@ -1006,10 +1054,56 @@ class Decomp(unittest.TestCase):
         by = {s.addr: s for s in a.sites}
         self.assertTrue(by[0x8001FE9C].resume)
         self.assertIn("ChangeThread", by[0x8001FE9C].hazard)
-        self.assertFalse(by[0x8001FE64].resume)
-        self.assertEqual([v.name for v in a.plan.vars], ["voice"])
-        self.assertEqual(a.plan.live[1], [])            # RA44: voice is dead after the call
+        # RA81: so is every other call (an interrupt can switch in any callee)
+        self.assertIsNone(by[0x8001FE64].hazard)
+        self.assertTrue(all(s.resume for s in a.sites))
+        self.assertTrue(a.lowered)                      # one is in a condition
+        self.assertEqual(a.plan.live[3], [])            # RA44: voice is dead after the last call
         self.assertEqual((a.rec_off, a.home), (0, False))
+
+    def test_records_in_tight_frames(self):
+        # RA81: three ways to a record where the plain one does not fit
+        A = lambda f: tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / f))
+        # its words in the callee's register argument area, when the callees of
+        # the points that have words leave it alone: here the lock (0x80025200)
+        # does, the print call (0x80028B60) does not, but keeps nothing. The
+        # header stays two words: a one-word one took the $s0 the original
+        # saved there, a heap pointer, for a record (0x80109160).
+        a = A("models/main_8001294C.c")
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual((a.rec_off, a.val_off, a.home), (16, 0, False))
+        self.assertEqual(a.rec_off + tg.RECORD_HEADER, a.frame)
+        self.assertEqual({p.callee for p in a.plan.points if a.plan.live[p.n]}, {"func_80025200"})
+        P = tg.program("main")
+        self.assertEqual(tg.da_caller_area_stores(P, 0x80025200), [])
+        self.assertNotEqual(tg.da_caller_area_stores(P, 0x80028B60), [])
+        # the addresses of its own frame records formed again, not spilled
+        a = A("race/race_80061A78.c")
+        self.assertTrue(a.ok, a.errors)
+        self.assertTrue(a.again)
+        self.assertEqual([(v.name, x) for v, x in a.plan.again[4]],
+                         [("A", "psx_frame_record(0x80061C84u, 12u, 4u)"),
+                          ("C", "psx_frame_record(0x80061BB4u, 4u, 4u)")])
+        # home = true: the argument home area too, which every caller
+        # reserves and leaves alone; a wired caller keeps its record above it
+        self.assertIn(("race", 0x8007E3F0), tg.home_records())
+        self.assertIsNone(tg.home_in_use("race", 0x8007E3F0))
+        a = A("models/race_8007E3F0.c")
+        self.assertTrue(a.ok, a.errors)
+        self.assertTrue(a.home)
+        self.assertEqual(A("models/race_8007E2F4.c").rec_off, 16)
+        # called through a pointer: some function with such a call has no
+        # frame the tool can read
+        self.assertIsNotNone(tg.home_in_use("race", 0x80061A78))
+
+    def test_callee_area_of_late_frames(self):
+        # RA81: main 0x80038DE8 lowers $sp after a division, and 0x80029C24
+        # follows a BIOS stub: neither stores above its own frame; 0x80034DD4
+        # stores into its stack arguments
+        P = tg.program("menus")
+        self.assertEqual(tg.da_caller_area_stores(P, 0x80038DE8), [])
+        self.assertEqual(tg.da_caller_area_stores(P, 0x80029C24), [])
+        self.assertEqual(tg.da_caller_area_stores(P, 0x80034DD4), [16, 20, 24])
 
     def test_record_above_stack_arguments(self):
         # RA55: menus 0x80063B04 calls func_80021248 with seven arguments
@@ -1083,15 +1177,15 @@ class Decomp(unittest.TestCase):
     def test_local_arrays_become_frame_views(self):
         # RA64: a local array passed to a callee is a view of the original's
         # own-frame bytes at the `addiu rt, $sp, offset` that sets the
-        # argument; the resume record shares a view that is dead at every
-        # resume point (menus 0x80066944's stamp)
+        # argument; the resume record starts above it (RA81: every call is a
+        # resume point, so a view is live at one)
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "models" / "main_80014400.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.arrays, [("d", "psx_u32", 0x80014440, 12, 4), ("n", "psx_u32", 0x80014444, 16, 4)])
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "menus" / "menus_80066944.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.arrays, [("stamp", "unsigned char", 0x80066950, 8, 1)])
-        self.assertEqual(a.rec_off, 0x1C)
+        self.assertEqual(a.rec_off, 0x28)
         text = tg.array_views(tg.strip_comments(a.body.path.read_text(encoding="utf-8")), a)
         self.assertNotIn("unsigned char stamp[8];", text)
         self.assertIn("#define stamp ((unsigned char *)ra_dbody_host_ptr(psx_frame_record(0x80066950u, 8u, 1u)))",
@@ -1152,9 +1246,10 @@ class Decomp(unittest.TestCase):
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(a.v0, ("dead",))
         # its three refresh calls are written twice in the C (two paths to
-        # one call site each): six resume points over three sites
-        self.assertEqual(sum(s.resume for s in a.sites), 3)
-        self.assertEqual(len(a.plan.points), 6)
+        # one call site each): six resume points over three sites, and RA81
+        # the other five calls, two of them also written twice
+        self.assertEqual(sum(s.resume for s in a.sites), 8)
+        self.assertEqual(len(a.plan.points), 13)
 
     def test_descriptor_words_in_halves(self):
         # RA54: the race spawn descriptors write their function words as two
@@ -1315,6 +1410,99 @@ class ResumeXform(unittest.TestCase):
         for src, why in cases.items():
             with self.assertRaises(rx.Refused, msg=src) as cm:
                 self.plan(src)
+            self.assertIn(why, str(cm.exception), src)
+
+    def test_frame_record_addresses_formed_again(self):
+        # RA81: only a variable whose one write is the frame record
+        src = ("{\n    psx_u32 r, q;\n    r = psx_frame_record(0x80000010u, 8u, 4u);\n"
+               "    q = psx_frame_record(0x80000014u, 8u, 4u);\n    q += 4u;\n"
+               "    func_80000100(r);\n    psx_w32(1u, r, q);\n}\n")
+        pl = rx.plan(self.HEAD + src, "func_80000000", self.H, True)
+        self.assertEqual([v.name for v in pl.live[1]], ["q"])
+        out = rx.rewrite(self.HEAD + src, pl, {}, {"func_80000100": "void"})
+        self.assertIn("q = (psx_u32)ra_dbody_rvar(0u);\n"
+                      "                r = psx_frame_record(0x80000010u, 8u, 4u);", out)
+
+
+class CLower(unittest.TestCase):
+    """RA81: c_lower.py on synthetic bodies."""
+    R = {"f": ("int", "signed"), "g": ("void", "void"), "h": ("void *", "pointer")}
+
+    # each body calls f and g where resume_xform cannot place a resume point
+    BODIES = [
+        "{ int n; n = 0; if (f(a) > 2 && f(b) != 1) n = 1; else if (!(f(a + b) & 1) || b) { g(n); n += 2; } return n; }",
+        "{ int n; n = 0; while (f(n) < a) { n++; if (n == 3) continue; if (n > 6) break; g(n); } return n; }",
+        "{ int i, s; s = 0; for (i = f(a) & 3; f(i) < 9 && i < 12; i++) { if (i & 1) continue; s += i; } return s; }",
+        "{ int i; for (i = 0; i < 9; i = f(i) + i + 1) g(i); return i; }",
+        "{ int n; n = a & 7; do { g(n); n--; } while (n > 0 && f(n)); return n; }",
+        "{ int n; n = a & 7; while (n--) g(n); g(n--); g(++n); return f(n++) + n; }",
+        "{ int r; switch ((int)(f(a) & 7)) { case 0: g(1); break; case 1: case 2: r = f(b); return r; "
+        "default: g(2); break; case 5: { g(5); } break; } return f(9); }",
+        "{ return a > b ? (int)(f(a)) : (int)(f(b) + 1); }",
+        "{ int r; r = (g(a), f(b)); return ({ int t = f(r); int u = t + f(a); g(u); u - t; }) + r; }",
+        "{ int s; s = 1; { int k; k = f(s); s += k; } if (a) { int m = f(b), q; q = m; s ^= q; } return s; }",
+        "{ int s; s = a; if ((s = f(s)) > 3) g(s); return f(f(s) + f(b)); }",
+        "{ if (h(a) != 0) g(a); if (h(b) == 0) return f(b); return 7; }",
+        "{ f(a) && f(b); a ? f(1) : f(2); (void)(f(3)); (a & 1) ? g(a) : g(b); return 0; }",
+    ]
+
+    def lower(self, body, name="t"):
+        return c_lower.lower(f"int {name}(int a, int b)\n{body}\n", name, set(self.R), self.R)
+
+    def test_every_call_can_resume(self):
+        for b in self.BODIES:
+            out = self.lower(b)
+            pl = rx.plan(out, "t", set(self.R))
+            self.assertEqual(len(pl.points), len(re.findall(r"\b[fgh]\(", b)), out)
+            rx.rewrite(out, pl, {k: v[0] for k, v in self.R.items()}, {k: v[1] for k, v in self.R.items()})
+
+    @unittest.skipIf(shutil.which("gcc") is None, "no gcc")
+    def test_same_calls_and_values(self):
+        # the lowered body makes the same calls in the same order
+        src = ["#include <stdio.h>", "static int st, lg[4096], nl; static void log_(int k, int v) "
+               "{ if (nl < 4094) { lg[nl++] = k; lg[nl++] = v; } }",
+               "static int f(int x) { log_(1, x); st = st * 69069 + x + 1; return (st >> 16) & 15; }",
+               "static void g(int x) { log_(2, x); st ^= x * 40503; }",
+               "static void *h(int x) { log_(3, x); return x & 1 ? &st : 0; }"]
+        n = len(self.BODIES)
+        for i, b in enumerate(self.BODIES):
+            src.append(f"static int o{i}(int a, int b) {b}")
+            src.append(self.lower(b, f"l{i}").replace(f"int l{i}(", f"static int l{i}(", 1))
+        src += ["typedef int (*fn)(int, int);",
+                "static fn o[] = {" + ", ".join(f"o{i}" for i in range(n)) + "};",
+                "static fn l[] = {" + ", ".join(f"l{i}" for i in range(n)) + "};",
+                "int main(void) { static int k[4096]; for (int i = 0; i < %d; i++) for (int s = 0; s < 400; s++) {" % n,
+                " int a = s % 11 - 2, b = s / 11 % 7 - 1; st = s * 7919; nl = 0; int r = o[i](a, b), m = nl, e = st;",
+                " for (int j = 0; j < m; j++) k[j] = lg[j];",
+                " st = s * 7919; nl = 0; int q = l[i](a, b); int bad = q != r || nl != m || st != e;",
+                " for (int j = 0; j < m && !bad; j++) bad = k[j] != lg[j];",
+                ' if (bad) { printf("body %d a %d b %d: %d %d, %d %d log\\n", i, a, b, r, q, m, nl); return 1; } }',
+                " return 0; }"]
+        with tempfile.TemporaryDirectory() as d:
+            c, x = Path(d) / "t.c", Path(d) / "t.exe"
+            c.write_text("\n".join(src) + "\n", encoding="utf-8")
+            gcc = shutil.which("gcc")          # its own directory first: it loads its libraries from PATH
+            env = dict(os.environ, PATH=str(Path(gcc).parent) + os.pathsep + os.environ["PATH"])
+            r = subprocess.run([gcc, "-std=gnu11", "-w", "-O1", "-o", str(x), str(c)], capture_output=True,
+                               text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            r = subprocess.run([str(x)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout)
+
+    def test_refusals(self):
+        cases = {
+            "{ switch (a) { case 1: g(1); case 2: g(2); break; } return 0; }": "falls through",
+            "{ switch (a) { case 1: if (b) break; g(1); break; } return 0; }": "a break inside",
+            "{ do { if (a) continue; g(1); } while (f(a)); return 0; }": "with a continue",
+            "{ int i; for (i = 0; i < 3; i += f(i)) { if (i == b) continue; g(i); } return 0; }": "with a continue",
+            "{ return a ? f(a) : b; }": "whose type the tool does not know",
+            "{ return (int)h(a) + 1; }": "returns void *",
+            "{ { int k; k = f(a); } { int k; k = f(b); } return 0; }": "two declarations of k",
+            "{ int *p; p = 0; if (f(a)) g(1); return 0; }": "only integer variables",
+        }
+        for src, why in cases.items():
+            with self.assertRaises(rx.Refused, msg=src) as cm:
+                self.lower(src)
             self.assertIn(why, str(cm.exception), src)
 
 

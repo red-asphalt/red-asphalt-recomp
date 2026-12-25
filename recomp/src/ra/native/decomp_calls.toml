@@ -207,6 +207,7 @@ accepted = "AEC831D7FD99A457"
 [[body]]
 file = "models/main_80014400.c"
 name = "DecompMain80014400"
+home = true
 credit = 59
 accepted = "E2D78E5E08B3C097"
 
@@ -551,6 +552,7 @@ accepted = "8007E972A8716DC6"
 [[body]]
 file = "race/race_8007E05C.c"
 name = "DecompRace8007E05C"
+home = true
 credit = 82
 accepted = "EAAE51D8A3FF4F5C"
 
@@ -600,6 +602,7 @@ accepted = "24B14B174B0BBBC7"
 [[body]]
 file = "models/race_80060A88.c"
 name = "DecompRace80060A88"
+home = true
 credit = 64
 accepted = "4B02A2E422FE6B8E"
 
@@ -678,6 +681,7 @@ accepted = "1304A004EE0BD89A"
 [[body]]
 file = "models/race_8007ECC0.c"
 name = "DecompRace8007ECC0"
+home = true
 credit = 19
 accepted = "0E1A9B1C5D770290"
 
@@ -690,6 +694,7 @@ accepted = "C5DF8E4637DBDB94"
 [[body]]
 file = "models/race_8007E3F0.c"
 name = "DecompRace8007E3F0"
+home = true
 credit = 39
 accepted = "6D6594337991E7DA"
 
@@ -1574,6 +1579,1287 @@ file = "race/race_800855B0.c"
 name = "MatchedRace800855B0"
 credit = 9
 accepted = "0E0855296DF7783C"
+
+# ---- RA80: matched decomp C with calls (c_port.py) ----------------------------
+# Functions that call others (their callees through thunks, as for the
+# modeled bodies); reached in the coverage runs, not replaced by a port;
+# opt-in until accepted; credits from the checks. Those with resume points
+# or C call tags are transformed at build time from the translation.
+# Not here: main 0x80015FEC (it calls 0x80078B78 and 0x800791AC of the menus
+# overlay, mid-function in race: no residency guard; the check found it).
+# Not here: main 0x80018828 (void; its $v0 at the return is D_80054818 as
+# loaded before the function may clear it, which the thunk cannot replay
+# after the store; the check found it).
+# Not here: main 0x80024D3C and menus 0x8006BF6C (one-line wrappers whose
+# callee stays switched out past the checker's limit: no check completes).
+# Not here: menus 0x80060E40 and 0x80071A80 (wait loops: one call makes more
+# calls than a check can record, and a native wait gains nothing).
+# Not here: main 0x8001FA80, 0x80023E54, 0x800247FC and 0x80024CDC (once
+# per run at start-up, by the coverage runs; no check run reached them).
+
+[[matched]]
+file = "main/main_80011FD8.c"
+name = "MatchedMain80011FD8"
+credit = 13
+
+[[matched]]
+file = "main/main_80012004.c"
+name = "MatchedMain80012004"
+credit = 34
+
+[[matched]]
+file = "main/main_800126E0.c"
+name = "MatchedMain800126E0"
+credit = 11
+
+[[matched]]
+file = "main/main_80012C68.c"
+name = "MatchedMain80012C68"
+credit = 40
+
+[[matched]]
+file = "main/main_80012CD0.c"
+name = "MatchedMain80012CD0"
+credit = 12
+
+[[matched]]
+file = "main/main_80012CF8.c"
+name = "MatchedMain80012CF8"
+credit = 15
+
+[[matched]]
+file = "main/main_80013A20.c"
+name = "MatchedMain80013A20"
+credit = 1557
+
+[[matched]]
+file = "main/main_80013B04.c"
+name = "MatchedMain80013B04"
+credit = 55
+
+[[matched]]
+file = "main/main_80015D0C.c"
+name = "MatchedMain80015D0C"
+credit = 47
+
+[[matched]]
+file = "main/main_80015D90.c"
+name = "MatchedMain80015D90"
+credit = 24
+
+[[matched]]
+file = "main/main_80015DD8.c"
+name = "MatchedMain80015DD8"
+credit = 75
+
+[[matched]]
+file = "main/main_80015F20.c"
+name = "MatchedMain80015F20"
+credit = 21
+
+[[matched]]
+file = "main/main_80015F64.c"
+name = "MatchedMain80015F64"
+credit = 20
+
+[[matched]]
+file = "main/main_80016514.c"
+name = "MatchedMain80016514"
+credit = 83
+
+[[matched]]
+file = "main/main_80016644.c"
+name = "MatchedMain80016644"
+credit = 10
+
+[[matched]]
+file = "main/main_80016664.c"
+name = "MatchedMain80016664"
+credit = 93
+
+[[matched]]
+file = "main/main_80016750.c"
+name = "MatchedMain80016750"
+credit = 304
+
+[[matched]]
+file = "main/main_800167B8.c"
+name = "MatchedMain800167B8"
+credit = 40
+
+[[matched]]
+file = "main/main_800168A8.c"
+name = "MatchedMain800168A8"
+credit = 10
+
+[[matched]]
+file = "main/main_80016BB8.c"
+name = "MatchedMain80016BB8"
+credit = 42
+
+[[matched]]
+file = "main/main_80017040.c"
+name = "MatchedMain80017040"
+credit = 246
+
+[[matched]]
+file = "main/main_800172F4.c"
+name = "MatchedMain800172F4"
+credit = 197
+
+[[matched]]
+file = "main/main_800182DC.c"
+name = "MatchedMain800182DC"
+credit = 27
+
+[[matched]]
+file = "main/main_80019BA4.c"
+name = "MatchedMain80019BA4"
+credit = 22
+
+[[matched]]
+file = "main/main_80019BE4.c"
+name = "MatchedMain80019BE4"
+credit = 529
+
+[[matched]]
+file = "main/main_8001A090.c"
+name = "MatchedMain8001A090"
+credit = 29
+
+[[matched]]
+file = "main/main_8001A118.c"
+name = "MatchedMain8001A118"
+credit = 171
+
+[[matched]]
+file = "main/main_8001A260.c"
+name = "MatchedMain8001A260"
+credit = 142
+
+[[matched]]
+file = "main/main_8001A35C.c"
+name = "MatchedMain8001A35C"
+credit = 18
+
+[[matched]]
+file = "main/main_8001AA38.c"
+name = "MatchedMain8001AA38"
+credit = 284
+
+[[matched]]
+file = "main/main_8001ABC0.c"
+name = "MatchedMain8001ABC0"
+credit = 24
+
+[[matched]]
+file = "main/main_8001AE70.c"
+name = "MatchedMain8001AE70"
+credit = 696
+
+[[matched]]
+file = "main/main_8001B3D0.c"
+name = "MatchedMain8001B3D0"
+credit = 27
+
+[[matched]]
+file = "main/main_8001B4A4.c"
+name = "MatchedMain8001B4A4"
+credit = 25
+
+[[matched]]
+file = "main/main_8001B514.c"
+name = "MatchedMain8001B514"
+credit = 19
+
+[[matched]]
+file = "main/main_8001B6A0.c"
+name = "MatchedMain8001B6A0"
+credit = 99
+
+[[matched]]
+file = "main/main_8001F974.c"
+name = "MatchedMain8001F974"
+credit = 23
+
+[[matched]]
+file = "main/main_8001F9F0.c"
+name = "MatchedMain8001F9F0"
+credit = 15
+
+[[matched]]
+file = "main/main_8001FEC8.c"
+name = "MatchedMain8001FEC8"
+credit = 28
+
+[[matched]]
+file = "main/main_8001FF20.c"
+name = "MatchedMain8001FF20"
+credit = 12
+
+[[matched]]
+file = "main/main_8001FF48.c"
+name = "MatchedMain8001FF48"
+credit = 20
+
+[[matched]]
+file = "main/main_8001FFE8.c"
+name = "MatchedMain8001FFE8"
+credit = 32
+
+[[matched]]
+file = "main/main_80020114.c"
+name = "MatchedMain80020114"
+credit = 48
+
+[[matched]]
+file = "main/main_800205F4.c"
+name = "MatchedMain800205F4"
+credit = 47
+
+[[matched]]
+file = "main/main_80020664.c"
+name = "MatchedMain80020664"
+credit = 44
+
+[[matched]]
+file = "main/main_800209CC.c"
+name = "MatchedMain800209CC"
+credit = 47
+
+[[matched]]
+file = "main/main_80020B48.c"
+name = "MatchedMain80020B48"
+credit = 16
+
+[[matched]]
+file = "main/main_80021390.c"
+name = "MatchedMain80021390"
+credit = 74
+
+[[matched]]
+file = "main/main_8002164C.c"
+name = "MatchedMain8002164C"
+credit = 31
+
+[[matched]]
+file = "main/main_800216E4.c"
+name = "MatchedMain800216E4"
+credit = 41
+
+[[matched]]
+file = "main/main_80021758.c"
+name = "MatchedMain80021758"
+credit = 10
+
+[[matched]]
+file = "main/main_800218C0.c"
+name = "MatchedMain800218C0"
+credit = 16
+
+[[matched]]
+file = "main/main_800219B4.c"
+name = "MatchedMain800219B4"
+credit = 217
+
+[[matched]]
+file = "main/main_80021BEC.c"
+name = "MatchedMain80021BEC"
+credit = 32
+
+[[matched]]
+file = "main/main_80021C4C.c"
+name = "MatchedMain80021C4C"
+credit = 38
+
+[[matched]]
+file = "main/main_80022050.c"
+name = "MatchedMain80022050"
+credit = 16
+
+[[matched]]
+file = "main/main_800221DC.c"
+name = "MatchedMain800221DC"
+credit = 21
+
+[[matched]]
+file = "main/main_800222A0.c"
+name = "MatchedMain800222A0"
+credit = 34
+
+[[matched]]
+file = "main/main_80022338.c"
+name = "MatchedMain80022338"
+credit = 21
+
+[[matched]]
+file = "main/main_80022460.c"
+name = "MatchedMain80022460"
+credit = 35
+
+[[matched]]
+file = "main/main_8002261C.c"
+name = "MatchedMain8002261C"
+credit = 56
+
+[[matched]]
+file = "main/main_8002274C.c"
+name = "MatchedMain8002274C"
+credit = 12
+
+[[matched]]
+file = "main/main_800234EC.c"
+name = "MatchedMain800234EC"
+credit = 20
+
+[[matched]]
+file = "main/main_80023550.c"
+name = "MatchedMain80023550"
+credit = 15
+
+[[matched]]
+file = "main/main_80023584.c"
+name = "MatchedMain80023584"
+credit = 25
+
+[[matched]]
+file = "main/main_8002378C.c"
+name = "MatchedMain8002378C"
+credit = 39
+
+[[matched]]
+file = "main/main_800237F8.c"
+name = "MatchedMain800237F8"
+credit = 36
+
+[[matched]]
+file = "main/main_80023858.c"
+name = "MatchedMain80023858"
+credit = 14
+
+[[matched]]
+file = "main/main_80023880.c"
+name = "MatchedMain80023880"
+credit = 18
+
+[[matched]]
+file = "main/main_80023D18.c"
+name = "MatchedMain80023D18"
+credit = 20
+
+[[matched]]
+file = "main/main_80023D5C.c"
+name = "MatchedMain80023D5C"
+credit = 41
+
+[[matched]]
+file = "main/main_80023FF4.c"
+name = "MatchedMain80023FF4"
+credit = 206
+
+[[matched]]
+file = "main/main_8002407C.c"
+name = "MatchedMain8002407C"
+credit = 10
+
+[[matched]]
+file = "main/main_8002409C.c"
+name = "MatchedMain8002409C"
+credit = 20
+
+[[matched]]
+file = "main/main_800240DC.c"
+name = "MatchedMain800240DC"
+credit = 15
+
+[[matched]]
+file = "main/main_80024210.c"
+name = "MatchedMain80024210"
+credit = 15
+
+[[matched]]
+file = "main/main_80024A94.c"
+name = "MatchedMain80024A94"
+credit = 31
+
+[[matched]]
+file = "main/main_80024B00.c"
+name = "MatchedMain80024B00"
+credit = 21
+
+[[matched]]
+file = "main/main_80024B80.c"
+name = "MatchedMain80024B80"
+credit = 29
+
+[[matched]]
+file = "main/main_80024D5C.c"
+name = "MatchedMain80024D5C"
+credit = 50
+
+[[matched]]
+file = "main/main_80024DF8.c"
+name = "MatchedMain80024DF8"
+credit = 54
+
+[[matched]]
+file = "main/main_80024F68.c"
+name = "MatchedMain80024F68"
+credit = 38
+
+[[matched]]
+file = "main/main_800250D4.c"
+name = "MatchedMain800250D4"
+credit = 45
+
+[[matched]]
+file = "main/main_80025150.c"
+name = "MatchedMain80025150"
+credit = 49
+
+[[matched]]
+file = "main/main_800257A8.c"
+name = "MatchedMain800257A8"
+credit = 15
+
+[[matched]]
+file = "main/main_80025AA8.c"
+name = "MatchedMain80025AA8"
+credit = 10
+
+[[matched]]
+file = "main/main_80025D00.c"
+name = "MatchedMain80025D00"
+credit = 46
+
+[[matched]]
+file = "main/main_80025F4C.c"
+name = "MatchedMain80025F4C"
+credit = 24
+
+[[matched]]
+file = "main/main_80025FB4.c"
+name = "MatchedMain80025FB4"
+credit = 44
+
+[[matched]]
+file = "main/main_8002609C.c"
+name = "MatchedMain8002609C"
+credit = 44
+
+[[matched]]
+file = "main/main_80026130.c"
+name = "MatchedMain80026130"
+credit = 17
+
+[[matched]]
+file = "main/main_80026170.c"
+name = "MatchedMain80026170"
+credit = 17
+
+[[matched]]
+file = "main/main_800261F0.c"
+name = "MatchedMain800261F0"
+credit = 17
+
+[[matched]]
+file = "main/main_80026230.c"
+name = "MatchedMain80026230"
+credit = 71
+
+[[matched]]
+file = "main/main_8002635C.c"
+name = "MatchedMain8002635C"
+credit = 17
+
+[[matched]]
+file = "main/main_800264CC.c"
+name = "MatchedMain800264CC"
+credit = 29
+
+[[matched]]
+file = "main/main_800266A8.c"
+name = "MatchedMain800266A8"
+credit = 50
+
+[[matched]]
+file = "main/main_80026C10.c"
+name = "MatchedMain80026C10"
+credit = 59
+
+[[matched]]
+file = "main/main_80026CCC.c"
+name = "MatchedMain80026CCC"
+credit = 131
+
+[[matched]]
+file = "main/main_80026DCC.c"
+name = "MatchedMain80026DCC"
+credit = 34
+
+[[matched]]
+file = "main/main_80027064.c"
+name = "MatchedMain80027064"
+credit = 13
+
+[[matched]]
+file = "main/main_80027B64.c"
+name = "MatchedMain80027B64"
+credit = 55
+
+[[matched]]
+file = "main/main_80027C04.c"
+name = "MatchedMain80027C04"
+credit = 31
+
+[[matched]]
+file = "main/main_80027C5C.c"
+name = "MatchedMain80027C5C"
+credit = 22
+
+[[matched]]
+file = "main/main_80027C9C.c"
+name = "MatchedMain80027C9C"
+credit = 18
+
+[[matched]]
+file = "main/main_80027CD4.c"
+name = "MatchedMain80027CD4"
+credit = 34
+
+[[matched]]
+file = "main/main_80027D34.c"
+name = "MatchedMain80027D34"
+credit = 40
+
+[[matched]]
+file = "main/main_80027E6C.c"
+name = "MatchedMain80027E6C"
+credit = 19
+
+[[matched]]
+file = "main/main_80027EA8.c"
+name = "MatchedMain80027EA8"
+credit = 37
+
+[[matched]]
+file = "menus/menus_8005FF34.c"
+name = "MatchedMenus8005FF34"
+credit = 25
+
+[[matched]]
+file = "menus/menus_8005FF88.c"
+name = "MatchedMenus8005FF88"
+credit = 20
+
+[[matched]]
+file = "menus/menus_8005FFC0.c"
+name = "MatchedMenus8005FFC0"
+credit = 14
+
+[[matched]]
+file = "menus/menus_800606A8.c"
+name = "MatchedMenus800606A8"
+credit = 15
+
+[[matched]]
+file = "menus/menus_800606F0.c"
+name = "MatchedMenus800606F0"
+credit = 13
+
+[[matched]]
+file = "menus/menus_80060CD0.c"
+name = "MatchedMenus80060CD0"
+credit = 21
+
+[[matched]]
+file = "menus/menus_80060EC0.c"
+name = "MatchedMenus80060EC0"
+credit = 16
+
+[[matched]]
+file = "menus/menus_80060F00.c"
+name = "MatchedMenus80060F00"
+credit = 14
+
+[[matched]]
+file = "menus/menus_800615A4.c"
+name = "MatchedMenus800615A4"
+credit = 22
+
+[[matched]]
+file = "menus/menus_80061A40.c"
+name = "MatchedMenus80061A40"
+credit = 69
+
+[[matched]]
+file = "menus/menus_80061CC8.c"
+name = "MatchedMenus80061CC8"
+credit = 24
+
+[[matched]]
+file = "menus/menus_80062798.c"
+name = "MatchedMenus80062798"
+credit = 29
+
+[[matched]]
+file = "menus/menus_80062D24.c"
+name = "MatchedMenus80062D24"
+credit = 11
+
+[[matched]]
+file = "menus/menus_80062F04.c"
+name = "MatchedMenus80062F04"
+credit = 24
+
+[[matched]]
+file = "menus/menus_8006300C.c"
+name = "MatchedMenus8006300C"
+credit = 27
+
+[[matched]]
+file = "menus/menus_8006335C.c"
+name = "MatchedMenus8006335C"
+credit = 36
+
+[[matched]]
+file = "menus/menus_80063438.c"
+name = "MatchedMenus80063438"
+credit = 18
+
+[[matched]]
+file = "menus/menus_80063830.c"
+name = "MatchedMenus80063830"
+credit = 82
+
+[[matched]]
+file = "menus/menus_80064EEC.c"
+name = "MatchedMenus80064EEC"
+credit = 59
+
+[[matched]]
+file = "menus/menus_800668BC.c"
+name = "MatchedMenus800668BC"
+credit = 12
+
+[[matched]]
+file = "menus/menus_80066A78.c"
+name = "MatchedMenus80066A78"
+credit = 12
+
+[[matched]]
+file = "menus/menus_8006738C.c"
+name = "MatchedMenus8006738C"
+credit = 38
+
+[[matched]]
+file = "menus/menus_8006747C.c"
+name = "MatchedMenus8006747C"
+credit = 61
+
+[[matched]]
+file = "menus/menus_80067784.c"
+name = "MatchedMenus80067784"
+credit = 87
+
+[[matched]]
+file = "menus/menus_80067A1C.c"
+name = "MatchedMenus80067A1C"
+credit = 96
+
+[[matched]]
+file = "menus/menus_80069F78.c"
+name = "MatchedMenus80069F78"
+credit = 20
+
+[[matched]]
+file = "menus/menus_80069FDC.c"
+name = "MatchedMenus80069FDC"
+credit = 98
+
+[[matched]]
+file = "menus/menus_8006A188.c"
+name = "MatchedMenus8006A188"
+credit = 30
+
+[[matched]]
+file = "menus/menus_8006A1F8.c"
+name = "MatchedMenus8006A1F8"
+credit = 26
+
+[[matched]]
+file = "menus/menus_8006A254.c"
+name = "MatchedMenus8006A254"
+credit = 246
+
+[[matched]]
+file = "menus/menus_8006A6E0.c"
+name = "MatchedMenus8006A6E0"
+credit = 13
+
+[[matched]]
+file = "menus/menus_8006BF48.c"
+name = "MatchedMenus8006BF48"
+credit = 11
+
+[[matched]]
+file = "menus/menus_8006BF90.c"
+name = "MatchedMenus8006BF90"
+credit = 11
+
+[[matched]]
+file = "menus/menus_8006D52C.c"
+name = "MatchedMenus8006D52C"
+credit = 20
+
+[[matched]]
+file = "menus/menus_800717A4.c"
+name = "MatchedMenus800717A4"
+credit = 144
+
+[[matched]]
+file = "menus/menus_80071990.c"
+name = "MatchedMenus80071990"
+credit = 94
+
+[[matched]]
+file = "menus/menus_80071B70.c"
+name = "MatchedMenus80071B70"
+credit = 28
+
+[[matched]]
+file = "menus/menus_80071C2C.c"
+name = "MatchedMenus80071C2C"
+credit = 40
+
+[[matched]]
+file = "menus/menus_80071CDC.c"
+name = "MatchedMenus80071CDC"
+credit = 26
+
+[[matched]]
+file = "menus/menus_800727E4.c"
+name = "MatchedMenus800727E4"
+credit = 16
+
+[[matched]]
+file = "menus/menus_8007281C.c"
+name = "MatchedMenus8007281C"
+credit = 13
+
+[[matched]]
+file = "menus/menus_80073020.c"
+name = "MatchedMenus80073020"
+credit = 12
+
+[[matched]]
+file = "menus/menus_800730E4.c"
+name = "MatchedMenus800730E4"
+credit = 22
+
+[[matched]]
+file = "menus/menus_8007328C.c"
+name = "MatchedMenus8007328C"
+credit = 32
+
+[[matched]]
+file = "menus/menus_800738AC.c"
+name = "MatchedMenus800738AC"
+credit = 44
+
+[[matched]]
+file = "menus/menus_80075674.c"
+name = "MatchedMenus80075674"
+credit = 1157
+
+[[matched]]
+file = "menus/menus_800763B0.c"
+name = "MatchedMenus800763B0"
+credit = 17
+
+[[matched]]
+file = "menus/menus_800763E4.c"
+name = "MatchedMenus800763E4"
+credit = 10
+
+[[matched]]
+file = "menus/menus_80076404.c"
+name = "MatchedMenus80076404"
+credit = 58
+
+[[matched]]
+file = "race/race_8005E8D4.c"
+name = "MatchedRace8005E8D4"
+credit = 345
+
+[[matched]]
+file = "race/race_8005EA34.c"
+name = "MatchedRace8005EA34"
+credit = 1830
+
+[[matched]]
+file = "race/race_8005EB14.c"
+name = "MatchedRace8005EB14"
+credit = 36
+
+[[matched]]
+file = "race/race_8005F8FC.c"
+name = "MatchedRace8005F8FC"
+credit = 45
+
+[[matched]]
+file = "race/race_8005FA2C.c"
+name = "MatchedRace8005FA2C"
+credit = 56
+
+[[matched]]
+file = "race/race_8005FAB8.c"
+name = "MatchedRace8005FAB8"
+credit = 54
+
+[[matched]]
+file = "race/race_8005FF74.c"
+name = "MatchedRace8005FF74"
+credit = 10
+
+[[matched]]
+file = "race/race_800611B0.c"
+name = "MatchedRace800611B0"
+home = true
+credit = 32
+
+[[matched]]
+file = "race/race_800614A8.c"
+name = "MatchedRace800614A8"
+credit = 47
+
+[[matched]]
+file = "race/race_800625D4.c"
+name = "MatchedRace800625D4"
+credit = 22
+
+[[matched]]
+file = "race/race_8006261C.c"
+name = "MatchedRace8006261C"
+credit = 321
+
+[[matched]]
+file = "race/race_8006275C.c"
+name = "MatchedRace8006275C"
+credit = 29
+
+[[matched]]
+file = "race/race_80062838.c"
+name = "MatchedRace80062838"
+credit = 33
+
+[[matched]]
+file = "race/race_80062CB0.c"
+name = "MatchedRace80062CB0"
+credit = 23
+
+[[matched]]
+file = "race/race_80062CF4.c"
+name = "MatchedRace80062CF4"
+credit = 22
+
+[[matched]]
+file = "race/race_80063548.c"
+name = "MatchedRace80063548"
+credit = 54
+
+[[matched]]
+file = "race/race_800638C4.c"
+name = "MatchedRace800638C4"
+credit = 18
+
+[[matched]]
+file = "race/race_80063A7C.c"
+name = "MatchedRace80063A7C"
+credit = 62
+
+[[matched]]
+file = "race/race_80063FAC.c"
+name = "MatchedRace80063FAC"
+credit = 107
+
+[[matched]]
+file = "race/race_800647D4.c"
+name = "MatchedRace800647D4"
+credit = 54
+
+[[matched]]
+file = "race/race_80064880.c"
+name = "MatchedRace80064880"
+credit = 101
+
+[[matched]]
+file = "race/race_80064B7C.c"
+name = "MatchedRace80064B7C"
+credit = 39
+
+[[matched]]
+file = "race/race_80065744.c"
+name = "MatchedRace80065744"
+credit = 43
+
+[[matched]]
+file = "race/race_80066A38.c"
+name = "MatchedRace80066A38"
+credit = 99
+
+[[matched]]
+file = "race/race_80067480.c"
+name = "MatchedRace80067480"
+credit = 567
+
+[[matched]]
+file = "race/race_80068330.c"
+name = "MatchedRace80068330"
+credit = 34
+
+[[matched]]
+file = "race/race_800683A8.c"
+name = "MatchedRace800683A8"
+credit = 24
+
+[[matched]]
+file = "race/race_80068848.c"
+name = "MatchedRace80068848"
+credit = 63
+
+[[matched]]
+file = "race/race_80068A50.c"
+name = "MatchedRace80068A50"
+credit = 25
+
+[[matched]]
+file = "race/race_8006B094.c"
+name = "MatchedRace8006B094"
+credit = 114
+
+[[matched]]
+file = "race/race_8006BCE4.c"
+name = "MatchedRace8006BCE4"
+credit = 258
+
+[[matched]]
+file = "race/race_8006C16C.c"
+name = "MatchedRace8006C16C"
+credit = 44
+
+[[matched]]
+file = "race/race_8006C358.c"
+name = "MatchedRace8006C358"
+credit = 75
+
+[[matched]]
+file = "race/race_8006EAD8.c"
+name = "MatchedRace8006EAD8"
+credit = 55
+
+[[matched]]
+file = "race/race_8006F1DC.c"
+name = "MatchedRace8006F1DC"
+credit = 44
+
+[[matched]]
+file = "race/race_8006FA0C.c"
+name = "MatchedRace8006FA0C"
+credit = 18
+
+[[matched]]
+file = "race/race_8006FC98.c"
+name = "MatchedRace8006FC98"
+credit = 18
+
+[[matched]]
+file = "race/race_8006FCC8.c"
+name = "MatchedRace8006FCC8"
+credit = 241
+
+[[matched]]
+file = "race/race_8007140C.c"
+name = "MatchedRace8007140C"
+credit = 73
+
+[[matched]]
+file = "race/race_800715A4.c"
+name = "MatchedRace800715A4"
+credit = 244
+
+[[matched]]
+file = "race/race_8007196C.c"
+name = "MatchedRace8007196C"
+credit = 727
+
+[[matched]]
+file = "race/race_80072550.c"
+name = "MatchedRace80072550"
+home = true
+credit = 61
+
+[[matched]]
+file = "race/race_80072C78.c"
+name = "MatchedRace80072C78"
+credit = 54
+
+[[matched]]
+file = "race/race_80072EC0.c"
+name = "MatchedRace80072EC0"
+credit = 267
+
+[[matched]]
+file = "race/race_80073250.c"
+name = "MatchedRace80073250"
+credit = 623
+
+[[matched]]
+file = "race/race_800735C4.c"
+name = "MatchedRace800735C4"
+credit = 1702
+
+[[matched]]
+file = "race/race_800749A4.c"
+name = "MatchedRace800749A4"
+credit = 22
+
+[[matched]]
+file = "race/race_80074FD0.c"
+name = "MatchedRace80074FD0"
+credit = 52
+
+[[matched]]
+file = "race/race_80075EB8.c"
+name = "MatchedRace80075EB8"
+credit = 50
+
+[[matched]]
+file = "race/race_80076BE4.c"
+name = "MatchedRace80076BE4"
+credit = 30
+
+[[matched]]
+file = "race/race_8007795C.c"
+name = "MatchedRace8007795C"
+credit = 30
+
+[[matched]]
+file = "race/race_80077F44.c"
+name = "MatchedRace80077F44"
+credit = 114
+
+[[matched]]
+file = "race/race_80078228.c"
+name = "MatchedRace80078228"
+home = true
+credit = 64
+
+[[matched]]
+file = "race/race_800789C8.c"
+name = "MatchedRace800789C8"
+credit = 31
+
+[[matched]]
+file = "race/race_80078A44.c"
+name = "MatchedRace80078A44"
+credit = 58
+
+[[matched]]
+file = "race/race_80078DD4.c"
+name = "MatchedRace80078DD4"
+credit = 38
+
+[[matched]]
+file = "race/race_80078E50.c"
+name = "MatchedRace80078E50"
+credit = 27
+
+[[matched]]
+file = "race/race_80078EC0.c"
+name = "MatchedRace80078EC0"
+credit = 43
+
+[[matched]]
+file = "race/race_80078F3C.c"
+name = "MatchedRace80078F3C"
+credit = 56
+
+[[matched]]
+file = "race/race_80079FBC.c"
+name = "MatchedRace80079FBC"
+credit = 258
+
+[[matched]]
+file = "race/race_8007A0D0.c"
+name = "MatchedRace8007A0D0"
+credit = 25
+
+[[matched]]
+file = "race/race_8007A4A4.c"
+name = "MatchedRace8007A4A4"
+home = true
+credit = 77
+
+[[matched]]
+file = "race/race_8007A608.c"
+name = "MatchedRace8007A608"
+credit = 13
+
+[[matched]]
+file = "race/race_8007CB6C.c"
+name = "MatchedRace8007CB6C"
+credit = 91
+
+[[matched]]
+file = "race/race_8007CC7C.c"
+name = "MatchedRace8007CC7C"
+credit = 68
+
+[[matched]]
+file = "race/race_8007D764.c"
+name = "MatchedRace8007D764"
+credit = 113
+
+[[matched]]
+file = "race/race_8007F83C.c"
+name = "MatchedRace8007F83C"
+credit = 13
+
+[[matched]]
+file = "race/race_8007F86C.c"
+name = "MatchedRace8007F86C"
+credit = 17
+
+[[matched]]
+file = "race/race_8007FEB8.c"
+name = "MatchedRace8007FEB8"
+credit = 38
+
+[[matched]]
+file = "race/race_8007FEF0.c"
+name = "MatchedRace8007FEF0"
+credit = 208
+
+[[matched]]
+file = "race/race_80080014.c"
+name = "MatchedRace80080014"
+credit = 287
+
+[[matched]]
+file = "race/race_80080094.c"
+name = "MatchedRace80080094"
+credit = 141
+
+[[matched]]
+file = "race/race_80080378.c"
+name = "MatchedRace80080378"
+credit = 531
+
+[[matched]]
+file = "race/race_800804D4.c"
+name = "MatchedRace800804D4"
+credit = 662
+
+[[matched]]
+file = "race/race_80080C4C.c"
+name = "MatchedRace80080C4C"
+credit = 2781
+
+[[matched]]
+file = "race/race_80080D78.c"
+name = "MatchedRace80080D78"
+credit = 685
+
+[[matched]]
+file = "race/race_8008224C.c"
+name = "MatchedRace8008224C"
+credit = 163
+
+[[matched]]
+file = "race/race_80082328.c"
+name = "MatchedRace80082328"
+credit = 35
+
+[[matched]]
+file = "race/race_800823C4.c"
+name = "MatchedRace800823C4"
+credit = 41
+
+[[matched]]
+file = "race/race_80082858.c"
+name = "MatchedRace80082858"
+credit = 24
+
+[[matched]]
+file = "race/race_8008356C.c"
+name = "MatchedRace8008356C"
+credit = 24
+
+[[matched]]
+file = "race/race_80083758.c"
+name = "MatchedRace80083758"
+credit = 1272
+
+[[matched]]
+file = "race/race_800837F4.c"
+name = "MatchedRace800837F4"
+credit = 4175
+
+[[matched]]
+file = "race/race_80083854.c"
+name = "MatchedRace80083854"
+credit = 13
+
+[[matched]]
+file = "race/race_800843D8.c"
+name = "MatchedRace800843D8"
+credit = 336
+
+[[matched]]
+file = "race/race_80084578.c"
+name = "MatchedRace80084578"
+credit = 34
+
+[[matched]]
+file = "race/race_8008460C.c"
+name = "MatchedRace8008460C"
+credit = 17
+
+[[matched]]
+file = "race/race_80084658.c"
+name = "MatchedRace80084658"
+credit = 15
+
+[[matched]]
+file = "race/race_8008468C.c"
+name = "MatchedRace8008468C"
+credit = 832
+
+[[matched]]
+file = "race/race_80084854.c"
+name = "MatchedRace80084854"
+credit = 52
+
+[[matched]]
+file = "race/race_80084D0C.c"
+name = "MatchedRace80084D0C"
+credit = 20
+
+[[matched]]
+file = "race/race_80084F30.c"
+name = "MatchedRace80084F30"
+credit = 10
+
+[[matched]]
+file = "race/race_80084F50.c"
+name = "MatchedRace80084F50"
+credit = 21
+
+[[matched]]
+file = "race/race_80084FD4.c"
+name = "MatchedRace80084FD4"
+credit = 10
 
 # ---- leaf bodies wired by hand (decomp_bodies.c; RA13) -------------------------
 # Not generated: their ports.def lines are kept by hand. Listed for their

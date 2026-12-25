@@ -33,8 +33,8 @@ typedef struct RaDSite {
     uint32_t target;      /* the callee */
     uint32_t cmp;         /* argument registers the checker compares (bit n = $a<n>) */
     uint64_t next;        /* sites that can follow this one (bit per site index) */
-    uint32_t resume;      /* RA43: 1 + its g_ra_dresume index for a call that can
-                             switch threads (a resume point); 0 otherwise */
+    uint32_t resume;      /* RA43: 1 + its g_ra_dresume index for a resume point
+                             (RA81: every call); 0 otherwise */
 } RaDSite;
 
 typedef struct RaDBody {
@@ -43,6 +43,8 @@ typedef struct RaDBody {
     uint64_t first;       /* sites that can be the first call */
     uint32_t resumable;   /* RA43: has resume points (a record in its frame) */
     uint32_t rec_off;     /* RA43: the record's offset from the lowered $sp */
+    uint32_t val_off;     /* RA81: its variables' offset: after its two header words,
+                             or below them, in the callee's register argument area */
 } RaDBody;
 
 typedef struct RaDCtx {
@@ -53,11 +55,13 @@ typedef struct RaDCtx {
     struct RaDCtx *prev;
     uint32_t ra;          /* RA43: $ra at the entry */
     uint32_t rec;         /* RA43: the record (0: the body has no resume points) */
+    uint32_t val;         /* RA81: the record's variables */
     jmp_buf *force;       /* RA43: forced-resume exit (RA_RESUME_FORCE) */
     unsigned rpoint;      /* RA67: the resume point of the call being made */
 } RaDCtx;
 
-/* RA43: a call site that can switch threads. A resume override at its
+/* RA43: a call site where a thread switch can drop the port (RA81: every
+ * call: an interrupt can switch inside any callee). A resume override at its
  * return address continues the body there after a switch (decomp_bodies.c;
  * table and trampolines generated in decomp_calls.gen.c). */
 typedef struct RaDResume {

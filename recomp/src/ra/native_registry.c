@@ -126,6 +126,8 @@ static int stats_command(const char *args, char *reply, int cap)
 
 #ifndef RA_DECOMP_BODIES
 unsigned long ra_dbody_dropped_calls(void) { return 0; }
+void ra_dbody_dropped_first(uint32_t *target, uint32_t *ra) { *target = 0u; *ra = 0u; }
+void ra_dbody_write_drop_escape(FILE *f) { (void)f; }
 void ra_resume_register(int (*is_port)(uint32_t addr)) { (void)is_port; }
 void ra_resume_write_report(FILE *f) { (void)f; }
 #endif
@@ -281,6 +283,13 @@ void ra_native_write_report(void)
     if (s_check_every) ra_callrec_write_report(f);
     ra_resume_write_report(f);
     fprintf(f, " \"dropped_guest_calls\": %lu,\n", ra_dbody_dropped_calls());
+    {
+        uint32_t dt, dra;
+        ra_dbody_dropped_first(&dt, &dra);
+        fprintf(f, " \"dropped_first\": {\"target\": \"0x%08X\", \"ra\": \"0x%08X\"},\n",
+                (unsigned)dt, (unsigned)dra);
+    }
+    ra_dbody_write_drop_escape(f);
     ra_psx_write_stop_report(f);
     fprintf(f, " \"divergences_total\": %d,\n \"divergences\": [\n", g_ra_divergence_count);
     const int n = g_ra_divergence_count < RA_DIVERGENCE_LOG ? g_ra_divergence_count : RA_DIVERGENCE_LOG;

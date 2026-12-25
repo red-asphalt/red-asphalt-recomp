@@ -154,7 +154,19 @@ address and word, symbol names in the operands). For a body it works out:
   from the `jal` (its delay slot first): a C argument; a constant or a
   load from a fixed address (replayed by the thunk); or unchanged since the
   entry or the previous call's return (left as is; equal by induction,
-  because every earlier call boundary was equal).
+  because every earlier call boundary was equal). The thunk reads such a
+  load's variable at the call (or the return, for a void body's `$v0`),
+  so RA80 requires that no store between the load and that point may
+  write it: a store to the variable by name, or through a pointer when
+  some listing takes the variable's address (`thunk_gen.addr_taken`: an
+  `addiu` / `ori` / `addu` of its `%lo` or `%gp_rel`, or a `.word` naming
+  it). The check found main `0x80018828`: void, `$v0` = `D_80054818` as
+  loaded, after which the function may clear it.
+- RA80: a main body's callee in the overlay range must start a function
+  of race (main's program holds race only). Main `0x80015FEC` calls menus
+  `0x80078B78`, which in race is inside `func_80078B50`: its residency
+  guard was race's words and never matched, so the check saw no recorded
+  call.
 - What each callee reads: its live-in argument registers, through its own
   calls (an unknown callee, an indirect call or a jump table counts as all
   four). A call kills the registers its callee writes on every path to its
@@ -314,10 +326,69 @@ The transform takes only the plain C of the decomp's model bodies and
 refuses the rest with a reason (`thunk_gen.py report`): declarations at the
 top, integer scalar variables, no `switch` / `goto`, a switching call only
 in an expression statement or a return and never in a condition, and
-nothing else with an effect in that statement. A record that does not fit
-the frame is refused too (with the liveness of RA44 none of the current
-bodies hits this; main `0x80019950` spills 10 of its 18 variables, 52
+nothing else with an effect in that statement (RA81 rewrites a body whose
+calls sit elsewhere, below). A record that does not fit the frame is
+refused too (RA44: main `0x80019950` spills 10 of its 18 variables, 52
 bytes in its 72-byte frame).
+
+Every call is a resume point (RA81). `thread_hazard` answers whether the
+callee's own code can switch threads. An interrupt can switch as well: the
+game's handler asks for ChangeThread, the framework cannot leave a handler
+that nested host frames are waiting on, so it keeps the switch pending
+(`interrupts.c`) and makes it at the next interrupt poll, which is at some
+function entry inside whatever guest code runs then, a port's callee
+included. RA80 met it once its hundreds of bodies were on together: race
+`0x80067480` lost its call of `0x80014184` and DEMO2 ran wild. In the
+scripted race the main thread left at the entry of `0x80040F08`, three
+calls below `0x8003FA5C`, which main `0x80027C5C` had called.
+
+```mermaid
+sequenceDiagram
+    participant P as port (host frame)
+    participant C as guest callee
+    participant I as interrupt handler
+    participant S as scheduler loop
+    P->>C: guest call, record in the frame
+    C->>I: interrupt
+    I-->>C: ChangeThread pending
+    C->>S: next poll: longjmp, P's host frame is gone
+    S->>C: later: the thread runs on
+    C->>P: returns to the call site: the resume override runs P from the record
+```
+
+So a body is wired only when every one of its calls is a resume point.
+`thread_hazard` still names the calls that switch by themselves. What that
+took:
+
+- `tools/local/c_lower.py` rewrites a body `resume_xform.py` refuses as
+  written, so that each call is a statement or the right side of an
+  assignment: a call in a condition, beside an assignment or an increment,
+  in a statement expression or in a `switch` (whose cases must end in a
+  break or a return). C's own order is kept where C has one; bodies that
+  need no rewrite keep their text. A tool test compiles 13 bodies and
+  their rewrites and compares every call and result.
+- A frame without room for the record: the addresses of the body's own
+  frame records are formed again instead of spilled; then the variables go
+  below the header, into the area for the callee's register arguments,
+  when no callee of a call that keeps variables writes there (`val_off`);
+  then `home = true` in `decomp_calls.toml`, which lets the record use the
+  argument home area though the original does not. The tool refuses the
+  last unless every caller reserves those 16 bytes and never touches them
+  (`home_in_use`), and it moves the records of wired callers above them.
+- The header stays two words, the first all tag. Where the original's own
+  code returns to a call site (a checked run, a declined body), those bytes
+  hold whatever the original saved there, and the tag is all that tells it
+  from a record. A one-word header with a 7-bit check was tried: about 1
+  in 126 heap pointers passed, and a checked menus run resumed main
+  0x8001294C from the `$s0` the original had saved.
+- A callee that stores into its own stack arguments moves the record above
+  those, where it refused the body before.
+
+The hand-written ports and wrappers that call guest code have no record
+and keep the exposure; a miss is counted as `dropped_guest_calls`, and the
+report names the first one (`dropped_first`, and in `dropped_escape` the
+switch that dropped it; the framework counts the interrupt path's switches
+too).
 
 The same escape used to leave the function-override layer's active marker
 set (its restore runs after the override returns, which a long jump
@@ -464,11 +535,24 @@ flowchart LR
   checks compare outcomes, so the decomp's per-instruction site rule (its
   `memory_model.py`) is not needed here.
 
-Phase 1 refuses calls (so only leaves), floating point, inline assembly,
-string literals, bitfields, struct values (copies, by-value parameters),
-local arrays or structs, static locals, the address of a local, function
-pointers, 64-bit integers and a global with no known address
-(`c_port.py report` lists every file with its reason). `decomp_calls.toml`
+- Calls (RA80) go to `func_<address>` (a named callee by the symbol
+  files), declared after `psx_mem.h` with pointers as guest addresses;
+  thunk_gen.py makes the guest call, as for the modeled bodies. An
+  expression's calls run first, innermost first and left to right, each
+  into a temporary. The original compiler does the same (gcc 2.x expands
+  an expression's calls before the rest, `preexpand_calls`), so a read
+  after the call sees what the callee wrote. `&&`, `||`, `?:` and the
+  comma keep their order; where their operands call, the expression
+  around them may not access guest memory (the order would be the host
+  compiler's). A translation with resume points or C call tags is
+  transformed at build time like a modeled body (`thunk_gen.py transform`
+  on the translation).
+
+Refused: calls through a pointer or to variadic functions, floating
+point, inline assembly, string literals, bitfields, struct values (copies,
+by-value parameters), local arrays or structs, static locals, the address
+of a local, function pointers as values, 64-bit integers and a global with
+no known address (`c_port.py report` lists every file with its reason). `decomp_calls.toml`
 lists such bodies as `[[matched]]` (`file` under `decomp/src/`); their pin
 is the hash of the translation, so a change of the source or of the tool
 leaves an accepted one opt-in. CMake runs `c_port.py` at configure time

@@ -2168,13 +2168,19 @@ def site_graph(fl: Flow, sites):
     return g
 
 
-def def_value(i: Insn, fl: Flow = None, k=None):
+def def_value(i: Insn, fl: Flow = None, k=None, ends=None, taken=None):
     """A value a thunk can replay for i's definition: ('const', v),
     ('lw', address) or None. A load is ('lw', address) only when it reads its
     named variable itself (_plain_load at index k of fl): a lui %hi plus an
     index (`lw $v0, %lo(D_X)($at)` after `addu $at, $at, $v0`) reads an
     element the thunk cannot name (RA79, found by the checker: main
-    0x8001B55C left $v0 = D_800546F4[0])."""
+    0x8001B55C left $v0 = D_800546F4[0]). With ends (the indices where the
+    value is used: a call's delay slot, the return's), also only when no
+    store between the load and a use may write the variable: the thunk
+    reads it at the use (RA80, found by the checker: main 0x80018828 loads
+    D_80054818 into $v0, then may clear it). taken(a): True when the
+    program may hold a's address (a store through a pointer may then write
+    it); None: any such store may."""
     op = i.op
     if op == 13 and i.rs == 0:
         return ("const", i.word & 0xFFFF)
@@ -2190,10 +2196,69 @@ def def_value(i: Insn, fl: Flow = None, k=None):
         off = int(m.group(4), 0) if m.group(4) else 0
         a = (int(m.group(3), 16) + off) & 0xFFFFFFFF
         if op == 0x23:
-            return ("lw", a) if fl is not None and _plain_load(fl, k) else None
+            if fl is None or not _plain_load(fl, k):
+                return None
+            if ends is not None and not _unwritten(fl, k, a, ends, taken):
+                return None
+            return ("lw", a)
         if op == 9 and m.group(1) == "%lo":
             return ("const", a)
     return None
+
+
+STORES = {0x28: 1, 0x29: 2, 0x2A: 4, 0x2B: 4, 0x2E: 4, 0x3A: 4}   # sb sh swl sw swr swc2
+
+
+def _unwritten(fl: Flow, k, a, ends, taken=None):
+    """RA80: True when no store on a call-free path from index k to one of
+    ends (inclusive: a delay slot runs before its call or return) may
+    write the word at a. A store through $sp writes the frame; a store to
+    a named symbol writes its own bytes; a store through another pointer
+    may write a only if the program can hold a's address (taken)."""
+    ends = set(ends)
+    if k in ends:
+        return True
+    fwd, work = set(), list(fl.succ[k])
+    while work:
+        x = work.pop()
+        if x in fwd:
+            continue
+        fwd.add(x)
+        if x in ends or (x > 0 and is_jal(fl.ins[x - 1])):
+            continue            # at a use, or past a call's slot: the path ends
+        work.extend(fl.succ[x])
+    back, work = set(), [e for e in ends if e in fwd]
+    while work:
+        x = work.pop()
+        if x in back:
+            continue
+        back.add(x)
+        for p in fl.preds[x]:
+            if p in fwd and p not in ends and not (p > 0 and is_jal(fl.ins[p - 1])):
+                work.append(p)
+    for x in fwd & back:
+        i = fl.ins[x]
+        size = STORES.get(i.op)
+        if size is None or i.rs == 29:
+            continue
+        m = SYM.search(i.ops)
+        if m and (m.group(1) == "%gp_rel" or _plain_store(fl, x, m)):
+            s = (int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0)) & 0xFFFFFFFF
+            if s + size <= a or a + 4 <= s:
+                continue
+        elif not m and taken is not None and not taken(a):
+            continue
+        return False
+    return True
+
+
+def _plain_store(fl: Flow, x, m):
+    """A %lo store whose base is the lui %hi of the same symbol."""
+    o = origins(fl, x, fl.ins[x].rs)
+    if len(o) != 1:
+        return False
+    kind, b = next(iter(o))
+    return kind == "def" and fl.ins[b].op == 0xF and f"%hi({m.group(2)}" in fl.ins[b].ops
 
 
 def _int_const(i: Insn):

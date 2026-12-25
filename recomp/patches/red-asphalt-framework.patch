@@ -259,7 +259,7 @@ index 499dff37ee545b8ba5424cfc68ab62d499f8c886..de7a0199fb03f7fc7f2fab4589470699
  /* Register the game's text range for one-shot game-start detection.
   * First dispatch into [lo, hi) calls cdrom_notify_game_started(). */
 diff --git a/runtime/include/func_override.h b/runtime/include/func_override.h
-index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..8ca9a619deabcd90f46b0b05da8353179017cc7d 100644
+index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..a95d8e015501e3213eb11e5395da348e1f08e6c9 100644
 --- a/runtime/include/func_override.h
 +++ b/runtime/include/func_override.h
 @@ -116,7 +116,12 @@ struct CPUState;
@@ -269,10 +269,10 @@ index 2e114219b9fca5bde0f14a8e3ee6fa23bd604e3d..8ca9a619deabcd90f46b0b05da835317
 -#define FO_MAX_OVERRIDES   128
 +/* A game that checks its native ports registers one override per port, per
 + * resume site and per recorded callee (Red Asphalt: over 128 by RA55, over
-+ * 250 by RA65, over 512 by RA79); a full table refuses the rest with
-+ * FO_ERR_FULL. Dispatch finds an entry through a hash index, so the size
-+ * costs no per-call time. */
-+#define FO_MAX_OVERRIDES   1024
++ * 250 by RA65, over 512 by RA79, over 1024 by RA80, over 1536 by RA81); a
++ * full table refuses the rest with FO_ERR_FULL. Dispatch finds an entry
++ * through a hash index, so the size costs no per-call time. */
++#define FO_MAX_OVERRIDES   4096
  #define FO_MAX_ID          64
  #define FO_MAX_GUARD_WORDS 4
  
@@ -394,6 +394,20 @@ index c8e071987dc692c9a9334cda97ec8432713651d2..4c398febb64baf1992f6d9c4b421b1c0
   * canonical display edge grows to the visible native-wide edge; interior
   * boundaries stay put. Only the part outside the quad is drawn, right where
   * the packet executes, with its colour, CLUT, texture page and blend, so a
+diff --git a/runtime/include/psx_scheduler.h b/runtime/include/psx_scheduler.h
+index c5d6484131a23d15ec8269ef02e29572b6cdabc1..82742b2b17b25fc46d724976d330749ae734d206 100644
+--- a/runtime/include/psx_scheduler.h
++++ b/runtime/include/psx_scheduler.h
+@@ -71,6 +71,9 @@ struct CPUState;
+ void     psx_sched_save_context(struct CPUState* cpu, uint32_t tcb, uint32_t resume_pc);
+ void     psx_sched_set_current_tcb(struct CPUState* cpu, uint32_t tcb);
+ uint32_t psx_sched_current_tcb(struct CPUState* cpu);
++/* Count an unwind the interrupt path makes itself (g_sched_escape_seq). */
++void     psx_sched_note_escape(struct CPUState* cpu, uint32_t current_tcb,
++                               uint32_t target_tcb, uint32_t resume_pc);
+ 
+ /* Fail-closed guard: is `pc` a valid, dispatchable guest resume point? A TCB
+  * EPC / resume PC that is NOT dispatchable (0, the exception sentinel, or not a
 diff --git a/runtime/include/ws_reveal_edge.h b/runtime/include/ws_reveal_edge.h
 index cd711a57b7e8b09b33d8db955e3b95a89df2e71a..5552bb379be43a4ce3b448ded5b14c89406fc492 100644
 --- a/runtime/include/ws_reveal_edge.h
@@ -810,7 +824,7 @@ index 6aca77e14e0a37fc5a63e96ce7f5cb8d5f1c0503..b5e89aba07a8306a4d0595a8b9cae49c
       * entry point. Apply the validated plan before the first guest instruction. */
      mod_runtime_on_dispatch(target);
 diff --git a/runtime/src/func_override.c b/runtime/src/func_override.c
-index 97985f6b83d53d9785aca49040c9682423d2a98f..7b95331ecf99223825bbb86c88b782b40eee4479 100644
+index 97985f6b83d53d9785aca49040c9682423d2a98f..a730620802372f99dc0355eb5aad5d9847afdd74 100644
 --- a/runtime/src/func_override.c
 +++ b/runtime/src/func_override.c
 @@ -59,14 +59,68 @@ static uint32_t s_bypass_phys = 0;
@@ -821,7 +835,7 @@ index 97985f6b83d53d9785aca49040c9682423d2a98f..7b95331ecf99223825bbb86c88b782b4
 +/* phys -> entry index: open addressing (linear probing) over a power-of-two
 + * table at least twice the entry limit, so a probe ends at an empty slot.
 + * Kept in step with s_entries: an add inserts, a removal rebuilds. */
-+#define FO_INDEX_BITS 11
++#define FO_INDEX_BITS 13
 +#define FO_INDEX_SIZE (1 << FO_INDEX_BITS)
 +_Static_assert(FO_INDEX_SIZE >= 2 * FO_MAX_OVERRIDES, "index at most half full");
 +static int16_t s_index[FO_INDEX_SIZE];   /* entry index + 1; 0 = empty */
@@ -1587,6 +1601,27 @@ index 376451aed45c48a5e6c3de91bde648816c60cb06..f32a4896291a51eb411841892b784e92
      .render_wide_display           = vkb_render_wide_display,
      .display_mode_changed          = depth24_upload_policy,
  };
+diff --git a/runtime/src/interrupts.c b/runtime/src/interrupts.c
+index 3afa93b4f56e67f16b0b5d35c38f384944a26e40..de59e1f69bced3d904199304695a8969e85008c4 100644
+--- a/runtime/src/interrupts.c
++++ b/runtime/src/interrupts.c
+@@ -1543,6 +1543,7 @@ void psx_check_interrupts(CPUState* cpu) {
+                 g_sched_escape.target_tcb = to_tcb;
+                 g_sched_escape.resume_pc  = 0;
+                 g_sched_escape.reason     = PSX_RUN_YIELD_TO_TCB;
++                psx_sched_note_escape(cpu, from_tcb, to_tcb, resume_pc);
+                 longjmp(g_scheduler_jmpbuf, 1); /* unwind to psx_scheduler_run */
+             }
+             /* else: KEEP pending - this outermost boundary has no materialized
+@@ -2368,6 +2369,8 @@ irq_deliver_eval:
+                 g_sched_escape.target_tcb = exit_tcb;
+                 g_sched_escape.resume_pc  = 0;
+                 g_sched_escape.reason     = PSX_RUN_YIELD_TO_TCB;
++                psx_sched_note_escape(cpu, entry_tcb, exit_tcb,
++                                      g_exception_real_epc);
+                 longjmp(g_scheduler_jmpbuf, 1); /* unwind to psx_scheduler_run; never returns */
+             }
+             /* Nested in host dispatch: DEFER. The guest handler has already saved a
 diff --git a/runtime/src/psx_rewind.c b/runtime/src/psx_rewind.c
 index 14761c98fd43bbc49e02324c2d0dc17b7a47fc00..05ee6a68e56a39485ca873310a7fdc516eff5a7e 100644
 --- a/runtime/src/psx_rewind.c
@@ -1611,7 +1646,7 @@ index 14761c98fd43bbc49e02324c2d0dc17b7a47fc00..05ee6a68e56a39485ca873310a7fdc51
          /* Restoring a PC cannot resume a live host callback/adapter stack.
           * Capture already uses this gate; loads must wait for it too, before
 diff --git a/runtime/src/traps.c b/runtime/src/traps.c
-index 6a0afd8482f59ae5aa850a327173a27c366ce281..eef86ed27493dd9fd6155b0e8281af7614511591 100644
+index 6a0afd8482f59ae5aa850a327173a27c366ce281..955186d70e98fe664d929d3bf7ddc6d920beb541 100644
 --- a/runtime/src/traps.c
 +++ b/runtime/src/traps.c
 @@ -8,6 +8,7 @@
@@ -1622,7 +1657,25 @@ index 6a0afd8482f59ae5aa850a327173a27c366ce281..eef86ed27493dd9fd6155b0e8281af76
  #include "psx_bss.h"
  #include "psx_runtime.h"   /* fix B: psx_exc_escape_reason_t + g_exc_escape_reason */
  #include "debug_server.h"
-@@ -900,6 +901,8 @@ void psx_scheduler_run(CPUState* cpu)
+@@ -89,6 +90,17 @@ static void sched_escape_ring_log(CPUState* cpu, uint32_t reason,
+     g_sched_escape_seq++;
+ }
+ 
++/* The interrupt path's own thread switches (interrupts.c: the immediate and
++ * the deferred in-handler ChangeThread) unwind to the scheduler too. Count
++ * them, so code that keeps state in a host frame across a guest call can see
++ * that the frame is gone. resume_pc: where the outgoing thread continues. */
++void psx_sched_note_escape(CPUState* cpu, uint32_t current_tcb,
++                           uint32_t target_tcb, uint32_t resume_pc)
++{
++    sched_escape_ring_log(cpu, PSX_RUN_YIELD_TO_TCB, current_tcb, target_tcb,
++                          resume_pc);
++}
++
+ int psx_is_dispatchable(uint32_t pc)
+ {
+     /* Fail closed on the known-bad resume PCs that the old pc=0 sentinel +
+@@ -900,6 +912,8 @@ void psx_scheduler_run(CPUState* cpu)
      for (;;) {
          if (setjmp(g_scheduler_jmpbuf) != 0) {
              psx_snapshot_host_call_reset();

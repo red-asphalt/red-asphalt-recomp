@@ -31,11 +31,20 @@ order. A body made here is NOT a decomp artifact: it is never committed,
 it is generated into the build tree, and it is checked in game like every
 body (AGENTS.md, decomp body ports).
 
-Refused (phase 1, RA79): calls (any function call), floating point, inline
-assembly, string literals, bitfields, struct or union values (copies,
-by-value parameters), local arrays or structs, static locals, the address
-of a local, function pointers, 64-bit integers, a global without a known
-address.
+Calls (RA80) go to func_<address> (a named callee by the symbol files),
+declared after psx_mem.h with every pointer a guest address: thunk_gen.py
+makes the guest call. An expression's calls run first, innermost first and
+left to right, each into a temporary: gcc 2.x expands them before the rest
+of the expression (preexpand_calls), so a read after the call sees what
+the callee wrote, as in the original. && || ?: and the comma keep their
+order; such an operator whose operands call may have no guest access
+around it in the same expression (the order would be the host compiler's).
+
+Refused: calls through a pointer and to variadic functions, floating
+point, inline assembly, string literals, bitfields, struct or union values
+(copies, by-value parameters), local arrays or structs, static locals, the
+address of a local, function pointers as values, 64-bit integers, a
+global without a known address.
 
 Needs pycparser (pip install pycparser) and a C preprocessor (gcc, as the
 build's).
@@ -63,6 +72,12 @@ UNITS = ("main", "menus", "race")
 
 class Refuse(Exception):
     """The source uses something phase 1 does not translate."""
+
+
+def walk(node):
+    yield node
+    for _, c in node.children():
+        yield from walk(c)
 
 
 # ---- guest types (MIPS o32) ------------------------------------------------------
@@ -346,6 +361,7 @@ def char_value(text):
 # ---- expressions -----------------------------------------------------------------------
 READ = {1: "psx_r8", 2: "psx_r16", 4: "psx_r32"}
 WRITE = {1: "psx_w8", 2: "psx_w16", 4: "psx_w32"}
+ACCESS = re.compile(r"\bpsx_[rw](?:8|16|32)\(")
 
 
 class Fn:
@@ -355,6 +371,113 @@ class Fn:
         self.tmp = 0
         self.ret = None
         self.addr_taken = set()
+        self.pre = None            # RA80: the calls of the current region, hoisted
+        self.parts = None          # RA80: its conditional parts that make calls
+        self.callees = {}          # RA80: func_X -> its declaration (host types)
+        # RA80: a function that calls is written in the decomp's model-body
+        # style (resume_xform.py takes only that): its locals and the calls'
+        # temporaries declared at the top without initializer, a statement's
+        # calls as statements of their own before it
+        self.flat = False
+        self.decls = []            # (host type, name) declared at the top
+        self.used = set()          # host names in use
+        self.hnames = [{}]         # per scope: C name -> host name
+
+    # -- RA80: calls and the order of evaluation
+    def region(self, f):
+        """A full expression, or one operand of && || ?: or a comma: its
+        calls run first, innermost first and left to right, each into a
+        temporary (gcc 2.x expands an expression's calls before the rest:
+        preexpand_calls, which does not look inside those operators). A
+        conditional operator whose operands call is sequenced by its own
+        operator; the region around it may not access guest memory outside
+        it, as the order of the two would be the host compiler's."""
+        code, t, pre, parts = self.split(f)
+        if not pre:
+            return code, t, bool(parts)
+        return "({ " + " ".join(pre) + f" {code}; }})", t, True
+
+    def split(self, f):
+        """f's code, type, its hoisted calls (statements) and its
+        conditional parts that call."""
+        saved = self.pre, self.parts
+        self.pre, self.parts = [], []
+        try:
+            code, t = f()
+            pre, parts = self.pre, self.parts
+        finally:
+            self.pre, self.parts = saved
+        if parts and len(ACCESS.findall(code)) > sum(len(ACCESS.findall(x)) for x in parts):
+            raise Refuse("a call in a conditional operator and a guest access around it")
+        return code, t, pre, parts
+
+    def stmt_expr(self, n):
+        """A full expression at statement level: (code, type, the
+        statements of its calls, to go before it)."""
+        code, t, pre, _ = self.split(lambda: self.rv(n))
+        return code, t, pre
+
+    def sub(self, n):
+        """An operand of a conditional operator or a comma: its own region."""
+        code, t, calls = self.region(lambda: self.rv(n))
+        return code, t, calls
+
+    def call(self, n):
+        if not isinstance(n.name, c_ast.ID) or self.lookup(n.name.name) is not None or \
+                n.name.name in self.u.globals:
+            raise Refuse("call through a pointer")
+        name = n.name.name
+        d = self.u.funcs.get(name)
+        if d is None:
+            raise Refuse(f"call to {name}: not declared")
+        if re.fullmatch(r"func_[0-9A-F]{8}", name):
+            cname = name
+        elif name in self.u.syms:
+            cname = f"func_{self.u.syms[name]:08X}"
+        else:
+            raise Refuse(f"call to {name}: no known address")
+        fd = d.type
+        rt = self.u.type_of(fd.type)
+        if not (rt.is_scalar or rt.kind == "void"):
+            raise Refuse("call returning a record")
+        if fd.args is None:
+            raise Refuse(f"call to {name}: no prototype")
+        pts = []
+        for pd in fd.args.params:
+            if isinstance(pd, c_ast.EllipsisParam):
+                raise Refuse("call to a variadic function")
+            pt = self.u.type_of(pd.type)
+            if pt.kind == "void" and isinstance(pd, c_ast.Typename):
+                continue
+            if pt.kind == "arr":
+                pt = ptr(pt.to)
+            if not pt.is_scalar:
+                raise Refuse("call with a record argument")
+            pts.append(pt)
+        args = n.args.exprs if n.args is not None else []
+        if len(args) != len(pts):
+            raise Refuse(f"call to {name}: {len(args)} arguments for {len(pts)}")
+        codes = []
+        for a, pt in zip(args, pts):
+            c, at = self.rv(a)
+            codes.append(self.conv(c, at, pt))
+        self.callees[cname] = f"extern {host(rt)} {cname}({', '.join(host(x) for x in pts) or 'void'});"
+        text = f"{cname}({', '.join(codes)})"
+        if self.pre is None:
+            raise Refuse("call outside an expression")       # pragma: no cover
+        if rt.kind == "void":
+            self.pre.append(f"{text};")
+            return "((void)0)", VOID
+        tmp = self.t("r")
+        self.used.add(tmp)
+        self.decls.append((host(rt), tmp))
+        self.pre.append(f"{tmp} = {text};")
+        return tmp, rt
+
+    def full(self, n):
+        """A full expression (statement level)."""
+        code, t, _ = self.region(lambda: self.rv(n))
+        return code, t
 
     # -- scopes
     def lookup(self, name):
@@ -362,6 +485,36 @@ class Fn:
             if name in s:
                 return s[name]
         return None
+
+    def hostname(self, name):
+        for s in reversed(self.hnames):
+            if name in s:
+                return s[name]
+        return name
+
+    def push(self):
+        self.scopes.append({})
+        self.hnames.append({})
+
+    def pop(self):
+        self.scopes.pop()
+        self.hnames.pop()
+
+    def declare(self, name, t):
+        """A local of the current scope; in a function that calls, a host
+        name unique in the function (resume_xform.py keeps every local at
+        the top: a nested one that shadows another is renamed)."""
+        h = name
+        if self.flat:
+            k = 1
+            while h in self.used:
+                h = f"{name}_{k}"
+                k += 1
+            self.used.add(h)
+            self.decls.append((host(t), h))
+        self.scopes[-1][name] = t
+        self.hnames[-1][name] = h
+        return h
 
     def t(self, prefix="t"):
         self.tmp += 1
@@ -392,7 +545,7 @@ class Fn:
         if isinstance(n, c_ast.ID):
             v = self.lookup(n.name)
             if v is not None:
-                return ("var", n.name, v)
+                return ("var", self.hostname(n.name), v)
             g = self.u.globals.get(n.name)
             if g is None:
                 raise Refuse(f"unknown name {n.name}")
@@ -490,9 +643,10 @@ class Fn:
         if isinstance(n, c_ast.Assignment):
             return self.assignment(n)
         if isinstance(n, c_ast.TernaryOp):
-            c, ct = self.rv(n.cond)
-            a, at = self.rv(n.iftrue)
-            b, bt = self.rv(n.iffalse)
+            c, ct, c1 = self.sub(n.cond)
+            a, at, c2 = self.sub(n.iftrue)
+            b, bt, c3 = self.sub(n.iffalse)
+            calls = c1 or c2 or c3
             if at.is_ptr or bt.is_ptr:
                 rt = at if at.is_ptr else bt
             elif at.kind == "void" and bt.kind == "void":
@@ -500,8 +654,12 @@ class Fn:
             else:
                 rt = arith(at, bt)
             if rt.kind == "void":
-                return f"({c} ? {a} : {b})", VOID
-            return f"({c} ? {self.conv(a, at, rt)} : {self.conv(b, bt, rt)})", rt
+                code = f"({c} ? {a} : {b})"
+            else:
+                code = f"({c} ? {self.conv(a, at, rt)} : {self.conv(b, bt, rt)})"
+            if calls:
+                self.parts.append(code)
+            return code, rt
         if isinstance(n, c_ast.Cast):
             to = self.u.type_of(n.to_type)
             code, frm = self.rv(n.expr)
@@ -511,10 +669,13 @@ class Fn:
                 raise Refuse("cast to a record")
             return f"({self.conv(code, frm, to)})", to
         if isinstance(n, c_ast.ExprList):
-            parts = [self.rv(e) for e in n.exprs]
-            return "(" + ", ".join(p[0] for p in parts) + ")", parts[-1][1]
+            parts = [self.sub(e) for e in n.exprs]
+            code = "(" + ", ".join(p[0] for p in parts) + ")"
+            if any(p[2] for p in parts):
+                self.parts.append(code)
+            return code, parts[-1][1]
         if isinstance(n, c_ast.FuncCall):
-            raise Refuse("call (phase 1 takes leaves only)")
+            return self.call(n)
         raise Refuse(f"expression {type(n).__name__}")
 
     def unary(self, n):
@@ -574,10 +735,15 @@ class Fn:
 
     def binary(self, n):
         op = n.op
+        if op in ("&&", "||"):
+            a, _, ca = self.sub(n.left)
+            b, _, cb = self.sub(n.right)
+            code = f"({a} {op} {b})"
+            if ca or cb:
+                self.parts.append(code)
+            return code, INT
         a, at = self.rv(n.left)
         b, bt = self.rv(n.right)
-        if op in ("&&", "||"):
-            return f"({a} {op} {b})", INT
         if op in ("==", "!=", "<", ">", "<=", ">="):
             if at.is_ptr or bt.is_ptr:
                 return f"((psx_u32)({a}) {op} (psx_u32)({b}))", INT
@@ -659,48 +825,65 @@ class Fn:
         if s is None or isinstance(s, c_ast.EmptyStatement):
             return [p + ";"]
         if isinstance(s, c_ast.Compound):
-            self.scopes.append({})
+            self.push()
             out = [p + "{"]
             for it in s.block_items or []:
                 out += self.stmt(it, ind + 1)
             out.append(p + "}")
-            self.scopes.pop()
+            self.pop()
             return out
         if isinstance(s, c_ast.Decl):
             return self.local(s, p)
         if isinstance(s, c_ast.If):
-            c, _ = self.rv(s.cond)
-            out = [p + f"if ({c})"] + self.block(s.iftrue, ind)
+            c, _, pre = self.stmt_expr(s.cond)
+            out = [p + x for x in pre] + [p + f"if ({c})"] + self.block(s.iftrue, ind)
             if s.iffalse is not None:
                 out += [p + "else"] + self.block(s.iffalse, ind)
             return out
         if isinstance(s, c_ast.While):
-            c, _ = self.rv(s.cond)
+            c, _ = self.full(s.cond)
             return [p + f"while ({c})"] + self.block(s.stmt, ind)
         if isinstance(s, c_ast.DoWhile):
             body = self.block(s.stmt, ind)
-            c, _ = self.rv(s.cond)
+            c, _ = self.full(s.cond)
             return [p + "do"] + body + [p + f"while ({c});"]
         if isinstance(s, c_ast.For):
-            self.scopes.append({})
-            pre = []
-            if isinstance(s.init, c_ast.DeclList):
+            self.push()
+            pre, before = [], []
+            if isinstance(s.init, c_ast.DeclList) and self.flat:
+                # RA80: the locals at the top; their initializers the first clause
+                inits = []
+                for d in s.init.decls:
+                    t = self.u.type_of(d.type)
+                    if not t.is_scalar or isinstance(d.init, c_ast.InitList):
+                        raise Refuse("local array or record")
+                    h = self.declare(d.name, t)
+                    if d.init is not None:
+                        v, vt, bp = self.stmt_expr(d.init)
+                        if bp and (inits or len(s.init.decls) > 1):
+                            raise Refuse("a call in one of several declarations of a for")
+                        before += bp
+                        inits.append(f"({h} = {self.conv(v, vt, t)})")
+                init = ", ".join(inits)
+            elif isinstance(s.init, c_ast.DeclList):
                 for d in s.init.decls:
                     pre += self.local(d, p + "    ")
                 init = ""
+            elif s.init is not None:
+                init, _, before = self.stmt_expr(s.init)
             else:
-                init = self.rv(s.init)[0] if s.init is not None else ""
-            c = self.rv(s.cond)[0] if s.cond is not None else ""
-            nx = self.rv(s.next)[0] if s.next is not None else ""
+                init = ""
+            c = self.full(s.cond)[0] if s.cond is not None else ""
+            nx = self.full(s.next)[0] if s.next is not None else ""
             body = self.block(s.stmt, ind + (1 if pre else 0))
-            self.scopes.pop()
+            self.pop()
             loop = [("    " * (ind + (1 if pre else 0))) + f"for ({init}; {c}; {nx})"] + body
-            return ([p + "{"] + pre + loop + [p + "}"]) if pre else loop
+            return [p + x for x in before] + (([p + "{"] + pre + loop + [p + "}"]) if pre else loop)
         if isinstance(s, c_ast.Switch):
-            c, ct = self.rv(s.cond)
+            c, ct, pre = self.stmt_expr(s.cond)
             if not ct.is_int:
                 raise Refuse("switch on a non-integer")
-            return [p + f"switch (({host(promote(ct))})({c}))"] + self.block(s.stmt, ind)
+            return [p + x for x in pre] + [p + f"switch (({host(promote(ct))})({c}))"] + self.block(s.stmt, ind)
         if isinstance(s, c_ast.Case):
             out = [p + f"case {self.u.const(s.expr)}:"]
             for it in s.stmts or []:
@@ -722,15 +905,19 @@ class Fn:
         if isinstance(s, c_ast.Return):
             if s.expr is None:
                 return [p + "return;"]
-            v, vt = self.rv(s.expr)
+            v, vt, pre = self.stmt_expr(s.expr)
+            pre = [p + x for x in pre]
             if self.ret.kind == "void":
-                return [p + f"{v};", p + "return;"]
-            return [p + f"return {self.conv(v, vt, self.ret)};"]
+                return pre + ([p + f"{v};"] if v != "((void)0)" else []) + [p + "return;"]
+            return pre + [p + f"return {self.conv(v, vt, self.ret)};"]
         if isinstance(s, c_ast.Pragma):
             return []
         # an expression statement
-        v, _ = self.rv(s)
-        return [p + f"{v};"]
+        v, _, pre = self.stmt_expr(s)
+        out = [p + x for x in pre]
+        if not pre or not (v == "((void)0)" or re.fullmatch(r"_rp_r\d+", v)):
+            out.append(p + f"{v};")
+        return out
 
     def block(self, s, ind):
         if isinstance(s, c_ast.Compound):
@@ -745,12 +932,18 @@ class Fn:
         t = self.u.type_of(d.type)
         if not t.is_scalar:
             raise Refuse("local array or record")
-        self.scopes[-1][d.name] = t
-        if d.init is None:
-            return [p + f"{host(t)} {d.name};"]
+        h = self.declare(d.name, t)
         if isinstance(d.init, c_ast.InitList):
             raise Refuse("initializer list")
-        v, vt = self.rv(d.init)
+        if self.flat:
+            # RA80: declared at the top; the initializer an assignment here
+            if d.init is None:
+                return []
+            v, vt, pre = self.stmt_expr(d.init)
+            return [p + x for x in pre] + [p + f"{h} = {self.conv(v, vt, t)};"]
+        if d.init is None:
+            return [p + f"{host(t)} {d.name};"]
+        v, vt = self.full(d.init)
         return [p + f"{host(t)} {d.name} = {self.conv(v, vt, t)};"]
 
     def run(self):
@@ -772,8 +965,13 @@ class Fn:
             if not pt.is_scalar:
                 raise Refuse("record parameter")
             self.scopes[0][pdecl.name] = pt
+            self.hnames[0][pdecl.name] = pdecl.name
+            self.used.add(pdecl.name)
             params.append(f"{host(pt)} {pdecl.name}")
+        self.flat = any(isinstance(x, c_ast.FuncCall) for x in walk(self.fdef.body))
         body = self.stmt(self.fdef.body, 0)
+        if self.decls:
+            body = body[:1] + [f"    {t} {n};" for t, n in self.decls] + body[1:]
         rh = host(self.ret)
         name = self.fdef.decl.name
         return [f"{rh} {name}({', '.join(params) or 'void'})"] + body
@@ -800,13 +998,17 @@ def translate(path: Path):
     if others:
         return None, "other functions defined in the file: " + ", ".join(sorted(others))
     try:
-        lines = Fn(u, u.defs[name], addr).run()
+        fn = Fn(u, u.defs[name], addr)
+        lines = fn.run()
     except Refuse as e:
         return None, str(e)
+    # RA80: the callees, pointers as guest addresses (thunk_gen.py reads
+    # these declarations; its thunks take the words as they are)
+    protos = [fn.callees[k] for k in sorted(fn.callees) if k != name]
     rel = path.relative_to(DECOMP.parent).as_posix() if DECOMP.parent in path.parents else path.name
     head = [f"/* {name}: generated by c_port.py (RA79) from {rel}; not a decomp artifact, not",
             " * committed: every guest access through psx_mem.h (site = the function's address). */",
-            "#ifdef NON_MATCHING", '#include "psx_mem.h"', ""]
+            "#ifdef NON_MATCHING", '#include "psx_mem.h"', ""] + protos + ([""] if protos else [])
     return "\n".join(head + lines + ["#endif /* NON_MATCHING */", ""]), None
 
 

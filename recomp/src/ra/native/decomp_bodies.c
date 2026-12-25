@@ -96,9 +96,11 @@ static RaDCtx *s_ctx;      /* the innermost running body */
 /* RA39: a guest call that never came back. Under the framework's HLE thread
  * scheduler a guest thread switch saves the thread in its TCB and long-jumps
  * to the scheduler loop, dropping every host frame (a port's included); the
- * thread later resumes in the original function's code. thunk_gen.py makes a
- * call whose callee can switch threads a resume point (RA43, below) or
- * rejects the body; this catches a miss: the framework counts its scheduler
+ * thread later resumes in the original function's code. thunk_gen.py makes
+ * every call of a body a resume point (RA43, below; RA81: also where the
+ * callee itself never switches, since an interrupt handler can ask for a
+ * switch and the framework makes it at the next interrupt poll, inside any
+ * callee) or rejects the body; this catches a miss: the framework counts its scheduler
  * escapes, and one taken while a body's ordinary guest call was open means
  * that call was dropped. Every escape drops every host frame, so the body
  * contexts and the journal are reset whenever the count moved; a dropped
@@ -108,6 +110,15 @@ static int s_open_calls;              /* bodies' ordinary guest calls in flight 
 static int s_open_resumable;          /* RA43: calls at resume points in flight */
 static uint64_t s_seen_seq;           /* the escape count the body state belongs to */
 static uint32_t s_open_target, s_open_ra;
+static uint32_t s_drop_target, s_drop_ra;   /* RA80: the first dropped call, for the report */
+/* RA80: the framework's scheduler escape ring (traps.c; its entry layout is
+ * mirrored here) gives the escape that dropped it. */
+typedef struct {
+    uint32_t seq, frame, reason, current_tcb, target_tcb, resume_pc, pc, ra, sp;
+} RaEscapeEntry;
+extern RaEscapeEntry g_sched_escape_ring[256];
+static RaEscapeEntry s_drop_escape;
+static uint64_t s_open_seq;          /* the escape count when the outermost open call began */
 static unsigned long s_dropped, s_suspended;
 
 static void escape_check(void)
@@ -115,10 +126,15 @@ static void escape_check(void)
     if (g_sched_escape_seq == s_seen_seq) return;
     s_seen_seq = g_sched_escape_seq;
     if (s_open_calls) {
-        if (!s_dropped)
+        if (!s_dropped) {
+            s_drop_target = s_open_target;
+            s_drop_ra = s_open_ra;
+            /* the first escape after the call began: the one that dropped it */
+            s_drop_escape = g_sched_escape_ring[s_open_seq & 255u];
             ra_log("decomp ports: the guest call to 0x%08X (return 0x%08X) never came back to its port "
                    "(a guest thread switch dropped the port's frame); the game state is not the original's "
                    "from here", (unsigned)s_open_target, (unsigned)s_open_ra);
+        }
         s_dropped++;
     } else if (s_open_resumable) {
         s_suspended++;           /* RA43: the resume override takes it from the call site */
@@ -136,6 +152,24 @@ unsigned long ra_dbody_dropped_calls(void)
     return s_dropped;
 }
 
+/* RA80: the first dropped call's callee and return address (the game's log
+ * is not kept by the scripted runs; the report is). */
+void ra_dbody_dropped_first(uint32_t *target, uint32_t *ra)
+{
+    *target = s_drop_target;
+    *ra = s_drop_ra;
+}
+
+void ra_dbody_write_drop_escape(FILE *f)
+{
+    const RaEscapeEntry *e = &s_drop_escape;
+    fprintf(f, " \"dropped_escape\": {\"seq\": %u, \"frame\": %u, \"reason\": %u, \"current_tcb\": \"0x%08X\","
+            " \"target_tcb\": \"0x%08X\", \"resume_pc\": \"0x%08X\", \"pc\": \"0x%08X\", \"ra\": \"0x%08X\","
+            " \"sp\": \"0x%08X\"},\n", (unsigned)e->seq, (unsigned)e->frame, (unsigned)e->reason,
+            (unsigned)e->current_tcb, (unsigned)e->target_tcb, (unsigned)e->resume_pc, (unsigned)e->pc,
+            (unsigned)e->ra, (unsigned)e->sp);
+}
+
 void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32_t frame)
 {
     escape_check();
@@ -146,6 +180,7 @@ void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32
     c->prev = s_ctx;
     c->ra = cpu->gpr[31];
     c->rec = (body && body->resumable) ? c->sp - frame + body->rec_off : 0u;
+    c->val = (body && body->resumable) ? c->sp - frame + body->val_off : 0u;
     c->force = NULL;
     s_ctx = c;
     cpu->gpr[29] = c->sp - frame;
@@ -215,6 +250,7 @@ uint32_t ra_dbody_call(int site)
     if (!s_open_calls++) {
         s_open_target = s->target;
         s_open_ra = s->ra;
+        s_open_seq = g_sched_escape_seq;
     }
     const uint32_t r = ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
     if (s_open_calls) s_open_calls--;
@@ -295,7 +331,7 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
 }
 
 /* ---------------------------------------------------------------------------
- * RA43: resume points. A call whose callee can switch threads keeps what the
+ * RA43: resume points. A call (RA81: every one) keeps what the
  * body needs after it in a record in the original's frame (guest RAM):
  *
  *   rec + 0   tag: RA_RESUME_TAG ^ rec ^ the site's return address
@@ -303,7 +339,8 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
  *             label number; RA67: the override finds it by trying each of
  *             the body's points, so it needs no word of its own)
  *   rec + 4   the entry $ra
- *   rec + 8   the body's parameters and locals, one word each
+ *   rec + 8   the body's parameters and locals, one word each (RA81: or at
+ *             val_off, below the tag, where the frame has no room here)
  *
  * rec is the lowered $sp plus the body's rec_off (thunk_gen.py places it;
  * the frame bytes the original uses, and the argument home area above the
@@ -315,7 +352,9 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
  * override there (ra_dbody_resume) finds a matching tag and runs the body
  * again from the record: its first block reloads the variables and jumps to
  * the label after the call. Without a matching tag the override declines:
- * the original's own code is returning there. Nothing of the body lives on
+ * the original's own code is returning there, with whatever it saved in
+ * those bytes. (RA81: so the tag needs its whole word. A shorter check, one
+ * word for tag, point and $ra, took a saved heap pointer for a record.) Nothing of the body lives on
  * a host stack across the switch, and a save state holds the record.
  *
  * RA_RESUME_FORCE=N (test): every Nth such call that came back is treated
@@ -333,8 +372,9 @@ void psx_frame_release(psx_u32_t site, psx_u32_t addr)
 #define RA_RESUME_MIX 0x9E3779B1u        /* RA67: spreads the point over the word */
 #define RA_RESUME_HDR 8u                 /* RA67: tag and entry $ra */
 /* RA65: resume sites with statistics and an override; thunk_gen.py refuses a
- * list longer than this (a site past it would get no override). */
-#define RA_RESUME_MAX 256u
+ * list longer than this (a site past it would get no override). RA81: every
+ * call of a body is a resume point, 919 of them. */
+#define RA_RESUME_MAX 2048u
 
 typedef struct RaRStat { uint64_t calls, forced, resumed_forced, resumed, declined; } RaRStat;
 static RaRStat s_rstat[RA_RESUME_MAX];
@@ -355,7 +395,7 @@ void ra_dbody_rsave(unsigned int point, const unsigned int *vals, unsigned int n
     RaDCtx *c = s_ctx;
     c->rpoint = point;
     ra_sw(c->rec + 4u, c->ra);
-    for (unsigned int i = 0; i < n; i++) ra_sw(c->rec + RA_RESUME_HDR + 4u * i, vals[i]);
+    for (unsigned int i = 0; i < n; i++) ra_sw(c->val + 4u * i, vals[i]);
 }
 
 uint32_t ra_dbody_rcall(int site)
@@ -388,7 +428,7 @@ unsigned int ra_dbody_resume_point(void)
 
 unsigned int ra_dbody_rvar(unsigned int i)
 {
-    return ra_lw(s_ctx->rec + RA_RESUME_HDR + 4u * i);
+    return ra_lw(s_ctx->val + 4u * i);
 }
 
 unsigned int ra_dbody_resume_v0(void)
@@ -418,10 +458,12 @@ int ra_dbody_resume(struct CPUState *cpu, unsigned index)
     const uint32_t rec = cpu->gpr[29] + r->rec_off;
     RaRStat *st = &s_rstat[index < RA_RESUME_MAX ? index : RA_RESUME_MAX - 1u];
     unsigned point = 0u;
+    uint32_t entry_ra = 0u;
     if (ra_span_ok(rec, RA_RESUME_HDR, 4u)) {
         const uint32_t t = ra_lw(rec) ^ RA_RESUME_TAG ^ rec ^ r->ra;
         for (unsigned p = 1u; p <= r->points && !point; p++)
             if (t == RA_RESUME_MIX * p) point = p;
+        entry_ra = ra_lw(rec + 4u);
     }
     if (!point) {
         st->declined++;
@@ -438,7 +480,7 @@ int ra_dbody_resume(struct CPUState *cpu, unsigned index)
     }
     s_resume_point = point;
     s_resume_v0 = cpu->gpr[2];
-    return r->resume(cpu, r->site, ra_lw(rec + 4u));
+    return r->resume(cpu, r->site, entry_ra);
 #else
     (void)cpu;
     (void)index;

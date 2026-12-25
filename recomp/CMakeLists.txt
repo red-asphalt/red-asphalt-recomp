@@ -139,6 +139,7 @@ if(RA_DECOMP_BODIES)
             DEPENDS "${_ra_r_src}"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_lower.py"
                     "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
             COMMENT "thunk_gen.py transform ${_ra_r_file} (RA43 resume points, RA48 call tags)"
             VERBATIM)
@@ -189,6 +190,25 @@ if(RA_DECOMP_BODIES)
             endif()
         endforeach()
         if(_ra_m_ok)
+            # RA80: a matched body with resume points or C call tags is
+            # compiled from its translation, transformed at build time
+            foreach(_ra_r ${RA_DECOMP_MATCHED_RESUME})
+                string(REPLACE "|" ";" _ra_r "${_ra_r}")
+                list(GET _ra_r 0 _ra_r_file)
+                list(GET _ra_r 1 _ra_r_tag)
+                add_custom_command(
+                    OUTPUT "${RA_RESUME_DIR}/${_ra_r_tag}.c"
+                    COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}"
+                            "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
+                            transform "${RA_MATCHED_DIR}/${_ra_r_file}" "${RA_RESUME_DIR}/${_ra_r_tag}.c"
+                    DEPENDS "${RA_MATCHED_DIR}/${_ra_r_file}"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_lower.py"
+                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
+                    COMMENT "thunk_gen.py transform ${_ra_r_file} (RA80, matched)"
+                    VERBATIM)
+            endforeach()
             set_source_files_properties(${RA_DECOMP_MATCHED_SRCS} PROPERTIES
                 INCLUDE_DIRECTORIES "${RA_DECOMP_ROOT}/decomp/include_port"
                 COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv;-w>")
