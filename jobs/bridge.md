@@ -3486,6 +3486,73 @@ the 321 bodies 12 had no resume: the 10 in RA80's open item, and main
 - The hand-written ports and wrappers that call guest code still have no
   resume record.
 
+## RA82 - The decomp's new bodies (RA81 follow-up)
+
+Status: Review (2026-12-27).
+
+The decomp added modeled-memory bodies on 2026-12-23 to 2026-12-25. Ten
+of them can be wired, are run by the check routes and had no port yet.
+
+### Change
+
+`decomp_calls.toml`: ten `[[body]]` entries, opt-in, with credits from
+the checks (`self_avg`, sum 1,380). 502 bodies are wired, 950 resume
+sites; the existing 492 bodies' code differs only in the resume table's
+numbering.
+
+| Function | What it does | Credit |
+| --- | --- | --- |
+| main `0x80017154` | frees the heap blocks and the sound bank of the race and menu set-up (left out in RA65) | 102 |
+| main `0x80019030` | draws one character of a text | 319 |
+| main `0x800334F4` | SDK: semi-transparency bit of a packet | 9 |
+| main `0x8003D1A0` | SDK soft float: float to int | 32 |
+| main `0x8003D420` | SDK soft float: int to float | 66 |
+| main `0x8003D94C` | SDK soft float: multiply | 94 |
+| main `0x80045378` | SDK: compacts the sound memory table | 300 |
+| main `0x80045680` | SDK: frees a sound memory block | 41 |
+| race `0x80061644` | race function, 1,076 bytes, six calls | 364 |
+| race `0x800844A8` | moves an item node to the free list | 53 |
+
+Not wired: main `0x8001A394`, race `0x8006F100` and `0x8007DAF4` (no
+route runs them), and the files `thunk_gen.py` refuses.
+
+The decomp withdrew eight of its own entries on 2026-12-25, among them
+bodies accepted here (race `0x80071280`). The fault is in its test stubs;
+the body text is unchanged, so the pins and the checks here stand.
+
+### Checks
+
+"15 routes" and "six" as in RA81.
+
+| Run | Result |
+| --- | --- |
+| every call checked, two passes over the six routes (the second for main `0x8003D420`, which in the first ran only inside other checks) | all finished, DEMO0..2 in their digests; 649,033 calls, all matched, none abandoned |
+| fault control: DEMO0, race, menus, the same two sets | caught every checked call (116,354 and 252,126) |
+| everything on (515 ports, the ten named), no checks, 15 routes | all finished, digests kept; all ten reached, 991,906,102 calls; 676,621 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 327,379,930 forced resumes, all came back, and 683,526 real ones |
+| defaults only, six routes | all finished, digests kept; 0 declined, 0 dropped |
+
+A first round of the 15 routes does not count for the ten: it ran with
+`RA_NATIVE=all,Matched*`, and `all` leaves opt-in bodies off that are not
+named. The repeat checks in the report that all ten are on.
+
+Of the ten bodies' 31 resume points 26 came back in the forced runs. Not
+reached: three in race `0x800844A8` (its six others came back), and the
+only one of main `0x8003D1A0` and of `0x8003D94C`.
+
+### Open
+
+- Rule 4 is not met for main `0x8003D1A0` and `0x8003D94C`: their one
+  call reports a numeric overflow, which no route produces. Proposed to
+  stay opt-in, as the 10 bodies of RA80. Proposed for acceptance: the
+  other eight.
+- In the first round (the ten off), one of 19,194,628 forced resumes of
+  menus `0x80073020` (RA80, a wait loop) in ending2 did not come back:
+  not declined, no dropped call, the route finished. Not explained. The
+  game may have quit, or left the loop's thread, between the forced
+  return and the resume. The repeat of the route and ten short runs that
+  quit in that loop (52,071,869 forced resumes) had no such case.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

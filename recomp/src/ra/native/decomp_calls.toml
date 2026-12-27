@@ -756,6 +756,63 @@ name = "DecompMain8003AD90"
 credit = 219
 accepted = "9058803AAF5C8D27"
 
+# ---- RA82: the decomp's bodies of 2026-12-23 to 2026-12-25 --------------------
+# Main 0x80017154 (left out in RA65, withdrawn then; restored with followed
+# models), the text glyph emitter main 0x80019030 with its soft-float and
+# SDK callees, the sound memory table's free and compaction, and two race
+# bodies. All checked, credits from those checks; opt-in until accepted.
+# 0x8003D1A0 and 0x8003D94C: no route reaches their one call (overflow).
+
+[[body]]
+file = "main/main_80017154.c"
+name = "DecompMain80017154"
+credit = 102
+
+[[body]]
+file = "main/main_80019030.c"
+name = "DecompMain80019030"
+credit = 319
+
+[[body]]
+file = "models/main_800334F4.c"
+name = "DecompMain800334F4"
+credit = 9
+
+[[body]]
+file = "models/main_8003D1A0.c"
+name = "DecompMain8003D1A0"
+credit = 32
+
+[[body]]
+file = "models/main_8003D420.c"
+name = "DecompMain8003D420"
+credit = 66
+
+[[body]]
+file = "models/main_8003D94C.c"
+name = "DecompMain8003D94C"
+credit = 94
+
+[[body]]
+file = "models/main_80045378.c"
+name = "DecompMain80045378"
+credit = 300
+
+[[body]]
+file = "models/main_80045680.c"
+name = "DecompMain80045680"
+credit = 41
+
+[[body]]
+file = "race/race_80061644.c"
+name = "DecompRace80061644"
+credit = 364
+
+[[body]]
+file = "models/race_800844A8.c"
+name = "DecompRace800844A8"
+credit = 53
+
 # ---- RA79: matched decomp C (decomp/src/), translated by c_port.py ----------
 # Leaves (no call) that the coverage runs reach and no port replaces yet.
 # file under decomp/src/; the pin is the translation's. All checked (every
