@@ -3488,7 +3488,7 @@ the 321 bodies 12 had no resume: the 10 in RA80's open item, and main
 
 ## RA82 - The decomp's new bodies (RA81 follow-up)
 
-Status: Review (2026-12-27).
+Status: Done (2026-12-27). User accepted.
 
 The decomp added modeled-memory bodies on 2026-12-23 to 2026-12-25. Ten
 of them can be wired, are run by the check routes and had no port yet.
@@ -3543,15 +3543,32 @@ only one of main `0x8003D1A0` and of `0x8003D94C`.
 ### Open
 
 - Rule 4 is not met for main `0x8003D1A0` and `0x8003D94C`: their one
-  call reports a numeric overflow, which no route produces. Proposed to
-  stay opt-in, as the 10 bodies of RA80. Proposed for acceptance: the
-  other eight.
+  call reports a numeric overflow, which no route produces. They stay
+  opt-in, as the 10 bodies of RA80.
 - In the first round (the ten off), one of 19,194,628 forced resumes of
   menus `0x80073020` (RA80, a wait loop) in ending2 did not come back:
   not declined, no dropped call, the route finished. Not explained. The
   game may have quit, or left the loop's thread, between the forced
   return and the resume. The repeat of the route and ten short runs that
   quit in that loop (52,071,869 forced resumes) had no such case.
+- The decomp withdrew 22 more entries on 2026-12-27 (its R252), among
+  them main `0x80017154` and race `0x80061644`, accepted here, and
+  several accepted earlier. The ground is again its test stubs (reads and
+  critical sections they leave out, or effects not proved); for most it
+  is a ruling on the proof, not the finding of a defect. The body text is unchanged, and the
+  thunks here call the guest's own functions, not those stubs. If a
+  restored body changes, its pin turns it off until it is checked again.
+
+### Accepted (2026-12-27)
+
+Eight of the ten pinned with `thunk_gen.py accept`, main `0x8003D1A0` and
+`0x8003D94C` not. On by default in Modernized: 495 decomp bodies, 502
+ports with the hand-written ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| 15 routes | DEMO0..2 in their recorded digests; all finished; all eight reached, 1,000,378,260 calls; 675,699 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 325,914,608 forced resumes, all came back, and 680,760 real ones |
 
 ## RA14 - Impure port validation
 
