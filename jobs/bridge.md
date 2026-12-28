@@ -3572,7 +3572,7 @@ ports with the hand-written ones.
 
 ## RA83 - Thread switches in hand-written ports and options (RA81 follow-up)
 
-Status: Review (2026-12-28).
+Status: Done (2026-12-28). User accepted.
 
 A guest thread switch drops every host frame, and an interrupt can ask for
 one inside any guest call (RA81). The decomp bodies resume from their
