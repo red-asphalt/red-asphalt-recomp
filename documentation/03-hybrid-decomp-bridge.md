@@ -384,16 +384,69 @@ took:
 - A callee that stores into its own stack arguments moves the record above
   those, where it refused the body before.
 
-The hand-written ports and wrappers that call guest code have no record
-and keep the exposure; a miss is counted as `dropped_guest_calls`, and the
-report names the first one (`dropped_first`, and in `dropped_escape` the
-switch that dropped it; the framework counts the interrupt path's switches
-too).
+A body's call that is dropped all the same is counted as
+`dropped_guest_calls`, and the report names the first one
+(`dropped_first`, and in `dropped_escape` the switch that dropped it; the
+framework counts the interrupt path's switches too).
+
+#### Host frames and thread switches
+
+The hand-written ports and wrappers have no record. Since RA83 they
+survive a switch in two other ways (`guest_returns.c`, `guest_returns.h`):
+
+- A hand-written port with calls (`race_calls.c`) keeps the original's
+  state at each call: it saves the registers the original saves, in the
+  original's frame slots, and holds the original's `$s` registers. A
+  switched thread returns to the call site in the original's own code,
+  which finishes the function; nothing has to be resumed. The port calls
+  through `ra_call_exact()`, and a check run compares `$s0`-`$s8`, `$gp`
+  and the whole frame with the original's at every call.
+- A wrapper that does work after the original (draw distance, the camera
+  options, catch-up off, quick restart) splits it off as a function of a
+  few saved values and calls `ra_wrap_original()`. When a switch drops the
+  wrapper, an override at the caller's return address runs that work and
+  lets the caller go on. A wrapper with nothing after the original needs
+  none of this.
+
+`native/guest_returns.def` lists the return addresses: each
+`ra_call_exact()` site, and every caller of a wrapped function.
+`test_guards.py` compares them with the decomp's listings. Where a body's
+resume override already sits at such an address, it runs the wrapper's
+work first.
+
+`RA_SWITCH_FORCE=N` asks the framework for a deferred switch of the
+running thread to itself in every Nth such call. It happens at the next
+interrupt poll inside the callee, as in play, so it drops every host frame
+there, a calling body's included. The report's `guest_returns` gives, per
+call site and wrapper, `calls`, `back` (dropped and finished at the return
+address) and `lost` (called again while still open). With N=1 a call whose
+callee does not poll hands its switch to the next one; other values of N
+reach the sites behind it.
+
+What a dropped wrapper still has to do is host state: a save state taken
+in the part of a frame between the drop and the return does not hold it.
 
 The same escape used to leave the function-override layer's active marker
 set (its restore runs after the override returns, which a long jump
 skips), and save states waited for it forever. The framework patch clears
 the markers when the scheduler loop lands (RA43).
+
+#### Options and ports of one function
+
+One address holds one override. An option that wraps a guest function
+(quick restart, the camera options, catch-up off, the car display fix, draw
+distance) registers it with `ra_option_wrap()` before the ports
+(`ra_main.c`), and its wrapper ends with `ra_option_original()` (or
+`ra_wrap_original()`), which runs the function's port when one is on, else
+the original. A check that is recording the wrapper's caller records the
+call without the option, so it compares the original. The report's
+`options` lists each one with `registered`, the port it runs and its calls.
+
+Before RA83 only catch-up registered first. Ports accepted since then took
+the address and the option was refused, with only a log line: camera
+distance and field of view (RA79, race `0x8006F1B8`, `0x8006F198`) and
+quick restart (RA80, race `0x8006B094`) did nothing. `test_guards.py`
+checks the order and `menu_tour.py --route restart` uses the options.
 
 Bodies to wire are listed in `src/ra/native/decomp_calls.toml` (file, port
 name, credit). `thunk_gen.py write` generates `decomp_calls.gen.c` (site
@@ -494,8 +547,8 @@ line, until it is checked and accepted again (`thunk_gen.py check` names it
 too). All 20 are accepted, and since RA41 the four RA13 leaf bodies too
 (`[[leaf]]` entries in the same toml). A build without the checkout has
 none of them.
-An option that wraps the same function keeps it: with catch-up off (RA29)
-the option is registered before the ports and DecompAiPace is left off.
+An option that wraps the same function runs the body inside its wrapper
+(RA83, below).
 Not covered yet: a body where two sites of one callee can follow the same
 call (for example `race_8007DAF4.c`, six calls of one function with a
 condition between), which needs the C call's identity, not just the order.

@@ -45,6 +45,7 @@ set(RA_TITLE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native_registry.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/diffcheck.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/callrec.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/guest_returns.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/guest_mem.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/presentation.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/camera.c"

@@ -100,6 +100,7 @@ typedef struct {
                                             the previous call (or S): in s_pool */
     uint32_t delta_off, delta_len;       /* in s_pool: runs of {u32 off, u32 len, bytes} */
     uint32_t dma_off, dma_len;           /* RA52: DMA writes in the stretch before the call */
+    uint32_t saved[10];                  /* RA83: $s0-$s7, $gp, $s8 at the call */
     uint32_t gpr[32], hi, lo;
     uint32_t gte_data[32], gte_ctrl[32];
     uint32_t cycles;
@@ -110,6 +111,10 @@ typedef struct {
 
 enum { MODE_OFF, MODE_RECORD, MODE_REPLAY };
 
+/* RA83: the callee-saved registers, for a call that keeps the original's
+ * (guest_returns.h ra_call_exact). */
+static const int k_callee_saved[10] = { 16, 17, 18, 19, 20, 21, 22, 23, 28, 30 };
+
 static int      s_mode;
 static int      s_depth;                  /* RECORD: nested callee depth */
 static int      s_ncalls, s_next, s_overflow;
@@ -119,6 +124,7 @@ static uint32_t s_pool_used;
 static uint32_t s_dead_lo, s_dead_hi;     /* REPLAY: the port's dead frame, guest addresses */
 static Span     s_pending[RA_CALLREC_MAX_SPANS];
 static int      s_npending;
+static int      s_pending_regs;           /* RA83: ra_call_saved_regs before the next call */
 static int      s_fault;
 /* RA42: interrupts are held off (SR IEc clear) while the original's own
  * code runs during RECORD; s_ie is the game's own IEc meanwhile. A callee
@@ -360,6 +366,7 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
     r->site_ra = cpu->gpr[31];
     for (int i = 0; i < 4; i++) r->a[i] = cpu->gpr[4 + i];
     r->sp = cpu->gpr[29];
+    for (int i = 0; i < 10; i++) r->saved[i] = cpu->gpr[k_callee_saved[i]];
     r->dma_off = s_pool_used;
     put_dma(&s_dma_seg, s_cur, g_psx_ram);
     r->dma_len = s_pool_used - r->dma_off;
@@ -474,6 +481,11 @@ void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len)
         s_pending[s_npending++] = (Span){ addr, len };
 }
 
+void ra_call_saved_regs(void)
+{
+    if (s_mode == MODE_REPLAY) s_pending_regs = 1;
+}
+
 static void fail(int k, const char *what, uint32_t addr)
 {
     if (s_fail_call >= 0) return;
@@ -528,6 +540,7 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
     if (k >= s_ncalls) {
         fail(k, "extra call", target);
         s_npending = 0;
+        s_pending_regs = 0;
         return cpu->gpr[2];
     }
     const CallRec *r = &s_rec[k];
@@ -539,6 +552,17 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
              ((cmp_mask & 4u) && r->a[2] != cpu->gpr[6]) || ((cmp_mask & 8u) && r->a[3] != cpu->gpr[7]))
         fail(k, "call arguments", target);
     else if (r->sp != cpu->gpr[29]) fail(k, "call $sp", cpu->gpr[29]);
+    if (s_pending_regs) {
+        /* Negative controls: a wrong $s0, a wrong byte in the frame's last
+           word (a saved register). */
+        if (s_fault == 4) cpu->gpr[16] ^= 4u;
+        if (s_fault == 5 && s_npending)
+            g_psx_ram[(s_pending[0].addr + s_pending[0].len - 4u) & (RA_RAM_SIZE - 1u)] ^= 4u;
+        for (int i = 0; i < 10; i++)
+            if (r->saved[i] != cpu->gpr[k_callee_saved[i]])
+                fail(k, "saved register at call", (uint32_t)k_callee_saved[i]);
+        s_pending_regs = 0;
+    }
     /* RA52: device writes of the stretch before this call (s_cur is the
        original's RAM at its start). */
     apply_dma(r->dma_off, r->dma_len, s_cur);
@@ -689,6 +713,7 @@ static void finish(struct CPUState *cpu)
     memcpy(s_cur, s_ram_s, RA_RAM_SIZE);
     s_next = 0;
     s_npending = 0;
+    s_pending_regs = 0;
     s_fail_call = -1;
     s_fail_what = NULL;
     s_dma_applied = 0;

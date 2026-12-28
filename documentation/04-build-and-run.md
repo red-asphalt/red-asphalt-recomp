@@ -100,7 +100,7 @@ framework pin.
   [--vanilla] [--race-secs S]`. It boots, buys a car, picks a driver,
   races L.A. Track 1 and prints the frame rate and the native-port report.
   Its waits are in guest frames, so the route does not depend on host speed.
-- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|ending2|arena|cards|pause|equip]`
+- Menu tour (RA35): `menu_tour.py [--vanilla] [--route menus|ending|ending2|arena|cards|pause|restart|equip|codes]`
   drives the menu screens headless with a scratch memory-card directory
   (never the player's cards): the card screen, the hidden TOTAL CHAOS
   screen and its race, controller configuration, the career menus, a TRIAL

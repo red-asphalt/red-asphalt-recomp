@@ -86,6 +86,7 @@ int ra_dbody_main_mat_scale(struct CPUState *cpu)
 #include <string.h>
 
 #include "decomp_calls.h"
+#include "guest_returns.h"
 #include "ra.h"
 
 typedef unsigned int psx_u32_t;
@@ -455,6 +456,7 @@ int ra_dbody_resume(struct CPUState *cpu, unsigned index)
 {
 #ifdef RA_DECOMP_CALLS
     const RaDResume *r = &g_ra_dresume[index];
+    ra_guest_returned(cpu, r->ra);           /* RA83: a wrapper's work first */
     const uint32_t rec = cpu->gpr[29] + r->rec_off;
     RaRStat *st = &s_rstat[index < RA_RESUME_MAX ? index : RA_RESUME_MAX - 1u];
     unsigned point = 0u;

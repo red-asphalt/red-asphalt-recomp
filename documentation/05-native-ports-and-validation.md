@@ -123,7 +123,9 @@ sequenceDiagram
   checker sees it, exercising the boundary compare;
   `RA_NATIVE_CHECK_FAULT=3` changes a RAM byte (`0x80001000`) before the
   last call of a check that makes two or more, exercising the rebuilt RAM
-  at a later call. `RA_NATIVE_CHECK_HOLD=0` lets debug commands run inside
+  at a later call. `4` and `5` alter `$s0` and a register saved in the
+  frame before a call that keeps the original's state (RA83,
+  `ra_call_exact`). `RA_NATIVE_CHECK_HOLD=0` lets debug commands run inside
   a check (RA69).
 - The report adds per port `calls_recorded`, `check_skipped` and
   `original_cycles.self_avg` (the original's cycles minus its callees':

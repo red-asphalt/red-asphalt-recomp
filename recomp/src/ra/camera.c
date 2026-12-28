@@ -39,6 +39,8 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "guest_mem.h"
+#include "guest_returns.h"
+#include "native_registry.h"
 #include "mod_plugins.h"
 
 #include <math.h>
@@ -78,32 +80,33 @@ static double fov_to_scale(int fov)
 
 static int scale_pct(int32_t v, int pct) { return (int)((int64_t)v * pct / 100); }
 
-static int wrap_distance(struct CPUState *cpu)
+/* The scaling runs after the original returned, also when a guest thread
+ * switch dropped the wrap (RA83). */
+static void after_distance(struct CPUState *cpu, const uint32_t *v)
 {
-    func_override_call_original(cpu);
+    (void)cpu;
+    (void)v;
     s_calls[0]++;
     if (ra_span_ok(RA_CAM_DIST_VAR, 4u, 4u))
         ra_sw(RA_CAM_DIST_VAR, (uint32_t)scale_pct((int32_t)ra_lw(RA_CAM_DIST_VAR), s_distance_pct));
-    return 1;
 }
 
-static int wrap_view(struct CPUState *cpu)
+static void after_view(struct CPUState *cpu, const uint32_t *v)
 {
-    const uint32_t cam = cpu->gpr[4];
-    func_override_call_original(cpu);
+    const uint32_t cam = v[0];
+    (void)cpu;
     s_calls[1]++;
     /* Views 1 / 2 (the chase views) set the height; view 0 leaves it. */
     if (ra_span_ok(cam, 1u, 1u) && ra_lbu(cam) != 0 && ra_span_ok(RA_CAM_HEIGHT_VAR, 4u, 4u)) {
         s_height_base = (int32_t)ra_lw(RA_CAM_HEIGHT_VAR);
         ra_sw(RA_CAM_HEIGHT_VAR, (uint32_t)scale_pct(s_height_base, s_height_pct));
     }
-    return 1;
 }
 
-static int wrap_proj(struct CPUState *cpu)
+static void after_proj(struct CPUState *cpu, const uint32_t *v)
 {
-    const uint32_t cam = cpu->gpr[4];
-    func_override_call_original(cpu);
+    const uint32_t cam = v[0];
+    (void)cpu;
     s_calls[2]++;
     if (ra_span_ok(cam + RA_CAM_PROJ, 4u, 2u)) {
         s_proj_cam = cam;
@@ -113,8 +116,23 @@ static int wrap_proj(struct CPUState *cpu)
             ra_sh(a, (uint32_t)(int32_t)lround(s_proj_base[k] * s_proj_scale));
         }
     }
-    return 1;
 }
+
+static RAWrap s_wraps[3] = {
+    { .name = "ra.camera.distance", .fn = RA_FN_CAM_DISTANCE, .after = after_distance },
+    { .name = "ra.camera.height", .fn = RA_FN_CAM_VIEW, .after = after_view },
+    { .name = "ra.camera.fov", .fn = RA_FN_CAM_PROJ, .after = after_proj },
+};
+
+static int wrap(struct CPUState *cpu, RAWrap *w)
+{
+    w->v[0] = cpu->gpr[4];   /* the camera (view and proj) */
+    return ra_wrap_original(cpu, w);
+}
+
+static int wrap_distance(struct CPUState *cpu) { return wrap(cpu, &s_wraps[0]); }
+static int wrap_view(struct CPUState *cpu) { return wrap(cpu, &s_wraps[1]); }
+static int wrap_proj(struct CPUState *cpu) { return wrap(cpu, &s_wraps[2]); }
 
 static int s_live;
 
@@ -187,7 +205,7 @@ static int env_int(const char *name, int lo, int hi, int def)
 
 static void add(const char *id, uint32_t addr, FuncOverrideFn fn, const uint32_t *guard)
 {
-    const int rc = func_override_add_guarded(id, addr, fn, guard, 2, FO_CREDIT_SELF);
+    const int rc = ra_option_wrap(id, addr, fn, guard);
     if (rc != FO_OK) ra_log("camera: %s not registered (func_override error %d)", id, rc);
 }
 

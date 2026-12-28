@@ -6,6 +6,7 @@
  * state. Vanilla registers nothing, so it runs exactly the recompiled game.
  */
 #include "ra.h"
+#include "guest_returns.h"
 #include "native_registry.h"
 
 #include <stdarg.h>
@@ -50,13 +51,15 @@ static void ra_title_init(void)
         return;
     }
     ra_log("profile: Modernized");
-    /* Options before the native ports: an option that wraps a function a
-     * port replaces (catch-up and DecompAiPace) keeps it (RA40). */
+    /* Options before the native ports: one address holds one override, so a
+     * port of a function an option wraps would shut the option out (RA40;
+     * RA83: every option, and the port runs inside it: ra_option_wrap). */
     ra_catchup_register();
-    ra_native_register_all();
     ra_camera_register();
     ra_restart_register();
     ra_cardisplay_register();
     ra_drawdist_register();
+    ra_native_register_all();
+    ra_guest_returns_register();   /* after the bodies' resume overrides */
     atexit(ra_at_exit);
 }

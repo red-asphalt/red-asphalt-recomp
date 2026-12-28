@@ -3,6 +3,7 @@
 #include "native_registry.h"
 #include "ra.h"
 #include "guest_mem.h"
+#include "guest_returns.h"
 
 #include <ctype.h>
 #include <inttypes.h>
@@ -58,6 +59,65 @@ enum {
 #include "native/ports.def"
 #undef RA_PORT
 
+/* RA83: the options' wrappers (ra_option_wrap). A refused one stays listed,
+ * with its code, for the report: nothing shows the log in a normal build. */
+#define RA_MAX_OPTIONS 12
+static struct {
+    const char *id;
+    uint32_t addr, guard[2];
+    RANativeFn fn;
+    int rc, port;                /* port: index of the port it runs, or -1 */
+    uint64_t calls;
+} s_options[RA_MAX_OPTIONS];
+static int s_noptions;
+
+static int option_enter(int k, struct CPUState *cpu)
+{
+    if (ra_callrec_recording() && ra_callrec_callee(cpu, s_options[k].addr)) return 1;
+    s_options[k].calls++;
+    return s_options[k].fn(cpu);
+}
+
+#define RA_OPTION_SLOTS(X) X(0) X(1) X(2) X(3) X(4) X(5) X(6) X(7) X(8) X(9) X(10) X(11)
+#define X(k) static int option_tramp_##k(struct CPUState *cpu) { return option_enter(k, cpu); }
+RA_OPTION_SLOTS(X)
+#undef X
+static const FuncOverrideFn s_option_tramps[RA_MAX_OPTIONS] = {
+#define X(k) option_tramp_##k,
+RA_OPTION_SLOTS(X)
+#undef X
+};
+
+static int option_at(uint32_t addr, const uint32_t *guard)
+{
+    for (int k = 0; k < s_noptions; k++)
+        if (s_options[k].rc == FO_OK && ((s_options[k].addr ^ addr) & 0x1FFFFFFFu) == 0u &&
+            (!guard || (s_options[k].guard[0] == guard[0] && s_options[k].guard[1] == guard[1])))
+            return k;
+    return -1;
+}
+
+int ra_option_wrap(const char *id, uint32_t addr, RANativeFn fn, const uint32_t guard[2])
+{
+    if (s_noptions >= RA_MAX_OPTIONS) return FO_ERR_FULL;
+    const int k = s_noptions++;
+    s_options[k].id = id;
+    s_options[k].addr = addr;
+    s_options[k].guard[0] = guard[0];
+    s_options[k].guard[1] = guard[1];
+    s_options[k].fn = fn;
+    s_options[k].port = -1;
+    s_options[k].rc = func_override_add_guarded(id, addr, s_option_tramps[k], guard, 2, FO_CREDIT_SELF);
+    return s_options[k].rc;
+}
+
+void ra_option_original(struct CPUState *cpu, uint32_t addr)
+{
+    const int k = option_at(addr, NULL);
+    if (k >= 0 && s_options[k].port >= 0 && ra_native_enter(&s_ports[s_options[k].port], cpu)) return;
+    func_override_call_original(cpu);
+}
+
 /* A port is registered at this address (callee recorders skip those:
  * ra_native_enter records them itself). */
 static int port_registered(uint32_t addr)
@@ -65,6 +125,12 @@ static int port_registered(uint32_t addr)
     for (int i = 0; i < RA_PORT_COUNT; i++)
         if (s_enabled[i] && ((s_ports[i].address ^ addr) & 0x1FFFFFFFu) == 0u) return 1;
     return 0;
+}
+
+/* Callee recorders also skip an option's address: option_enter records. */
+static int port_or_option(uint32_t addr)
+{
+    return port_registered(addr) || option_at(addr, NULL) >= 0;
 }
 
 /* RA40: accepted decomp bodies whose source changed since they were checked
@@ -187,11 +253,18 @@ void ra_native_register_all(void)
         int rc = func_override_add_guarded(p->name, p->address, s_tramps[i],
                                            p->guard, 2, FO_CREDIT_SELF);
         if (rc == FO_ERR_DUPLICATE) {
-            /* RA40: an option registered first owns this function (the
-             * catch-up option wraps Race_AiPace = DecompAiPace); it wins.
-             * RA65: so does a port of the same function registered
-             * earlier (RA70: a decomp body, before a hand-written port). */
-            ra_log("native port %s (0x%08X) left off: an option or an earlier port owns that function",
+            /* RA40, RA83: an option registered first owns this address and
+             * runs the port as its original (ra_option_original). */
+            const int k = option_at(p->address, p->guard);
+            if (k >= 0 && s_options[k].port < 0) {
+                s_options[k].port = i;
+                s_enabled[i] = 1;
+                on++;
+                continue;
+            }
+            /* RA65: a port of the same function registered earlier wins
+             * (RA70: a decomp body, before a hand-written port). */
+            ra_log("native port %s (0x%08X) left off: an earlier port owns that function",
                    p->name, (unsigned)p->address);
             continue;
         }
@@ -207,7 +280,7 @@ void ra_native_register_all(void)
         /* Callee recorders exist only in check runs: in normal play an
          * RA_PORT_CALLS port's ra_call is a plain guest call. */
         ra_callrec_init();
-        ra_callrec_register_callees(port_registered);
+        ra_callrec_register_callees(port_or_option);
         /* RA_NATIVE_CHECK_HOLD=0: commands may land inside a check (the
          * negative control for the hold). */
         const char *hold = getenv("RA_NATIVE_CHECK_HOLD");
@@ -279,9 +352,17 @@ void ra_native_write_report(void)
             s->orig_cycles_samples, (unsigned)(s->orig_cycles_samples ? s->orig_cycles_min : 0u),
             avg, (unsigned)s->orig_cycles_max, self, i + 1 < RA_PORT_COUNT ? "," : "");
     }
+    fprintf(f, " ],\n \"options\": [\n");
+    for (int k = 0; k < s_noptions; k++)
+        fprintf(f, "  {\"name\": \"%s\", \"address\": \"0x%08X\", \"registered\": %s, \"port\": \"%s\","
+                   " \"calls\": %" PRIu64 "}%s\n",
+                s_options[k].id, (unsigned)s_options[k].addr, s_options[k].rc == FO_OK ? "true" : "false",
+                s_options[k].port >= 0 ? s_ports[s_options[k].port].name : "", s_options[k].calls,
+                k + 1 < s_noptions ? "," : "");
     fprintf(f, " ],\n");
     if (s_check_every) ra_callrec_write_report(f);
     ra_resume_write_report(f);
+    ra_guest_returns_write_report(f);
     fprintf(f, " \"dropped_guest_calls\": %lu,\n", ra_dbody_dropped_calls());
     {
         uint32_t dt, dra;

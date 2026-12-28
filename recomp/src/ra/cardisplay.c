@@ -32,6 +32,7 @@
 #include "func_override.h"
 #include "guest_mem.h"
 #include "mod_plugins.h"
+#include "native_registry.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,7 +58,7 @@ static int wrap_load(struct CPUState *cpu)
 {
     s_loads++;
     s_armed = ARM_FRAMES;
-    func_override_call_original(cpu);
+    ra_option_original(cpu, RA_FN_DISPLAY_LOAD);
     return 1;
 }
 
@@ -72,7 +73,7 @@ static int wrap_alloc(struct CPUState *cpu)
             s_grown++;
         }
     }
-    func_override_call_original(cpu);
+    ra_option_original(cpu, RA_FN_ALLOC);
     return 1;
 }
 
@@ -91,7 +92,7 @@ static int display_command(const char *args, char *reply, int cap)
 
 static int add(const char *id, uint32_t addr, FuncOverrideFn fn, const uint32_t *guard)
 {
-    const int rc = func_override_add_guarded(id, addr, fn, guard, 2, FO_CREDIT_SELF);
+    const int rc = ra_option_wrap(id, addr, fn, guard);
     if (rc != FO_OK) ra_log("cardisplay: %s not registered (func_override error %d)", id, rc);
     return rc == FO_OK;
 }

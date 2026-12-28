@@ -27,6 +27,8 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "guest_mem.h"
+#include "guest_returns.h"
+#include "native_registry.h"
 #include "mod_plugins.h"
 
 #include <stdio.h>
@@ -42,23 +44,29 @@ static int demo_playing(void)
     return ra_span_ok(RA_DEMO_ACTIVE, 1u, 1u) && ra_lbu(RA_DEMO_ACTIVE) != 0;
 }
 
+/* The game's limits back, also after a guest thread switch (RA83). */
+static void after_pace(struct CPUState *cpu, const uint32_t *v)
+{
+    (void)cpu;
+    for (uint32_t i = 0; i < 4u; ++i) ra_sw(RA_AI_BAND_LIMITS + 4u * i, v[i]);
+    s_calls++;
+}
+
+static RAWrap s_wrap = { .name = "ra.catchup", .fn = RA_FN_AI_PACE, .after = after_pace };
+
 static int wrap_pace(struct CPUState *cpu)
 {
     if (demo_playing() || !ra_span_ok(RA_AI_BAND_LIMITS, 16u, 4u)) {
         s_demo_calls++;
-        func_override_call_original(cpu);
+        ra_option_original(cpu, RA_FN_AI_PACE);
         return 1;
     }
-    uint32_t saved[4];
-    for (uint32_t i = 0; i < 4u; ++i) saved[i] = ra_lw(RA_AI_BAND_LIMITS + 4u * i);
+    for (uint32_t i = 0; i < 4u; ++i) s_wrap.v[i] = ra_lw(RA_AI_BAND_LIMITS + 4u * i);
     ra_sw(RA_AI_BAND_LIMITS + 0x0u, 0x7FFFu);                /* band 0 only beyond this */
     ra_sw(RA_AI_BAND_LIMITS + 0x4u, 0x7FFEu);                /* band 1 */
     ra_sw(RA_AI_BAND_LIMITS + 0x8u, (uint32_t)-0x7FFF);      /* band 2 down to here */
     ra_sw(RA_AI_BAND_LIMITS + 0xCu, (uint32_t)-0x8000);      /* band 3 */
-    func_override_call_original(cpu);
-    for (uint32_t i = 0; i < 4u; ++i) ra_sw(RA_AI_BAND_LIMITS + 4u * i, saved[i]);
-    s_calls++;
-    return 1;
+    return ra_wrap_original(cpu, &s_wrap);
 }
 
 static int catchup_command(const char *args, char *reply, int cap)
@@ -73,8 +81,7 @@ void ra_catchup_register(void)
     if (ra_profile() == RA_PROFILE_VANILLA) return;
     const char *v = getenv("RA_CATCH_UP");
     if (!v || !*v || atoi(v) != 0) return;   /* default: the original catch-up */
-    const int rc = func_override_add_guarded("ra.catchup", RA_FN_AI_PACE, wrap_pace,
-                                             k_guard_pace, 2, FO_CREDIT_SELF);
+    const int rc = ra_option_wrap("ra.catchup", RA_FN_AI_PACE, wrap_pace, k_guard_pace);
     if (rc != FO_OK) {
         ra_log("catchup: not registered (func_override error %d)", rc);
         return;

@@ -170,7 +170,7 @@ unsigned char func_80067AC8(short *out, void *osc) { return (unsigned char)d_osc
 void func_80013E90(void *l, void *to, void *out) { d_lerp((uintptr_t)l, (uintptr_t)to, (uintptr_t)out); }
 void func_80013B60(void *n, void *v, unsigned char flag) { d_matrix((uintptr_t)n, (uintptr_t)v, flag); }
 
-/* Port side: ra_call / ra_call_arg_span (callrec.c is not linked). */
+/* Port side: ra_call_exact (guest_returns.c and callrec.c are not linked). */
 static uint32_t s_entry_sp, s_last_site;
 static int s_bad_site;
 static const struct { uint32_t target, site, frame; } k_sites[] = {
@@ -179,13 +179,37 @@ static const struct { uint32_t target, site, frame; } k_sites[] = {
     { 0x80013E90u, 0x80068AD8u, 0x20u }, { 0x80013E90u, 0x80068B18u, 0x20u },
     { 0x80013B60u, 0x80068B2Cu, 0x20u }, { 0x80013B60u, 0x80068B3Cu, 0x20u },
 };
-void ra_call_arg_span(CPUState *cpu, uint32_t addr, uint32_t len) { (void)cpu; (void)addr; (void)len; }
-uint32_t ra_call(CPUState *cpu, uint32_t target, uint32_t site_ra)
+#define ENTRY_RA 0x80012345u
+static uint32_t s_entry_s[3];              /* $s0-$s2 at entry */
+/* RA83: the original's saves are in its frame at every call: the offsets of
+ * $s0, $s1, $s2 (0: not saved, so untouched) and $ra. */
+static int frame_saved(const CPUState *cpu, uint32_t frame)
+{
+    static const struct { uint32_t frame, off[4]; } k[] = {
+        { 0x28u, { 0x20u, 0u, 0u, 0x24u } }, { 0x30u, { 0x20u, 0x24u, 0u, 0x28u } },
+        { 0x20u, { 0x10u, 0x14u, 0x18u, 0x1Cu } },
+    };
+    for (size_t i = 0; i < sizeof k / sizeof k[0]; i++) {
+        if (k[i].frame != frame) continue;
+        for (int r = 0; r < 4; r++) {
+            const uint32_t want = r < 3 ? s_entry_s[r] : ENTRY_RA;
+            uint32_t have = cpu->gpr[16 + r];
+            if (k[i].off[r]) memcpy(&have, G(cpu->gpr[29] + k[i].off[r], 4), 4);
+            else if (r == 3) return 0;
+            if (have != want) return 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+uint32_t ra_call_exact(CPUState *cpu, uint32_t frame, uint32_t target, uint32_t site_ra)
 {
     int ok = 0;
     for (size_t i = 0; i < sizeof k_sites / sizeof k_sites[0]; i++)
         ok |= k_sites[i].target == target && k_sites[i].site == site_ra &&
-              cpu->gpr[29] == s_entry_sp - k_sites[i].frame;
+              cpu->gpr[29] == s_entry_sp - k_sites[i].frame && frame == k_sites[i].frame;
+    ok = ok && frame_saved(cpu, frame);
     /* None of these functions loops: its call sites come in address order. */
     ok = ok && site_ra > s_last_site;
     s_last_site = site_ra;
@@ -236,7 +260,8 @@ static int run_case(int which)
     memset(&cpu, 0, sizeof cpu);
     cpu.gpr[29] = s_entry_sp = G_SP;
     s_last_site = 0;
-    cpu.gpr[31] = 0x80012345u;
+    cpu.gpr[31] = ENTRY_RA;
+    for (int i = 0; i < 3; i++) cpu.gpr[16 + i] = s_entry_s[i] = rnd();
     const uint32_t obj = 0x100u;
     int handled = 0;
     s_side = 0;
@@ -264,7 +289,8 @@ static int run_case(int which)
         handled = ra_race_body_lerp(&cpu);
     }
     if (!handled) return -1;
-    if (cpu.gpr[29] != G_SP || cpu.gpr[31] != 0x80012345u) return 1;
+    if (cpu.gpr[29] != G_SP || cpu.gpr[31] != ENTRY_RA || memcmp(&cpu.gpr[16], s_entry_s, sizeof s_entry_s))
+        return 1;
     if (!logs_equal()) return 2;
     if (memcmp(G(G_BLOCK, BLOCK), s_host, BLOCK)) return 3;
     return 0;
@@ -282,9 +308,9 @@ int main(void)
             calls += s_log[1].n;
             if (r < 0) { declined++; continue; }
             if (r) FAIL("%s case %d: %s\n", names[w], i,
-                        r == 1 ? "$sp / $ra not restored" : r == 2 ? "calls differ" : "memory differs");
+                        r == 1 ? "$sp, $ra or $s0-$s2 not restored" : r == 2 ? "calls differ" : "memory differs");
         }
-        if (s_bad_site) FAIL("%s: %d calls with a wrong $ra or $sp\n", names[w], s_bad_site);
+        if (s_bad_site) FAIL("%s: %d calls with a wrong $ra, $sp or saved register\n", names[w], s_bad_site);
         printf("%s: 100000 cases, %d calls, %d declined, %d failures\n", names[w], calls, declined, fails);
         total += fails;
     }

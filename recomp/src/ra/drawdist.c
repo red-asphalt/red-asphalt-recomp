@@ -32,6 +32,8 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "guest_mem.h"
+#include "guest_returns.h"
+#include "native_registry.h"
 #include "mod_plugins.h"
 
 #include <stdio.h>
@@ -97,21 +99,22 @@ static void draw_list(struct CPUState *cpu, uint32_t fn, const uint32_t *ptrs, i
     s_stats.models += (unsigned)n;
 }
 
-static int wrap_render(struct CPUState *cpu)
+/* v: the segment, the view and the return address of the call (RA83: this
+ * runs from the caller's side when a guest thread switch dropped the wrap). */
+static void after_render(struct CPUState *cpu, const uint32_t *v)
 {
-    const int seg = (int)cpu->gpr[4];
-    const uint32_t view = cpu->gpr[5], ret = cpu->gpr[31];
-    func_override_call_original(cpu);
+    const int seg = (int)v[0];
+    const uint32_t view = v[1], ret = v[2];
     if (view > 3u || seg < 0 || !ra_span_ok(RA_VIS_TABLES + 4u * view, 4u, 4u) ||
         !ra_span_ok(RA_MODEL_TABLE, 4u, 4u) || !ra_span_ok(RA_TRACK_HEAD, 4u, 4u) ||
         !ra_span_ok(RA_TRACK_SEGS, 4u, 4u))
-        return 1;
+        return;
     const uint32_t table = ra_lw(RA_VIS_TABLES + 4u * view);
     const uint32_t models = ra_lw(RA_MODEL_TABLE), head = ra_lw(RA_TRACK_HEAD);
     const uint32_t segs = ra_lw(RA_TRACK_SEGS);
     if (!ra_span_ok(table + 8u, 4u, 4u) || !ra_span_ok(head + 0x12u, 2u, 2u) ||
         !ra_span_ok(head + 0x1Au, 2u, 2u))
-        return 1;
+        return;
     const int32_t count = (int32_t)ra_lw(table + 8u);
     const int nseg = (int)ra_lhu(head + 0x12u), special = ra_lh(head + 0x1Au);
     uint8_t set[MAX_MODELS];
@@ -136,7 +139,16 @@ static int wrap_render(struct CPUState *cpu)
     draw_list(cpu, RA_FN_MESH_RENDER, lists[0], n[0], ret);
     draw_list(cpu, RA_FN_MESH_RENDER0, lists[1], n[1], ret);
     s_stats.frames++;
-    return 1;
+}
+
+static RAWrap s_wrap = { .name = "ra.drawdist", .fn = RA_FN_RENDER_FRAME, .after = after_render };
+
+static int wrap_render(struct CPUState *cpu)
+{
+    s_wrap.v[0] = cpu->gpr[4];
+    s_wrap.v[1] = cpu->gpr[5];
+    s_wrap.v[2] = cpu->gpr[31];
+    return ra_wrap_original(cpu, &s_wrap);
 }
 
 static int drawdist_command(const char *args, char *reply, int cap)
@@ -154,8 +166,7 @@ void ra_drawdist_register(void)
     s_ahead = (v && *v) ? atoi(v) : RA_DRAW_AHEAD_DEFAULT;
     if (s_ahead <= 0) return;
     if (s_ahead > 64) s_ahead = 64;
-    const int rc = func_override_add_guarded("ra.drawdist", RA_FN_RENDER_FRAME, wrap_render,
-                                             k_guard_render, 2, FO_CREDIT_SELF);
+    const int rc = ra_option_wrap("ra.drawdist", RA_FN_RENDER_FRAME, wrap_render, k_guard_render);
     if (rc != FO_OK) ra_log("drawdist: not registered (func_override error %d)", rc);
     psx_mod_register_command("ra_drawdist", drawdist_command);
     ra_log("drawdist: drawing %d segments ahead", s_ahead);

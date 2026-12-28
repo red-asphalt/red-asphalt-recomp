@@ -3570,6 +3570,93 @@ ports with the hand-written ones.
 | 15 routes | DEMO0..2 in their recorded digests; all finished; all eight reached, 1,000,378,260 calls; 675,699 real resumes; 0 declined, 0 dropped, no body stops |
 | the same with `RA_RESUME_FORCE=1` | the same; 325,914,608 forced resumes, all came back, and 680,760 real ones |
 
+## RA83 - Thread switches in hand-written ports and options (RA81 follow-up)
+
+Status: Review (2026-12-28).
+
+A guest thread switch drops every host frame, and an interrupt can ask for
+one inside any guest call (RA81). The decomp bodies resume from their
+records; the hand-written ports with calls and the options' wrappers could
+not, and their misses were not counted.
+
+### Change
+
+- Hand-written ports (`CarMoveStep`, `SteerOscillate`, `BodyLerp`): at
+  each call they hold the original's `$s` registers and frame
+  (`ra_call_exact()`), so after a switch the original's own code finishes
+  the function.
+- Wrappers with work after the original (draw distance, camera options,
+  catch-up off, quick restart): that work is a function of saved values
+  (`ra_wrap_original()`), which an override at the caller's return address
+  runs when the wrapper was dropped. `native/guest_returns.def` lists the
+  8 call sites and 17 return addresses.
+- The checker compares `$s0`-`$s8`, `$gp` and the frame at such calls
+  (new faults 4 and 5). `RA_SWITCH_FORCE=N` makes real switches in every
+  Nth such call; the report has a `guest_returns` section.
+- `ra_option_wrap()` / `ra_option_original()`: options register before the
+  ports and run the port of the same function inside the wrapper (below).
+- `menu_tour.py --route restart`: quick restart three times, a plain
+  pause, the camera views; fails when a restart does not happen.
+
+Design: documentation/03-hybrid-decomp-bridge.md, "Host frames and thread
+switches" and "Options and ports of one function".
+
+### Found: options shut out by accepted ports
+
+One address holds one override. The options, except catch-up, registered
+after the ports, so a port accepted for a function an option wraps took
+the address and the option was refused; the only sign was a log line that
+a normal build does not show.
+
+- Camera distance and field of view (race `0x8006F1B8`, `0x8006F198`):
+  refused since RA79 (2026-12-22). From the code; not run on that build.
+- Quick restart (race `0x8006B094`, on by default): since RA80
+  (2026-12-25). Select + Start only paused; seen in a run.
+
+No route used either one. Now all options register first, the report lists
+each with `registered`, and `test_guards.py` checks the order. All 502
+default ports stay on: `MatchedRace8006B094` handled its 3,236 calls in
+the restart route inside the wrapper.
+
+### Checks
+
+All on the final build; 77 runs, all finished. "15 routes" and "six" as in
+RA81.
+
+| Run | Result |
+| --- | --- |
+| the three ports, every call checked, six routes and the camera route | 120,693 calls, all matched, none abandoned |
+| faults 1, 4 and 5 (DEMO0, race) | 1: all 32,293 checked calls caught. 4 and 5: 19,417 and 20,085, in DEMO0 every call that makes a guest call (8,728) |
+| all 502 default ports, every call checked (DEMO0, race) | 244,372 calls, all matched; 2 checks abandoned (main `0x80025D00`, as in RA81) |
+| defaults, 15 routes and restart | DEMO0..2 in their digests; 1,050,085,908 calls; 743,141 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_SWITCH_FORCE=1` | the same; 171,166 forced switches, the call or wrapper finished after every one |
+| `RA_SWITCH_FORCE` 2, 3, 5, 7 (DEMO0, race) | digest kept, none lost |
+| camera 130 % / 110 % / 75 degrees and catch-up off (race, restart) | distance 720 -> 936, height 180 -> 198, projection 250 -> 209; quick restart works; none lost |
+| the same with `RA_SWITCH_FORCE=1` (race, restart, camera route) | the same values, none lost |
+| `RA_RESUME_FORCE=1`, 15 routes | digests kept; 332,737,340 forced resumes, all came back |
+| `RA_RESUME_FORCE=1` with `RA_SWITCH_FORCE=3` (DEMO0, race) | digest kept; 27,334,165 forced resumes, all came back; none lost |
+
+In the 33 runs without forced switches the game's own switches dropped
+the draw distance wrapper 40 times; each was finished. Before, those
+frames lost the extra scenery.
+
+A forced switch landed in six of the eight call sites and three of the six
+wrappers. Never in `0x80066B64` and `0x80066B78`, nor in catch-up, camera
+distance and field of view, with N = 1, 2, 3, 5 and 7: their callees seem
+not to reach an interrupt poll.
+
+Runs before the options fix do not count. One of them (restart route,
+forced switches) froze at 10:20 while Windows reported low virtual memory;
+the route passed with the same setting afterwards.
+
+### Open
+
+- A save state or rewind point taken between a drop and the return (less
+  than a frame) does not hold the wrapper's saved values.
+- While a check is recording a function that calls a wrapped one, that
+  call runs without the option, so quick restart may not react in a run
+  with `RA_NATIVE_CHECK`.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

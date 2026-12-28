@@ -39,6 +39,12 @@ Routes:
           MUSIC / SOUND FX; race 0x80071280; RA48), each line selected and
           its level moved down and back up, Cross back to the menu, Start
           to race on.
+  restart a career race: the camera view switched with Select, the quick
+          restart (hold Select, press Start; RA27) three times, a plain
+          pause, every camera view. Fails when a restart does not happen or
+          a wrapped option was refused (RA83: both options and ports want
+          one address). Modernized, no check runs: a checked caller runs
+          the original without the options.
   equip   a career, the EQUIPMENT screen (each Cross is menus 0x800624C4;
           RA53): ARMOR levels 2 and 3 bought, ARMOR and ENGINE level 4
           refused (no cash left), CANCEL, ARMOR level 2 again, MAIN.
@@ -88,6 +94,7 @@ PLACED = 0x80054D5C                # RACE: cars placed so far (ARENA places them
 P7_CURSOR, P7_LABELS = 0x80056414, 0x80056418
 CARD_MODE = 0x80056100             # MENUS card screen: 4 the list, 1 the block grid, 3 naming
 CARD_ROW, CARD_COL = 0x80056120, 0x8005611C
+CAMERA_VIEW = 0x800999F0                         # RACE camera record +0: the view (0..2)
 PAUSE_PAGE, PAUSE_SEL = 0x80056494, 0x80056498   # RACE pause menu: page (7 the items, 2 VOLUME), selection
 SHOP_STATE, MENU_MODE = 0x80054AB8, 0x80054AAC   # MENUS EQUIPMENT screen state, menu mode
 # Title code for the TOTAL CHAOS screen: hold L2 + R2 and press these.
@@ -553,6 +560,60 @@ class Tour:
         self.press("tri", after=240)
         self.shot("cards-end")
 
+    def option(self, name):
+        """An option's debug command reply ("a=1 b=2") as a dict."""
+        reply = self.call("mod_cmd", name=name).get("reply", "")
+        return dict(w.split("=", 1) for w in reply.split() if "=" in w)
+
+    def route_restart(self):
+        self.boot_to_title()
+        self.press("start", after=600)
+        self.press("cross", after=900)
+        self.wait_phase(3, 60)
+        self.career_quick()
+        self.press("r1", after=90)
+        self.press("down", after=75)
+        self.press("down", after=75)
+        self.press("start", after=600)
+        for _ in range(4):
+            self.press("cross", after=360)
+        self.wait_phase((10, 11, 12))
+        t0 = time.time()
+        while self.rd32(RSTATE) != 1 and time.time() - t0 < 180:
+            time.sleep(0.2)
+        self.wait(120)
+        view = self.rd8(CAMERA_VIEW)
+        self.press("select", after=60)       # a tap switches the view on release
+        if self.rd8(CAMERA_VIEW) == view:
+            raise RuntimeError(f"Select did not switch the camera view ({view})")
+        self.shot("racing")
+        for n in range(1, 4):
+            view = self.rd8(CAMERA_VIEW)
+            self.call("set_input", buttons=pad("cross"))
+            self.wait(240)
+            self.call("set_input", buttons=pad("select"))
+            self.wait(10)
+            self.call("set_input", buttons=pad("select", "start"))
+            self.wait(10)
+            self.call("clear_input")
+            self.wait(400)
+            got = self.option("ra_restart")
+            self.writes.append({"frame": self.frame(), "note": f"restart {n}: {got}"})
+            self.shot(f"restart-{n}")
+            if got.get("restarts") != str(n) or self.rd32(RSTATE) != 1:
+                raise RuntimeError(f"quick restart {n}: {got}, race state {self.rd32(RSTATE)}")
+            if self.rd8(CAMERA_VIEW) != view:
+                raise RuntimeError("the combo switched the camera view")
+        self.press("start", after=240)       # Start alone: stays paused
+        self.shot("paused")
+        if self.rd32(RSTATE) != 2 or self.option("ra_restart").get("restarts") != "3":
+            raise RuntimeError(f"a plain pause: race state {self.rd32(RSTATE)}")
+        self.press("start", after=120)
+        for _ in range(4):                   # every camera view
+            self.press("select", after=60)
+        self.shot("views")
+        self.writes.append({"frame": self.frame(), "note": f"camera: {self.option('ra_camera')}"})
+
     def route_pause(self):
         self.boot_to_title()
         self.press("start", after=600)
@@ -664,7 +725,7 @@ class Tour:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--route", choices=("menus", "ending", "ending2", "arena", "cards", "pause", "equip", "codes"), default="menus")
+    ap.add_argument("--route", choices=("menus", "ending", "ending2", "arena", "cards", "pause", "restart", "equip", "codes"), default="menus")
     ap.add_argument("--vanilla", action="store_true")
     ap.add_argument("--out", type=Path, default=BUILD / "menu_tour")
     args = ap.parse_args()

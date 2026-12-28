@@ -57,10 +57,16 @@ Every guest function runs in exactly one tier at a time:
   paths; say so.
 - Only `RA_PORT_PURE` ports (no guest calls, no device I/O) are checked by
   running twice. A port that calls guest functions is `RA_PORT_CALLS`: it
-  calls them only through `ra_call()`, lists its non-port callees in
+  calls them only through `ra_call_exact()` with the original's saved
+  registers and frame (RA83, so that a guest thread switch can drop it;
+  test: `RA_SWITCH_FORCE=1`), lists its non-port callees in
   `native/callees.def`, and is checked by callee record / replay
   (documentation/05-native-ports-and-validation.md). A port whose own code
   touches devices still has no check and must not be enabled by default.
+- An option that wraps a guest function registers with `ra_option_wrap()`
+  before the ports and ends with `ra_option_original()` or
+  `ra_wrap_original()`; never `func_override_add_guarded()` (RA83: an
+  accepted port of the same function shut options out).
 - Calibrate `credit_cycles` from the `original_cycles.avg` that a check run
   writes to `ra_native_report.json`.
 - Decomp body ports (RA40): a body compiled in place from the decomp's

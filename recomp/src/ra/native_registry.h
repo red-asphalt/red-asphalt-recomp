@@ -96,6 +96,17 @@ typedef struct RANativeStats {
 } RANativeStats;
 
 void ra_native_register_all(void);
+
+/* RA83: an option (quick restart, camera, ...) that wraps a guest function.
+ * Registered before ra_native_register_all: one address holds one override,
+ * and a port of the same function then runs as the wrapper's original
+ * instead of taking the address. `fn` ends with ra_option_original (or
+ * ra_wrap_original, guest_returns.h). A call from a function whose original
+ * a check is recording is recorded without the option: the check compares
+ * the original. Returns the func_override code (FO_OK = 0). */
+int  ra_option_wrap(const char *id, uint32_t addr, RANativeFn fn, const uint32_t guard[2]);
+/* The wrapped function itself: its port when one is on, else the original. */
+void ra_option_original(struct CPUState *cpu, uint32_t addr);
 int  ra_native_enter(const RANativePort *port, struct CPUState *cpu);
 void ra_native_write_report(void);
 
@@ -169,6 +180,9 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
 /* Before ra_call: [addr, addr + len) in the port's own frame is an input of
  * the next call (a stack local passed by pointer); compare it there. */
 void ra_call_arg_span(struct CPUState *cpu, uint32_t addr, uint32_t len);
+/* RA83: before ra_call: $s0-$s8 and $gp are the original's at the next call;
+ * compare them there. */
+void ra_call_saved_regs(void);
 
 /* RA39: guest calls from decomp bodies dropped by a guest thread switch
  * (native/decomp_bodies.c; 0 without the decomp bodies). */

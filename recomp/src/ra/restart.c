@@ -23,6 +23,8 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "guest_mem.h"
+#include "guest_returns.h"
+#include "native_registry.h"
 #include "mod_plugins.h"
 
 #include <stdio.h>
@@ -78,9 +80,23 @@ static int wrap_apply_pad(struct CPUState *cpu)
             ra_sh(pad, pressed);
         }
     }
-    func_override_call_original(cpu);
+    ra_option_original(cpu, RA_FN_APPLY_PAD);
     return 1;
 }
+
+/* Also after a guest thread switch (RA83): a request left pending would
+ * restart the race at the player's next pause. */
+static void after_restart(struct CPUState *cpu, const uint32_t *v)
+{
+    (void)cpu;
+    (void)v;
+    if ((int32_t)ra_lw(RA_PAUSE_MENU_STATE) == PAUSE_RESTART) {
+        s_pending = 0;
+        s_restarts++;
+    }
+}
+
+static RAWrap s_wrap = { .name = "ra.restart.pause", .fn = RA_FN_PAUSE_INPUT, .after = after_restart };
 
 static int wrap_pause_input(struct CPUState *cpu)
 {
@@ -94,15 +110,10 @@ static int wrap_pause_input(struct CPUState *cpu)
             ra_sw(RA_PAUSE_CURSOR, PAUSE_RESTART);
             cpu->gpr[5] = PAD_CROSS;
             cpu->gpr[6] = PAD_CROSS;
-            func_override_call_original(cpu);
-            if ((int32_t)ra_lw(RA_PAUSE_MENU_STATE) == PAUSE_RESTART) {
-                s_pending = 0;
-                s_restarts++;
-            }
-            return 1;
+            return ra_wrap_original(cpu, &s_wrap);
         }
     }
-    func_override_call_original(cpu);
+    ra_option_original(cpu, RA_FN_PAUSE_INPUT);
     return 1;
 }
 
@@ -115,7 +126,7 @@ static int restart_command(const char *args, char *reply, int cap)
 
 static void add(const char *id, uint32_t addr, FuncOverrideFn fn, const uint32_t *guard)
 {
-    const int rc = func_override_add_guarded(id, addr, fn, guard, 2, FO_CREDIT_SELF);
+    const int rc = ra_option_wrap(id, addr, fn, guard);
     if (rc != FO_OK) ra_log("restart: %s not registered (func_override error %d)", id, rc);
 }
 
