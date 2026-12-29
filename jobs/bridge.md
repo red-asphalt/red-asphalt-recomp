@@ -3657,6 +3657,51 @@ the route passed with the same setting afterwards.
   call runs without the option, so quick restart may not react in a run
   with `RA_NATIVE_CHECK`.
 
+## RA84 - Checks across long waits (RA80 follow-up)
+
+Status: Review (2026-12-29).
+
+RA80 left three one-line wrappers unchecked: their callee stays switched
+out past the checker's 256 scheduler escapes.
+
+### Change
+
+- `RA_NATIVE_CHECK_WAIT=N` sets that limit (0: none; default unchanged).
+  One check is open at a time, so it is for runs with only the waiting
+  ports in `RA_NATIVE`.
+- The checker knows the returning thread by the call site, `$sp` and now
+  also the saved registers it held at the call.
+- The report has `check_wait`: the limit, the longest wait that came back
+  and the port whose check was still open at the end.
+
+| Function | What it does | Result |
+| --- | --- | --- |
+| menus `0x8006BF48` | plays movie 0 (`0x8006ABA8`) | checked; opt-in since RA80, credit 11 |
+| menus `0x8006BF6C` | plays movie 1 | wired opt-in, checked; credit 11 |
+| main `0x80024D3C` | the boot code's start of the thread scheduler | not wired: called once, it never returns, so no check can complete, and it would hold the checker for the whole run |
+
+### Checks
+
+"15 routes" and "six" as in RA81.
+
+| Run | Result |
+| --- | --- |
+| the two, every call checked, no limit, 15 routes | all finished, DEMO0..2 in their digests; 34 calls (17 each), all matched, 0 abandoned; every one waited, up to 2,307 escapes. Two more calls of `0x8006BF48` were still waiting when the route quit |
+| the same with the default limit (codes; an earlier build that also had main `0x80024D3C`) | no check completed, as in RA80 |
+| fault 1 (codes, DEMO0) | caught all 4 checked calls |
+| all 502 default ports, every call checked (DEMO0, race) | 244,194 calls, all matched; 2 checks abandoned (main `0x80025D00`, as in RA83) |
+| defaults and the two, 15 routes | digests kept; 1,016,369,075 calls; 684,169 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 328,481,596 forced resumes, all came back, and 679,242 real ones |
+
+Rule 4: a movie switches threads every time, so the two calls cannot be
+forced; their real resumes stand in (34 in each of the last two
+rows).
+
+### Open
+
+- Proposed for acceptance: both. Then of RA80's bodies only the ten whose
+  calls no route reaches stay opt-in.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

@@ -28,6 +28,9 @@
  *   RA_NATIVE_CHECK=N         differential check: every call for the first
  *                             RA_NATIVE_CHECK_WARMUP (default 4096) calls of
  *                             each port, then every Nth call (N>=1; 0 = off)
+ *   RA_NATIVE_CHECK_WAIT=N    scheduler escapes a check waits for a callee
+ *                             that switched threads (default 256; 0 = no
+ *                             limit, for ports that wait long; RA84)
  */
 #ifndef RA_NATIVE_REGISTRY_H
 #define RA_NATIVE_REGISTRY_H

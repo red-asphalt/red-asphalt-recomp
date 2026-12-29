@@ -396,6 +396,7 @@ set(RA_DECOMP_MATCHED
     "menus/menus_8006A254.c"
     "menus/menus_8006A6E0.c"
     "menus/menus_8006BF48.c"
+    "menus/menus_8006BF6C.c"
     "menus/menus_8006BF90.c"
     "menus/menus_8006D52C.c"
     "menus/menus_800717A4.c"
@@ -785,6 +786,7 @@ set(RA_DECOMP_MATCHED_SRCS
     "${RA_RESUME_DIR}/menus_8006A254.c"
     "${RA_RESUME_DIR}/menus_8006A6E0.c"
     "${RA_RESUME_DIR}/menus_8006BF48.c"
+    "${RA_RESUME_DIR}/menus_8006BF6C.c"
     "${RA_RESUME_DIR}/menus_8006BF90.c"
     "${RA_RESUME_DIR}/menus_8006D52C.c"
     "${RA_RESUME_DIR}/menus_800717A4.c"
@@ -1232,6 +1234,7 @@ set(RA_DECOMP_MATCHED_RESUME
     "menus_8006A254.c|menus_8006A254"
     "menus_8006A6E0.c|menus_8006A6E0"
     "menus_8006BF48.c|menus_8006BF48"
+    "menus_8006BF6C.c|menus_8006BF6C"
     "menus_8006BF90.c|menus_8006BF90"
     "menus_8006D52C.c|menus_8006D52C"
     "menus_800717A4.c|menus_800717A4"
@@ -2503,6 +2506,8 @@ set_source_files_properties("${RA_RESUME_DIR}/menus_8006A6E0.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006A6E0=rad_menus_8006A6E0;func_80067D50=rad_menus_8006A6E0_func_80067D50")
 set_source_files_properties("${RA_RESUME_DIR}/menus_8006BF48.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006BF48=rad_menus_8006BF48;func_8006ABA8=rad_menus_8006BF48_func_8006ABA8")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006BF6C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006BF6C=rad_menus_8006BF6C;func_8006ABA8=rad_menus_8006BF6C_func_8006ABA8")
 set_source_files_properties("${RA_RESUME_DIR}/menus_8006BF90.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006BF90=rad_menus_8006BF90;func_8006ABA8=rad_menus_8006BF90_func_8006ABA8")
 set_source_files_properties("${RA_RESUME_DIR}/menus_8006D52C.c"

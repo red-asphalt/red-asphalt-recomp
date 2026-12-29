@@ -68,6 +68,10 @@
  * their originals unrecorded and no other check starts. A switch in the
  * original's own code, or a callee away for more than RA_CALLREC_MAX_ESCAPES
  * scheduler escapes, abandons the check (counted, not compared).
+ * RA_NATIVE_CHECK_WAIT=N (RA84) sets that limit, 0 for none: a function that
+ * plays a movie waits for thousands. Use it with only such ports in
+ * RA_NATIVE, because one check is open at a time. The thread is known again
+ * by the call site, $sp and the saved registers it held at the call.
  *
  * Limits (documented in documentation/05-native-ports-and-validation.md):
  * stack arguments beyond $a3 are compared only through ra_call_arg_span.
@@ -88,7 +92,8 @@
 #define RA_CALLREC_MAX_CALLS 1024
 #define RA_CALLREC_MAX_SPANS 4
 #define RA_CALLREC_POOL      (8u << 20)   /* bytes of recorded changes per check */
-#define RA_CALLREC_MAX_ESCAPES 256u       /* RA51: scheduler escapes a switched-out callee may take */
+#define RA_CALLREC_MAX_ESCAPES 256u       /* RA51: scheduler escapes a switched-out callee may take
+                                             (default; RA_NATIVE_CHECK_WAIT) */
 
 typedef struct {
     uint32_t addr, len;
@@ -157,6 +162,8 @@ static uint8_t *s_ram_s, *s_ram_o;
 static uint8_t *s_cur;
 static uint8_t  s_scr_s[RA_SCRATCH_SIZE], s_scr_o[RA_SCRATCH_SIZE];
 static int      s_ready;
+static uint64_t s_max_escapes = RA_CALLREC_MAX_ESCAPES;  /* 0: no limit */
+static uint64_t s_longest_wait;           /* RA84: escapes of the longest wait that came back */
 
 void ra_callrec_init(void)
 {
@@ -168,6 +175,8 @@ void ra_callrec_init(void)
     s_ready = s_ram_s && s_ram_o && s_cur && s_pool;
     const char *fi = getenv("RA_NATIVE_CHECK_FAULT");
     s_fault = fi ? atoi(fi) : 0;
+    const char *wait = getenv("RA_NATIVE_CHECK_WAIT");
+    if (wait) s_max_escapes = strtoull(wait, NULL, 0);
 }
 
 /* RA43: a guest thread switch while the original was recorded long-jumped
@@ -202,7 +211,7 @@ static void abandon(void)
 static void escape_check(void)
 {
     if (s_mode == MODE_OFF || g_sched_escape_seq == s_run_escape) return;
-    if (s_pend >= 0 && g_sched_escape_seq - s_run_escape <= RA_CALLREC_MAX_ESCAPES) return;
+    if (s_pend >= 0 && (!s_max_escapes || g_sched_escape_seq - s_run_escape <= s_max_escapes)) return;
     abandon();
 }
 
@@ -394,6 +403,12 @@ static int callee_back(struct CPUState *cpu)
 {
     escape_check();
     if (s_mode != MODE_RECORD || s_pend < 0 || cpu->gpr[29] != s_rec[s_pend].sp) return 0;
+    /* RA84: another thread's call, or a later one, can return here with the
+       same $sp; the callee hands the caller's saved registers back. */
+    for (int i = 0; i < 10; i++)
+        if (cpu->gpr[k_callee_saved[i]] != s_rec[s_pend].saved[i]) return 0;
+    const uint64_t waited = g_sched_escape_seq - s_run_escape;
+    if (waited > s_longest_wait) s_longest_wait = waited;
     s_detached = 1;
     s_run_escape = g_sched_escape_seq;
     callee_done(cpu);
@@ -427,6 +442,10 @@ static int callee_index(uint32_t target)
  * "extra call" divergences. */
 void ra_callrec_write_report(FILE *f)
 {
+    /* RA84: `open` is a check still waiting for its callee at the end of the
+       run: not in `checked`, nor in `check_abandoned`. */
+    fprintf(f, " \"check_wait\": {\"limit\": %" PRIu64 ", \"longest\": %" PRIu64 ", \"open\": \"%s\"},\n",
+            s_max_escapes, s_longest_wait, s_mode == MODE_RECORD && s_run_port ? s_run_port->name : "");
     fprintf(f, " \"callees\": [\n");
     const size_t n = sizeof s_callees / sizeof s_callees[0];
     for (size_t i = 0; i < n; i++) {

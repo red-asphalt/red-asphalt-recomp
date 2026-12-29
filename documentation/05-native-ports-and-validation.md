@@ -291,6 +291,17 @@ switched out, other threads' calls run their originals and start no
 check. A switch in the original's own code, or a callee away for more
 than 256 scheduler escapes, still abandons the check. The recorded cycles
 of a switched check include the other threads' time.
+
+RA84: `RA_NATIVE_CHECK_WAIT=N` sets that limit (0: none). A function that
+plays a movie waits for 600 to 2,300 escapes (menus `0x8006BF48` and
+`0x8006BF6C`). Only one check is open at a time, so use it with only the
+waiting ports in `RA_NATIVE`; one that never returns would hold the checker
+for the whole run. The thread is known again by the call site, `$sp` and,
+since RA84, the saved registers it held at the call (`$s0`-`$s8`, `$gp`).
+The report's `check_wait` has the limit, the longest wait that came back
+and the port whose check was still open at the end (counted neither as
+checked nor as abandoned).
+
 A resumable body's resume path is still never seen by a
 check (the replay applies the callee's effect without switching); its
 test is `RA_RESUME_FORCE=1`, which sends every call that can

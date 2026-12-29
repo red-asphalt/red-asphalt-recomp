@@ -17814,12 +17814,59 @@ static int ra_dbody_menus_8006BF48_go(struct CPUState *cpu, int rsite, uint32_t 
 int ra_dbody_menus_8006BF48(struct CPUState *cpu) { return ra_dbody_menus_8006BF48_go(cpu, -1, 0u); }
 static int ra_dbody_menus_8006BF48_resume(struct CPUState *cpu, int site, uint32_t ra) { return ra_dbody_menus_8006BF48_go(cpu, site, ra); }
 
+/* ---- menus 0x8006BF6C MatchedMenus8006BF6C: decomp/src/menus/menus_8006BF6C.c
+ * frame 0x18, 1 call site */
+unsigned char rad_menus_8006BF6C(void);
+
+static const RaDSite s_menus_8006BF6C_sites[] = {
+    { 0x8006BF80u, 0x8006ABA8u, 0xFu, 0x0ull, 634u },  /* [0] jal 0x8006BF78 (resume point) */
+};
+static const RaDBody s_menus_8006BF6C = { s_menus_8006BF6C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
+
+int rad_menus_8006BF6C_func_8006ABA8(int p0, int p1)
+{
+    struct CPUState *cpu = ra_dbody_cpu();
+    const int s = ra_dbody_site(0x8006ABA8u);
+    cpu->gpr[4] = (uint32_t)(int32_t)(p0);
+    cpu->gpr[5] = (uint32_t)(int32_t)(p1);
+    return (int)ra_dbody_rcall(s);
+}
+
+static int ra_dbody_menus_8006BF6C_go(struct CPUState *cpu, int rsite, uint32_t rra)
+{
+    RaDCtx ctx;
+    jmp_buf force;
+    if (rsite >= 0) cpu->gpr[29] += 0x18u;      /* the entry $sp */
+    ra_dbody_enter(&ctx, cpu, &s_menus_8006BF6C, 0x18u);
+    if (rsite >= 0) ra_dbody_resumed(&ctx, rsite, rra);
+    if (setjmp(force)) {
+        ra_dbody_forced(&ctx);               /* $ra = the call site, $sp lowered */
+        return 1;
+    }
+    ctx.force = &force;
+    jmp_buf *jb = ra_psx_journal_begin();
+    if (rsite >= 0) ra_psx_journal_called();   /* past a call: a stop cannot roll back */
+    if (setjmp(*jb)) {
+        ra_dbody_leave(&ctx);
+        return 0;                         /* rolled back before any call: decline */
+    }
+    const uint32_t v = (uint32_t)rad_menus_8006BF6C();
+    ra_psx_journal_end();
+    ra_dbody_leave(&ctx);
+    if (rsite >= 0) cpu->gpr[31] = rra;
+    cpu->gpr[2] = v;
+    return 1;
+}
+
+int ra_dbody_menus_8006BF6C(struct CPUState *cpu) { return ra_dbody_menus_8006BF6C_go(cpu, -1, 0u); }
+static int ra_dbody_menus_8006BF6C_resume(struct CPUState *cpu, int site, uint32_t ra) { return ra_dbody_menus_8006BF6C_go(cpu, site, ra); }
+
 /* ---- menus 0x8006BF90 MatchedMenus8006BF90: decomp/src/menus/menus_8006BF90.c
  * frame 0x18, 1 call site */
 unsigned char rad_menus_8006BF90(void);
 
 static const RaDSite s_menus_8006BF90_sites[] = {
-    { 0x8006BFA4u, 0x8006ABA8u, 0xFu, 0x0ull, 634u },  /* [0] jal 0x8006BF9C (resume point) */
+    { 0x8006BFA4u, 0x8006ABA8u, 0xFu, 0x0ull, 635u },  /* [0] jal 0x8006BF9C (resume point) */
 };
 static const RaDBody s_menus_8006BF90 = { s_menus_8006BF90_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -17866,9 +17913,9 @@ static int ra_dbody_menus_8006BF90_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_8006D52C(void);
 
 static const RaDSite s_menus_8006D52C_sites[] = {
-    { 0x8006D544u, 0x80019BE4u, 0xFu, 0x2ull, 635u },  /* [0] jal 0x8006D53C (resume point) */
-    { 0x8006D54Cu, 0x8005FFC0u, 0xFu, 0x4ull, 636u },  /* [1] jal 0x8006D544 (resume point) */
-    { 0x8006D558u, 0x8001294Cu, 0xFu, 0x0ull, 637u },  /* [2] jal 0x8006D550 (resume point) */
+    { 0x8006D544u, 0x80019BE4u, 0xFu, 0x2ull, 636u },  /* [0] jal 0x8006D53C (resume point) */
+    { 0x8006D54Cu, 0x8005FFC0u, 0xFu, 0x4ull, 637u },  /* [1] jal 0x8006D544 (resume point) */
+    { 0x8006D558u, 0x8001294Cu, 0xFu, 0x0ull, 638u },  /* [2] jal 0x8006D550 (resume point) */
 };
 static const RaDBody s_menus_8006D52C = { s_menus_8006D52C_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -17929,24 +17976,24 @@ static int ra_dbody_menus_8006D52C_resume(struct CPUState *cpu, int site, uint32
 int rad_menus_800717A4(void);
 
 static const RaDSite s_menus_800717A4_sites[] = {
-    { 0x800717BCu, 0x80025200u, 0xFu, 0x2ull, 638u },  /* [0] jal 0x800717B4 (resume point) */
-    { 0x800717D4u, 0x8002825Cu, 0xFu, 0x20004ull, 639u },  /* [1] jal 0x800717CC (resume point) */
-    { 0x800717F8u, 0x8002825Cu, 0xFu, 0x20008ull, 640u },  /* [2] jal 0x800717F0 (resume point) */
-    { 0x80071818u, 0x8002825Cu, 0xFu, 0x20010ull, 641u },  /* [3] jal 0x80071810 (resume point) */
-    { 0x80071838u, 0x8002825Cu, 0xFu, 0x20020ull, 642u },  /* [4] jal 0x80071830 (resume point) */
-    { 0x80071858u, 0x8002825Cu, 0xFu, 0x20040ull, 643u },  /* [5] jal 0x80071850 (resume point) */
-    { 0x80071878u, 0x8002825Cu, 0xFu, 0x20080ull, 644u },  /* [6] jal 0x80071870 (resume point) */
-    { 0x80071898u, 0x8002825Cu, 0xFu, 0x20100ull, 645u },  /* [7] jal 0x80071890 (resume point) */
-    { 0x800718B8u, 0x8002825Cu, 0xFu, 0x20200ull, 646u },  /* [8] jal 0x800718B0 (resume point) */
-    { 0x800718D0u, 0x8002828Cu, 0xFu, 0x20400ull, 647u },  /* [9] jal 0x800718C8 (resume point) */
-    { 0x800718E4u, 0x8002828Cu, 0xFu, 0x20800ull, 648u },  /* [10] jal 0x800718DC (resume point) */
-    { 0x800718F8u, 0x8002828Cu, 0xFu, 0x21000ull, 649u },  /* [11] jal 0x800718F0 (resume point) */
-    { 0x8007190Cu, 0x8002828Cu, 0xFu, 0x22000ull, 650u },  /* [12] jal 0x80071904 (resume point) */
-    { 0x80071920u, 0x8002828Cu, 0xFu, 0x24000ull, 651u },  /* [13] jal 0x80071918 (resume point) */
-    { 0x80071934u, 0x8002828Cu, 0xFu, 0x28000ull, 652u },  /* [14] jal 0x8007192C (resume point) */
-    { 0x80071948u, 0x8002828Cu, 0xFu, 0x30000ull, 653u },  /* [15] jal 0x80071940 (resume point) */
-    { 0x8007195Cu, 0x8002828Cu, 0xFu, 0x20000ull, 654u },  /* [16] jal 0x80071954 (resume point) */
-    { 0x80071970u, 0x80025248u, 0xEu, 0x0ull, 655u },  /* [17] jal 0x80071968 (resume point) */
+    { 0x800717BCu, 0x80025200u, 0xFu, 0x2ull, 639u },  /* [0] jal 0x800717B4 (resume point) */
+    { 0x800717D4u, 0x8002825Cu, 0xFu, 0x20004ull, 640u },  /* [1] jal 0x800717CC (resume point) */
+    { 0x800717F8u, 0x8002825Cu, 0xFu, 0x20008ull, 641u },  /* [2] jal 0x800717F0 (resume point) */
+    { 0x80071818u, 0x8002825Cu, 0xFu, 0x20010ull, 642u },  /* [3] jal 0x80071810 (resume point) */
+    { 0x80071838u, 0x8002825Cu, 0xFu, 0x20020ull, 643u },  /* [4] jal 0x80071830 (resume point) */
+    { 0x80071858u, 0x8002825Cu, 0xFu, 0x20040ull, 644u },  /* [5] jal 0x80071850 (resume point) */
+    { 0x80071878u, 0x8002825Cu, 0xFu, 0x20080ull, 645u },  /* [6] jal 0x80071870 (resume point) */
+    { 0x80071898u, 0x8002825Cu, 0xFu, 0x20100ull, 646u },  /* [7] jal 0x80071890 (resume point) */
+    { 0x800718B8u, 0x8002825Cu, 0xFu, 0x20200ull, 647u },  /* [8] jal 0x800718B0 (resume point) */
+    { 0x800718D0u, 0x8002828Cu, 0xFu, 0x20400ull, 648u },  /* [9] jal 0x800718C8 (resume point) */
+    { 0x800718E4u, 0x8002828Cu, 0xFu, 0x20800ull, 649u },  /* [10] jal 0x800718DC (resume point) */
+    { 0x800718F8u, 0x8002828Cu, 0xFu, 0x21000ull, 650u },  /* [11] jal 0x800718F0 (resume point) */
+    { 0x8007190Cu, 0x8002828Cu, 0xFu, 0x22000ull, 651u },  /* [12] jal 0x80071904 (resume point) */
+    { 0x80071920u, 0x8002828Cu, 0xFu, 0x24000ull, 652u },  /* [13] jal 0x80071918 (resume point) */
+    { 0x80071934u, 0x8002828Cu, 0xFu, 0x28000ull, 653u },  /* [14] jal 0x8007192C (resume point) */
+    { 0x80071948u, 0x8002828Cu, 0xFu, 0x30000ull, 654u },  /* [15] jal 0x80071940 (resume point) */
+    { 0x8007195Cu, 0x8002828Cu, 0xFu, 0x20000ull, 655u },  /* [16] jal 0x80071954 (resume point) */
+    { 0x80071970u, 0x80025248u, 0xEu, 0x0ull, 656u },  /* [17] jal 0x80071968 (resume point) */
 };
 static const RaDBody s_menus_800717A4 = { s_menus_800717A4_sites, 18u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18017,24 +18064,24 @@ static int ra_dbody_menus_800717A4_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_80071990(void);
 
 static const RaDSite s_menus_80071990_sites[] = {
-    { 0x800719A0u, 0x80025200u, 0xFu, 0x2ull, 656u },  /* [0] jal 0x80071998 (resume point) */
-    { 0x800719ACu, 0x8002829Cu, 0xFu, 0x4ull, 657u },  /* [1] jal 0x800719A4 (resume point) */
-    { 0x800719B8u, 0x8002829Cu, 0xFu, 0x8ull, 658u },  /* [2] jal 0x800719B0 (resume point) */
-    { 0x800719C4u, 0x8002829Cu, 0xFu, 0x10ull, 659u },  /* [3] jal 0x800719BC (resume point) */
-    { 0x800719D0u, 0x8002829Cu, 0xFu, 0x20ull, 660u },  /* [4] jal 0x800719C8 (resume point) */
-    { 0x800719DCu, 0x8002829Cu, 0xFu, 0x40ull, 661u },  /* [5] jal 0x800719D4 (resume point) */
-    { 0x800719E8u, 0x8002829Cu, 0xFu, 0x80ull, 662u },  /* [6] jal 0x800719E0 (resume point) */
-    { 0x800719F4u, 0x8002829Cu, 0xFu, 0x100ull, 663u },  /* [7] jal 0x800719EC (resume point) */
-    { 0x80071A00u, 0x8002829Cu, 0xFu, 0x200ull, 664u },  /* [8] jal 0x800719F8 (resume point) */
-    { 0x80071A0Cu, 0x8002826Cu, 0xFu, 0x400ull, 665u },  /* [9] jal 0x80071A04 (resume point) */
-    { 0x80071A18u, 0x8002826Cu, 0xFu, 0x800ull, 666u },  /* [10] jal 0x80071A10 (resume point) */
-    { 0x80071A24u, 0x8002826Cu, 0xFu, 0x1000ull, 667u },  /* [11] jal 0x80071A1C (resume point) */
-    { 0x80071A30u, 0x8002826Cu, 0xFu, 0x2000ull, 668u },  /* [12] jal 0x80071A28 (resume point) */
-    { 0x80071A3Cu, 0x8002826Cu, 0xFu, 0x4000ull, 669u },  /* [13] jal 0x80071A34 (resume point) */
-    { 0x80071A48u, 0x8002826Cu, 0xFu, 0x8000ull, 670u },  /* [14] jal 0x80071A40 (resume point) */
-    { 0x80071A54u, 0x8002826Cu, 0xFu, 0x10000ull, 671u },  /* [15] jal 0x80071A4C (resume point) */
-    { 0x80071A60u, 0x8002826Cu, 0xFu, 0x20000ull, 672u },  /* [16] jal 0x80071A58 (resume point) */
-    { 0x80071A70u, 0x80025248u, 0xFu, 0x0ull, 673u },  /* [17] jal 0x80071A68 (resume point) */
+    { 0x800719A0u, 0x80025200u, 0xFu, 0x2ull, 657u },  /* [0] jal 0x80071998 (resume point) */
+    { 0x800719ACu, 0x8002829Cu, 0xFu, 0x4ull, 658u },  /* [1] jal 0x800719A4 (resume point) */
+    { 0x800719B8u, 0x8002829Cu, 0xFu, 0x8ull, 659u },  /* [2] jal 0x800719B0 (resume point) */
+    { 0x800719C4u, 0x8002829Cu, 0xFu, 0x10ull, 660u },  /* [3] jal 0x800719BC (resume point) */
+    { 0x800719D0u, 0x8002829Cu, 0xFu, 0x20ull, 661u },  /* [4] jal 0x800719C8 (resume point) */
+    { 0x800719DCu, 0x8002829Cu, 0xFu, 0x40ull, 662u },  /* [5] jal 0x800719D4 (resume point) */
+    { 0x800719E8u, 0x8002829Cu, 0xFu, 0x80ull, 663u },  /* [6] jal 0x800719E0 (resume point) */
+    { 0x800719F4u, 0x8002829Cu, 0xFu, 0x100ull, 664u },  /* [7] jal 0x800719EC (resume point) */
+    { 0x80071A00u, 0x8002829Cu, 0xFu, 0x200ull, 665u },  /* [8] jal 0x800719F8 (resume point) */
+    { 0x80071A0Cu, 0x8002826Cu, 0xFu, 0x400ull, 666u },  /* [9] jal 0x80071A04 (resume point) */
+    { 0x80071A18u, 0x8002826Cu, 0xFu, 0x800ull, 667u },  /* [10] jal 0x80071A10 (resume point) */
+    { 0x80071A24u, 0x8002826Cu, 0xFu, 0x1000ull, 668u },  /* [11] jal 0x80071A1C (resume point) */
+    { 0x80071A30u, 0x8002826Cu, 0xFu, 0x2000ull, 669u },  /* [12] jal 0x80071A28 (resume point) */
+    { 0x80071A3Cu, 0x8002826Cu, 0xFu, 0x4000ull, 670u },  /* [13] jal 0x80071A34 (resume point) */
+    { 0x80071A48u, 0x8002826Cu, 0xFu, 0x8000ull, 671u },  /* [14] jal 0x80071A40 (resume point) */
+    { 0x80071A54u, 0x8002826Cu, 0xFu, 0x10000ull, 672u },  /* [15] jal 0x80071A4C (resume point) */
+    { 0x80071A60u, 0x8002826Cu, 0xFu, 0x20000ull, 673u },  /* [16] jal 0x80071A58 (resume point) */
+    { 0x80071A70u, 0x80025248u, 0xFu, 0x0ull, 674u },  /* [17] jal 0x80071A68 (resume point) */
 };
 static const RaDBody s_menus_80071990 = { s_menus_80071990_sites, 18u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18108,10 +18155,10 @@ static int ra_dbody_menus_80071990_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_80071B70(void);
 
 static const RaDSite s_menus_80071B70_sites[] = {
-    { 0x80071B84u, 0x8002827Cu, 0xFu, 0x2ull, 674u },  /* [0] jal 0x80071B7C (resume point) */
-    { 0x80071B90u, 0x8002827Cu, 0xFu, 0x4ull, 675u },  /* [1] jal 0x80071B88 (resume point) */
-    { 0x80071B9Cu, 0x8002827Cu, 0xFu, 0x8ull, 676u },  /* [2] jal 0x80071B94 (resume point) */
-    { 0x80071BA8u, 0x8002827Cu, 0xFu, 0x0ull, 677u },  /* [3] jal 0x80071BA0 (resume point) */
+    { 0x80071B84u, 0x8002827Cu, 0xFu, 0x2ull, 675u },  /* [0] jal 0x80071B7C (resume point) */
+    { 0x80071B90u, 0x8002827Cu, 0xFu, 0x4ull, 676u },  /* [1] jal 0x80071B88 (resume point) */
+    { 0x80071B9Cu, 0x8002827Cu, 0xFu, 0x8ull, 677u },  /* [2] jal 0x80071B94 (resume point) */
+    { 0x80071BA8u, 0x8002827Cu, 0xFu, 0x0ull, 678u },  /* [3] jal 0x80071BA0 (resume point) */
 };
 static const RaDBody s_menus_80071B70 = { s_menus_80071B70_sites, 4u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18156,15 +18203,15 @@ static int ra_dbody_menus_80071B70_resume(struct CPUState *cpu, int site, uint32
 int rad_menus_80071C2C(int);
 
 static const RaDSite s_menus_80071C2C_sites[] = {
-    { 0x80071C3Cu, 0x800727B4u, 0xFu, 0x2ull, 678u },  /* [0] jal 0x80071C34 (resume point) */
-    { 0x80071C48u, 0x80029BE4u, 0xFu, 0x4ull, 679u },  /* [1] jal 0x80071C40 (resume point) */
-    { 0x80071C50u, 0x80071A80u, 0xFu, 0x48ull, 680u },  /* [2] jal 0x80071C48 (resume point) */
-    { 0x80071C60u, 0x80071BB8u, 0xFu, 0x10ull, 681u },  /* [3] jal 0x80071C58 (resume point) */
-    { 0x80071C6Cu, 0x80029C24u, 0xFu, 0x20ull, 682u },  /* [4] jal 0x80071C64 (resume point) */
-    { 0x80071C74u, 0x80071AFCu, 0xFu, 0x40ull, 683u },  /* [5] jal 0x80071C6C (resume point) */
-    { 0x80071C7Cu, 0x80071B70u, 0xFu, 0x80ull, 684u },  /* [6] jal 0x80071C74 (resume point) */
-    { 0x80071C88u, 0x80029BF4u, 0xFu, 0x100ull, 685u },  /* [7] jal 0x80071C80 (resume point) */
-    { 0x80071C90u, 0x80071A80u, 0xFu, 0x0ull, 686u },  /* [8] jal 0x80071C88 (resume point) */
+    { 0x80071C3Cu, 0x800727B4u, 0xFu, 0x2ull, 679u },  /* [0] jal 0x80071C34 (resume point) */
+    { 0x80071C48u, 0x80029BE4u, 0xFu, 0x4ull, 680u },  /* [1] jal 0x80071C40 (resume point) */
+    { 0x80071C50u, 0x80071A80u, 0xFu, 0x48ull, 681u },  /* [2] jal 0x80071C48 (resume point) */
+    { 0x80071C60u, 0x80071BB8u, 0xFu, 0x10ull, 682u },  /* [3] jal 0x80071C58 (resume point) */
+    { 0x80071C6Cu, 0x80029C24u, 0xFu, 0x20ull, 683u },  /* [4] jal 0x80071C64 (resume point) */
+    { 0x80071C74u, 0x80071AFCu, 0xFu, 0x40ull, 684u },  /* [5] jal 0x80071C6C (resume point) */
+    { 0x80071C7Cu, 0x80071B70u, 0xFu, 0x80ull, 685u },  /* [6] jal 0x80071C74 (resume point) */
+    { 0x80071C88u, 0x80029BF4u, 0xFu, 0x100ull, 686u },  /* [7] jal 0x80071C80 (resume point) */
+    { 0x80071C90u, 0x80071A80u, 0xFu, 0x0ull, 687u },  /* [8] jal 0x80071C88 (resume point) */
 };
 static const RaDBody s_menus_80071C2C = { s_menus_80071C2C_sites, 9u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18263,9 +18310,9 @@ static int ra_dbody_menus_80071C2C_resume(struct CPUState *cpu, int site, uint32
 unsigned int rad_menus_80071CDC(int);
 
 static const RaDSite s_menus_80071CDC_sites[] = {
-    { 0x80071CECu, 0x800727B4u, 0xFu, 0x2ull, 687u },  /* [0] jal 0x80071CE4 (resume point) */
-    { 0x80071CF8u, 0x80029BE4u, 0xFu, 0x4ull, 688u },  /* [1] jal 0x80071CF0 (resume point) */
-    { 0x80071D00u, 0x80071A80u, 0xFu, 0x0ull, 689u },  /* [2] jal 0x80071CF8 (resume point) */
+    { 0x80071CECu, 0x800727B4u, 0xFu, 0x2ull, 688u },  /* [0] jal 0x80071CE4 (resume point) */
+    { 0x80071CF8u, 0x80029BE4u, 0xFu, 0x4ull, 689u },  /* [1] jal 0x80071CF0 (resume point) */
+    { 0x80071D00u, 0x80071A80u, 0xFu, 0x0ull, 690u },  /* [2] jal 0x80071CF8 (resume point) */
 };
 static const RaDBody s_menus_80071CDC = { s_menus_80071CDC_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18327,8 +18374,8 @@ static int ra_dbody_menus_80071CDC_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_800727E4(void);
 
 static const RaDSite s_menus_800727E4_sites[] = {
-    { 0x800727FCu, 0x80012704u, 0xFu, 0x2ull, 690u },  /* [0] jal 0x800727F4 (resume point) */
-    { 0x8007280Cu, 0x8002D694u, 0xFu, 0x0ull, 691u },  /* [1] jal 0x80072804 (resume point) */
+    { 0x800727FCu, 0x80012704u, 0xFu, 0x2ull, 691u },  /* [0] jal 0x800727F4 (resume point) */
+    { 0x8007280Cu, 0x8002D694u, 0xFu, 0x0ull, 692u },  /* [1] jal 0x80072804 (resume point) */
 };
 static const RaDBody s_menus_800727E4 = { s_menus_800727E4_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18384,7 +18431,7 @@ static int ra_dbody_menus_800727E4_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_8007281C(void);
 
 static const RaDSite s_menus_8007281C_sites[] = {
-    { 0x80072830u, 0x8001294Cu, 0xFu, 0x0ull, 692u },  /* [0] jal 0x80072828 (resume point) */
+    { 0x80072830u, 0x8001294Cu, 0xFu, 0x0ull, 693u },  /* [0] jal 0x80072828 (resume point) */
 };
 static const RaDBody s_menus_8007281C = { s_menus_8007281C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18429,7 +18476,7 @@ static int ra_dbody_menus_8007281C_resume(struct CPUState *cpu, int site, uint32
 int rad_menus_80073020(void);
 
 static const RaDSite s_menus_80073020_sites[] = {
-    { 0x80073030u, 0x80023264u, 0xFu, 0x1ull, 693u },  /* [0] jal 0x80073028 (resume point) */
+    { 0x80073030u, 0x80023264u, 0xFu, 0x1ull, 694u },  /* [0] jal 0x80073028 (resume point) */
 };
 static const RaDBody s_menus_80073020 = { s_menus_80073020_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18474,7 +18521,7 @@ static int ra_dbody_menus_80073020_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_800730E4(int, int);
 
 static const RaDSite s_menus_800730E4_sites[] = {
-    { 0x80073120u, 0x800234ECu, 0xFu, 0x0ull, 694u },  /* [0] jal 0x80073118 (resume point) */
+    { 0x80073120u, 0x800234ECu, 0xFu, 0x0ull, 695u },  /* [0] jal 0x80073118 (resume point) */
 };
 static const RaDBody s_menus_800730E4 = { s_menus_800730E4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18520,14 +18567,14 @@ static int ra_dbody_menus_800730E4_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_8007328C(void);
 
 static const RaDSite s_menus_8007328C_sites[] = {
-    { 0x800732A4u, 0x80076404u, 0xFu, 0xAull, 695u },  /* [0] jal 0x8007329C (resume point) */
-    { 0x800732C0u, 0x8005FF88u, 0xFu, 0x4ull, 696u },  /* [1] jal 0x800732B8 (resume point) */
-    { 0x800732CCu, 0x800730B0u, 0xFu, 0x0ull, 697u },  /* [2] jal 0x800732C4 (resume point) */
-    { 0x800732F0u, 0x8005FF88u, 0xFu, 0x10ull, 698u },  /* [3] jal 0x800732E8 (resume point) */
-    { 0x8007332Cu, 0x80075674u, 0xFu, 0x20ull, 699u },  /* [4] jal 0x80073324 (resume point) */
-    { 0x80073354u, 0x80075674u, 0xFu, 0x40ull, 700u },  /* [5] jal 0x8007334C (resume point) */
-    { 0x80073374u, 0x80016514u, 0xFu, 0x80ull, 701u },  /* [6] jal 0x8007336C (resume point) */
-    { 0x8007337Cu, 0x80074154u, 0xFu, 0x0ull, 702u },  /* [7] jal 0x80073374 (resume point) */
+    { 0x800732A4u, 0x80076404u, 0xFu, 0xAull, 696u },  /* [0] jal 0x8007329C (resume point) */
+    { 0x800732C0u, 0x8005FF88u, 0xFu, 0x4ull, 697u },  /* [1] jal 0x800732B8 (resume point) */
+    { 0x800732CCu, 0x800730B0u, 0xFu, 0x0ull, 698u },  /* [2] jal 0x800732C4 (resume point) */
+    { 0x800732F0u, 0x8005FF88u, 0xFu, 0x10ull, 699u },  /* [3] jal 0x800732E8 (resume point) */
+    { 0x8007332Cu, 0x80075674u, 0xFu, 0x20ull, 700u },  /* [4] jal 0x80073324 (resume point) */
+    { 0x80073354u, 0x80075674u, 0xFu, 0x40ull, 701u },  /* [5] jal 0x8007334C (resume point) */
+    { 0x80073374u, 0x80016514u, 0xFu, 0x80ull, 702u },  /* [6] jal 0x8007336C (resume point) */
+    { 0x8007337Cu, 0x80074154u, 0xFu, 0x0ull, 703u },  /* [7] jal 0x80073374 (resume point) */
 };
 static const RaDBody s_menus_8007328C = { s_menus_8007328C_sites, 8u, 0x1ull, 1u, 0x1Cu, 0x24u };
 
@@ -18643,13 +18690,13 @@ static int ra_dbody_menus_8007328C_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_800738AC(void);
 
 static const RaDSite s_menus_800738AC_sites[] = {
-    { 0x800738BCu, 0x80076404u, 0xFu, 0x2Aull, 703u },  /* [0] jal 0x800738B4 (resume point) */
-    { 0x80073960u, 0x800761C8u, 0xFu, 0x24ull, 704u },  /* [1] jal 0x80073958 (resume point) */
-    { 0x80073974u, 0x800761C8u, 0xFu, 0x22ull, 705u },  /* [2] jal 0x8007396C (resume point) */
-    { 0x800739D0u, 0x80074014u, 0xFu, 0x10ull, 706u },  /* [3] jal 0x800739C8 (resume point) */
-    { 0x800739D8u, 0x80074154u, 0xFu, 0x20ull, 707u },  /* [4] jal 0x800739D0 (resume point) */
-    { 0x800739E0u, 0x8005FF88u, 0xFu, 0x40ull, 708u },  /* [5] jal 0x800739D8 (resume point) */
-    { 0x800739E8u, 0x80074154u, 0xFu, 0x0ull, 709u },  /* [6] jal 0x800739E0 (resume point) */
+    { 0x800738BCu, 0x80076404u, 0xFu, 0x2Aull, 704u },  /* [0] jal 0x800738B4 (resume point) */
+    { 0x80073960u, 0x800761C8u, 0xFu, 0x24ull, 705u },  /* [1] jal 0x80073958 (resume point) */
+    { 0x80073974u, 0x800761C8u, 0xFu, 0x22ull, 706u },  /* [2] jal 0x8007396C (resume point) */
+    { 0x800739D0u, 0x80074014u, 0xFu, 0x10ull, 707u },  /* [3] jal 0x800739C8 (resume point) */
+    { 0x800739D8u, 0x80074154u, 0xFu, 0x20ull, 708u },  /* [4] jal 0x800739D0 (resume point) */
+    { 0x800739E0u, 0x8005FF88u, 0xFu, 0x40ull, 709u },  /* [5] jal 0x800739D8 (resume point) */
+    { 0x800739E8u, 0x80074154u, 0xFu, 0x0ull, 710u },  /* [6] jal 0x800739E0 (resume point) */
 };
 static const RaDBody s_menus_800738AC = { s_menus_800738AC_sites, 7u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18725,8 +18772,8 @@ static int ra_dbody_menus_800738AC_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_80075674(unsigned int, int, int, int, int, int, int);
 
 static const RaDSite s_menus_80075674_sites[] = {
-    { 0x80075724u, 0x80033314u, 0xFu, 0x2ull, 710u },  /* [0] jal 0x8007571C (resume point) */
-    { 0x80075830u, 0x80033350u, 0xFu, 0x1ull, 711u },  /* [1] jal 0x80075828 (resume point) */
+    { 0x80075724u, 0x80033314u, 0xFu, 0x2ull, 711u },  /* [0] jal 0x8007571C (resume point) */
+    { 0x80075830u, 0x80033350u, 0xFu, 0x1ull, 712u },  /* [1] jal 0x80075828 (resume point) */
 };
 static const RaDBody s_menus_80075674 = { s_menus_80075674_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18797,7 +18844,7 @@ static int ra_dbody_menus_80075674_resume(struct CPUState *cpu, int site, uint32
 int rad_menus_800763B0(void);
 
 static const RaDSite s_menus_800763B0_sites[] = {
-    { 0x800763D0u, 0x80072E4Cu, 0xFu, 0x0ull, 712u },  /* [0] jal 0x800763C8 (resume point) */
+    { 0x800763D0u, 0x80072E4Cu, 0xFu, 0x0ull, 713u },  /* [0] jal 0x800763C8 (resume point) */
 };
 static const RaDBody s_menus_800763B0 = { s_menus_800763B0_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18846,7 +18893,7 @@ static int ra_dbody_menus_800763B0_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_800763E4(void);
 
 static const RaDSite s_menus_800763E4_sites[] = {
-    { 0x800763F4u, 0x800765B0u, 0xFu, 0x0ull, 713u },  /* [0] jal 0x800763EC (resume point) */
+    { 0x800763F4u, 0x800765B0u, 0xFu, 0x0ull, 714u },  /* [0] jal 0x800763EC (resume point) */
 };
 static const RaDBody s_menus_800763E4 = { s_menus_800763E4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -18890,17 +18937,17 @@ static int ra_dbody_menus_800763E4_resume(struct CPUState *cpu, int site, uint32
 void rad_menus_80076404(unsigned char);
 
 static const RaDSite s_menus_80076404_sites[] = {
-    { 0x80076424u, 0x80071CDCu, 0xFu, 0x2ull, 714u },  /* [0] jal 0x8007641C (resume point) */
-    { 0x80076430u, 0x80071CDCu, 0xFu, 0x444ull, 715u },  /* [1] jal 0x80076428 (resume point) */
-    { 0x8007644Cu, 0x80071C2Cu, 0xFu, 0x448ull, 716u },  /* [2] jal 0x80076444 (resume point) */
-    { 0x8007646Cu, 0x80075E18u, 0xFu, 0x10ull, 717u },  /* [3] jal 0x80076464 (resume point) */
-    { 0x800764A4u, 0x80075674u, 0xFu, 0x20ull, 718u },  /* [4] jal 0x8007649C (resume point) */
-    { 0x800764B8u, 0x80075890u, 0xFu, 0x440ull, 719u },  /* [5] jal 0x800764B0 (resume point) */
-    { 0x800764D4u, 0x80071C2Cu, 0xFu, 0x480ull, 720u },  /* [6] jal 0x800764CC (resume point) */
-    { 0x800764F4u, 0x80075E18u, 0xFu, 0x100ull, 721u },  /* [7] jal 0x800764EC (resume point) */
-    { 0x8007652Cu, 0x80075674u, 0xFu, 0x200ull, 722u },  /* [8] jal 0x80076524 (resume point) */
-    { 0x80076540u, 0x80075890u, 0xFu, 0x400ull, 723u },  /* [9] jal 0x80076538 (resume point) */
-    { 0x8007655Cu, 0x80074154u, 0xEu, 0x0ull, 724u },  /* [10] jal 0x80076554 (resume point) */
+    { 0x80076424u, 0x80071CDCu, 0xFu, 0x2ull, 715u },  /* [0] jal 0x8007641C (resume point) */
+    { 0x80076430u, 0x80071CDCu, 0xFu, 0x444ull, 716u },  /* [1] jal 0x80076428 (resume point) */
+    { 0x8007644Cu, 0x80071C2Cu, 0xFu, 0x448ull, 717u },  /* [2] jal 0x80076444 (resume point) */
+    { 0x8007646Cu, 0x80075E18u, 0xFu, 0x10ull, 718u },  /* [3] jal 0x80076464 (resume point) */
+    { 0x800764A4u, 0x80075674u, 0xFu, 0x20ull, 719u },  /* [4] jal 0x8007649C (resume point) */
+    { 0x800764B8u, 0x80075890u, 0xFu, 0x440ull, 720u },  /* [5] jal 0x800764B0 (resume point) */
+    { 0x800764D4u, 0x80071C2Cu, 0xFu, 0x480ull, 721u },  /* [6] jal 0x800764CC (resume point) */
+    { 0x800764F4u, 0x80075E18u, 0xFu, 0x100ull, 722u },  /* [7] jal 0x800764EC (resume point) */
+    { 0x8007652Cu, 0x80075674u, 0xFu, 0x200ull, 723u },  /* [8] jal 0x80076524 (resume point) */
+    { 0x80076540u, 0x80075890u, 0xFu, 0x400ull, 724u },  /* [9] jal 0x80076538 (resume point) */
+    { 0x8007655Cu, 0x80074154u, 0xEu, 0x0ull, 725u },  /* [10] jal 0x80076554 (resume point) */
 };
 static const RaDBody s_menus_80076404 = { s_menus_80076404_sites, 11u, 0x1ull, 1u, 0x1Cu, 0x24u };
 
@@ -19010,23 +19057,23 @@ static int ra_dbody_menus_80076404_resume(struct CPUState *cpu, int site, uint32
 void rad_race_8005E8D4(void);
 
 static const RaDSite s_race_8005E8D4_sites[] = {
-    { 0x8005E8FCu, 0x8001294Cu, 0xFu, 0x2ull, 725u },  /* [0] jal 0x8005E8F4 (resume point) */
-    { 0x8005E904u, 0x8005FAB8u, 0xFu, 0x4ull, 726u },  /* [1] jal 0x8005E8FC (resume point) */
-    { 0x8005E914u, 0x80019BE4u, 0xFu, 0x8ull, 727u },  /* [2] jal 0x8005E90C (resume point) */
-    { 0x8005E920u, 0x8001A090u, 0xFu, 0x10ull, 728u },  /* [3] jal 0x8005E918 (resume point) */
-    { 0x8005E92Cu, 0x8001294Cu, 0xFu, 0x28ull, 729u },  /* [4] jal 0x8005E924 (resume point) */
-    { 0x8005E94Cu, 0x8001294Cu, 0xFu, 0x40ull, 730u },  /* [5] jal 0x8005E944 (resume point) */
-    { 0x8005E964u, 0x8001294Cu, 0xFu, 0xC0ull, 731u },  /* [6] jal 0x8005E95C (resume point) */
-    { 0x8005E980u, 0x8001294Cu, 0xFu, 0x100ull, 732u },  /* [7] jal 0x8005E978 (resume point) */
-    { 0x8005E994u, 0x8001294Cu, 0xFu, 0x200ull, 733u },  /* [8] jal 0x8005E98C (resume point) */
-    { 0x8005E9A0u, 0x80019BE4u, 0xFu, 0x400ull, 734u },  /* [9] jal 0x8005E998 (resume point) */
-    { 0x8005E9ACu, 0x8001A090u, 0xFu, 0x800ull, 735u },  /* [10] jal 0x8005E9A4 (resume point) */
-    { 0x8005E9B8u, 0x8001294Cu, 0xFu, 0x1400ull, 736u },  /* [11] jal 0x8005E9B0 (resume point) */
-    { 0x8005E9D8u, 0x8001294Cu, 0xFu, 0x2000ull, 737u },  /* [12] jal 0x8005E9D0 (resume point) */
-    { 0x8005E9E8u, 0x80019BE4u, 0xFu, 0x4000ull, 738u },  /* [13] jal 0x8005E9E0 (resume point) */
-    { 0x8005E9F4u, 0x8001A090u, 0xFu, 0x8000ull, 739u },  /* [14] jal 0x8005E9EC (resume point) */
-    { 0x8005EA00u, 0x8001294Cu, 0xFu, 0x14000ull, 740u },  /* [15] jal 0x8005E9F8 (resume point) */
-    { 0x8005EA18u, 0x8001294Cu, 0xFu, 0x0ull, 741u },  /* [16] jal 0x8005EA10 (resume point) */
+    { 0x8005E8FCu, 0x8001294Cu, 0xFu, 0x2ull, 726u },  /* [0] jal 0x8005E8F4 (resume point) */
+    { 0x8005E904u, 0x8005FAB8u, 0xFu, 0x4ull, 727u },  /* [1] jal 0x8005E8FC (resume point) */
+    { 0x8005E914u, 0x80019BE4u, 0xFu, 0x8ull, 728u },  /* [2] jal 0x8005E90C (resume point) */
+    { 0x8005E920u, 0x8001A090u, 0xFu, 0x10ull, 729u },  /* [3] jal 0x8005E918 (resume point) */
+    { 0x8005E92Cu, 0x8001294Cu, 0xFu, 0x28ull, 730u },  /* [4] jal 0x8005E924 (resume point) */
+    { 0x8005E94Cu, 0x8001294Cu, 0xFu, 0x40ull, 731u },  /* [5] jal 0x8005E944 (resume point) */
+    { 0x8005E964u, 0x8001294Cu, 0xFu, 0xC0ull, 732u },  /* [6] jal 0x8005E95C (resume point) */
+    { 0x8005E980u, 0x8001294Cu, 0xFu, 0x100ull, 733u },  /* [7] jal 0x8005E978 (resume point) */
+    { 0x8005E994u, 0x8001294Cu, 0xFu, 0x200ull, 734u },  /* [8] jal 0x8005E98C (resume point) */
+    { 0x8005E9A0u, 0x80019BE4u, 0xFu, 0x400ull, 735u },  /* [9] jal 0x8005E998 (resume point) */
+    { 0x8005E9ACu, 0x8001A090u, 0xFu, 0x800ull, 736u },  /* [10] jal 0x8005E9A4 (resume point) */
+    { 0x8005E9B8u, 0x8001294Cu, 0xFu, 0x1400ull, 737u },  /* [11] jal 0x8005E9B0 (resume point) */
+    { 0x8005E9D8u, 0x8001294Cu, 0xFu, 0x2000ull, 738u },  /* [12] jal 0x8005E9D0 (resume point) */
+    { 0x8005E9E8u, 0x80019BE4u, 0xFu, 0x4000ull, 739u },  /* [13] jal 0x8005E9E0 (resume point) */
+    { 0x8005E9F4u, 0x8001A090u, 0xFu, 0x8000ull, 740u },  /* [14] jal 0x8005E9EC (resume point) */
+    { 0x8005EA00u, 0x8001294Cu, 0xFu, 0x14000ull, 741u },  /* [15] jal 0x8005E9F8 (resume point) */
+    { 0x8005EA18u, 0x8001294Cu, 0xFu, 0x0ull, 742u },  /* [16] jal 0x8005EA10 (resume point) */
 };
 static const RaDBody s_race_8005E8D4 = { s_race_8005E8D4_sites, 17u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19125,10 +19172,10 @@ static int ra_dbody_race_8005E8D4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8005EA34(void);
 
 static const RaDSite s_race_8005EA34_sites[] = {
-    { 0x8005EA50u, 0x80027064u, 0xFu, 0x2ull, 742u },  /* [0] jal 0x8005EA48 (resume point) */
-    { 0x8005EA64u, 0x80027064u, 0xFu, 0x4ull, 743u },  /* [1] jal 0x8005EA5C (resume point) */
-    { 0x8005EA88u, 0x800270B0u, 0xFu, 0xCull, 744u },  /* [2] jal 0x8005EA80 (resume point) */
-    { 0x8005EABCu, 0x800288F0u, 0xFu, 0x8ull, 745u },  /* [3] jal 0x8005EAB4 (resume point) */
+    { 0x8005EA50u, 0x80027064u, 0xFu, 0x2ull, 743u },  /* [0] jal 0x8005EA48 (resume point) */
+    { 0x8005EA64u, 0x80027064u, 0xFu, 0x4ull, 744u },  /* [1] jal 0x8005EA5C (resume point) */
+    { 0x8005EA88u, 0x800270B0u, 0xFu, 0xCull, 745u },  /* [2] jal 0x8005EA80 (resume point) */
+    { 0x8005EABCu, 0x800288F0u, 0xFu, 0x8ull, 746u },  /* [3] jal 0x8005EAB4 (resume point) */
 };
 static const RaDBody s_race_8005EA34 = { s_race_8005EA34_sites, 4u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19193,7 +19240,7 @@ static int ra_dbody_race_8005EA34_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8005EB14(int);
 
 static const RaDSite s_race_8005EB14_sites[] = {
-    { 0x8005EB7Cu, 0x80012704u, 0xFu, 0x0ull, 746u },  /* [0] jal 0x8005EB74 (resume point) */
+    { 0x8005EB7Cu, 0x80012704u, 0xFu, 0x0ull, 747u },  /* [0] jal 0x8005EB74 (resume point) */
 };
 static const RaDBody s_race_8005EB14 = { s_race_8005EB14_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19241,8 +19288,8 @@ static int ra_dbody_race_8005EB14_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8005F8FC(unsigned int, unsigned int, short);
 
 static const RaDSite s_race_8005F8FC_sites[] = {
-    { 0x8005F944u, 0x8001AD28u, 0xFu, 0x0ull, 747u },  /* [0] jal 0x8005F93C (resume point) */
-    { 0x8005F984u, 0x8001AA38u, 0xFu, 0x2ull, 748u },  /* [1] jal 0x8005F97C (resume point) */
+    { 0x8005F944u, 0x8001AD28u, 0xFu, 0x0ull, 748u },  /* [0] jal 0x8005F93C (resume point) */
+    { 0x8005F984u, 0x8001AA38u, 0xFu, 0x2ull, 749u },  /* [1] jal 0x8005F97C (resume point) */
 };
 static const RaDBody s_race_8005F8FC = { s_race_8005F8FC_sites, 2u, 0x3ull, 1u, 0x14u, 0x1Cu };
 
@@ -19312,7 +19359,7 @@ static int ra_dbody_race_8005F8FC_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8005FA2C(int);
 
 static const RaDSite s_race_8005FA2C_sites[] = {
-    { 0x8005FA84u, 0x8003418Cu, 0xFu, 0x1ull, 749u },  /* [0] jal 0x8005FA7C (resume point) */
+    { 0x8005FA84u, 0x8003418Cu, 0xFu, 0x1ull, 750u },  /* [0] jal 0x8005FA7C (resume point) */
 };
 static const RaDBody s_race_8005FA2C = { s_race_8005FA2C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19359,7 +19406,7 @@ static int ra_dbody_race_8005FA2C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8005FAB8(void);
 
 static const RaDSite s_race_8005FAB8_sites[] = {
-    { 0x8005FAF8u, 0x8001294Cu, 0xFu, 0x1ull, 750u },  /* [0] jal 0x8005FAF0 (resume point) */
+    { 0x8005FAF8u, 0x8001294Cu, 0xFu, 0x1ull, 751u },  /* [0] jal 0x8005FAF0 (resume point) */
 };
 static const RaDBody s_race_8005FAB8 = { s_race_8005FAB8_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19404,7 +19451,7 @@ static int ra_dbody_race_8005FAB8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8005FF74(unsigned int, unsigned int);
 
 static const RaDSite s_race_8005FF74_sites[] = {
-    { 0x8005FF84u, 0x8003418Cu, 0xFu, 0x0ull, 751u },  /* [0] jal 0x8005FF7C (resume point) */
+    { 0x8005FF84u, 0x8003418Cu, 0xFu, 0x0ull, 752u },  /* [0] jal 0x8005FF7C (resume point) */
 };
 static const RaDBody s_race_8005FF74 = { s_race_8005FF74_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19452,8 +19499,8 @@ static int ra_dbody_race_8005FF74_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800611B0(unsigned int);
 
 static const RaDSite s_race_800611B0_sites[] = {
-    { 0x800611DCu, 0x800607E8u, 0xFu, 0x2ull, 752u },  /* [0] jal 0x800611D4 (resume point) */
-    { 0x800611FCu, 0x800607E8u, 0xFu, 0x0ull, 753u },  /* [1] jal 0x800611F4 (resume point) */
+    { 0x800611DCu, 0x800607E8u, 0xFu, 0x2ull, 753u },  /* [0] jal 0x800611D4 (resume point) */
+    { 0x800611FCu, 0x800607E8u, 0xFu, 0x0ull, 754u },  /* [1] jal 0x800611F4 (resume point) */
 };
 static const RaDBody s_race_800611B0 = { s_race_800611B0_sites, 2u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -19511,8 +19558,8 @@ static int ra_dbody_race_800611B0_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800614A8(unsigned int);
 
 static const RaDSite s_race_800614A8_sites[] = {
-    { 0x8006150Cu, 0x800271FCu, 0xFu, 0x2ull, 754u },  /* [0] jal 0x80061504 (resume point) */
-    { 0x8006151Cu, 0x800270B0u, 0xFu, 0x0ull, 755u },  /* [1] jal 0x80061514 (resume point) */
+    { 0x8006150Cu, 0x800271FCu, 0xFu, 0x2ull, 755u },  /* [0] jal 0x80061504 (resume point) */
+    { 0x8006151Cu, 0x800270B0u, 0xFu, 0x0ull, 756u },  /* [1] jal 0x80061514 (resume point) */
 };
 static const RaDBody s_race_800614A8 = { s_race_800614A8_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19569,7 +19616,7 @@ static int ra_dbody_race_800614A8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800625D4(unsigned int, unsigned int);
 
 static const RaDSite s_race_800625D4_sites[] = {
-    { 0x8006260Cu, 0x8006522Cu, 0xFu, 0x0ull, 756u },  /* [0] jal 0x80062604 (resume point) */
+    { 0x8006260Cu, 0x8006522Cu, 0xFu, 0x0ull, 757u },  /* [0] jal 0x80062604 (resume point) */
 };
 static const RaDBody s_race_800625D4 = { s_race_800625D4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19626,10 +19673,10 @@ static int ra_dbody_race_800625D4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_8006261C(unsigned int);
 
 static const RaDSite s_race_8006261C_sites[] = {
-    { 0x80062674u, 0x8007F0D0u, 0xFu, 0x6ull, 757u },  /* [0] jal 0x8006266C (resume point) */
-    { 0x800626C4u, 0x8006049Cu, 0xFu, 0x6ull, 758u },  /* [1] jal 0x800626BC (resume point) */
-    { 0x800626DCu, 0x8001B5B0u, 0xFu, 0xEull, 759u },  /* [2] jal 0x800626D4 (resume point) */
-    { 0x80062710u, 0x8001B5B0u, 0xFu, 0x0ull, 760u },  /* [3] jal 0x80062708 (resume point) */
+    { 0x80062674u, 0x8007F0D0u, 0xFu, 0x6ull, 758u },  /* [0] jal 0x8006266C (resume point) */
+    { 0x800626C4u, 0x8006049Cu, 0xFu, 0x6ull, 759u },  /* [1] jal 0x800626BC (resume point) */
+    { 0x800626DCu, 0x8001B5B0u, 0xFu, 0xEull, 760u },  /* [2] jal 0x800626D4 (resume point) */
+    { 0x80062710u, 0x8001B5B0u, 0xFu, 0x0ull, 761u },  /* [3] jal 0x80062708 (resume point) */
 };
 static const RaDBody s_race_8006261C = { s_race_8006261C_sites, 4u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19715,7 +19762,7 @@ static int ra_dbody_race_8006261C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006275C(unsigned int, unsigned int);
 
 static const RaDSite s_race_8006275C_sites[] = {
-    { 0x800627A0u, 0x80064C00u, 0xFu, 0x0ull, 761u },  /* [0] jal 0x80062798 (resume point) */
+    { 0x800627A0u, 0x80064C00u, 0xFu, 0x0ull, 762u },  /* [0] jal 0x80062798 (resume point) */
 };
 static const RaDBody s_race_8006275C = { s_race_8006275C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19772,7 +19819,7 @@ static int ra_dbody_race_8006275C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80062838(unsigned int, unsigned int);
 
 static const RaDSite s_race_80062838_sites[] = {
-    { 0x80062884u, 0x80064C00u, 0xFu, 0x0ull, 762u },  /* [0] jal 0x8006287C (resume point) */
+    { 0x80062884u, 0x80064C00u, 0xFu, 0x0ull, 763u },  /* [0] jal 0x8006287C (resume point) */
 };
 static const RaDBody s_race_80062838 = { s_race_80062838_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19829,7 +19876,7 @@ static int ra_dbody_race_80062838_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80062CB0(unsigned int, unsigned int);
 
 static const RaDSite s_race_80062CB0_sites[] = {
-    { 0x80062CE4u, 0x80064F90u, 0xFu, 0x0ull, 763u },  /* [0] jal 0x80062CDC (resume point) */
+    { 0x80062CE4u, 0x80064F90u, 0xFu, 0x0ull, 764u },  /* [0] jal 0x80062CDC (resume point) */
 };
 static const RaDBody s_race_80062CB0 = { s_race_80062CB0_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19878,7 +19925,7 @@ static int ra_dbody_race_80062CB0_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80062CF4(unsigned int);
 
 static const RaDSite s_race_80062CF4_sites[] = {
-    { 0x80062D24u, 0x80065034u, 0xFu, 0x0ull, 764u },  /* [0] jal 0x80062D1C (resume point) */
+    { 0x80062D24u, 0x80065034u, 0xFu, 0x0ull, 765u },  /* [0] jal 0x80062D1C (resume point) */
 };
 static const RaDBody s_race_80062CF4 = { s_race_80062CF4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -19926,8 +19973,8 @@ static int ra_dbody_race_80062CF4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80063548(unsigned int);
 
 static const RaDSite s_race_80063548_sites[] = {
-    { 0x800635A8u, 0x80013AD8u, 0xEu, 0x2ull, 765u },  /* [0] jal 0x800635A0 (resume point) */
-    { 0x800635C8u, 0x8005FC48u, 0xFu, 0x0ull, 766u },  /* [1] jal 0x800635C0 (resume point) */
+    { 0x800635A8u, 0x80013AD8u, 0xEu, 0x2ull, 766u },  /* [0] jal 0x800635A0 (resume point) */
+    { 0x800635C8u, 0x8005FC48u, 0xFu, 0x0ull, 767u },  /* [1] jal 0x800635C0 (resume point) */
 };
 static const RaDBody s_race_80063548 = { s_race_80063548_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -19983,7 +20030,7 @@ static int ra_dbody_race_80063548_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800638C4(unsigned int, int);
 
 static const RaDSite s_race_800638C4_sites[] = {
-    { 0x800638E4u, 0x80064F04u, 0xFu, 0x0ull, 767u },  /* [0] jal 0x800638DC (resume point) */
+    { 0x800638E4u, 0x80064F04u, 0xFu, 0x0ull, 768u },  /* [0] jal 0x800638DC (resume point) */
 };
 static const RaDBody s_race_800638C4 = { s_race_800638C4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20039,7 +20086,7 @@ static int ra_dbody_race_800638C4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80063A7C(unsigned int);
 
 static const RaDSite s_race_80063A7C_sites[] = {
-    { 0x80063B1Cu, 0x80014374u, 0xFu, 0x0ull, 768u },  /* [0] jal 0x80063B14 (resume point) */
+    { 0x80063B1Cu, 0x80014374u, 0xFu, 0x0ull, 769u },  /* [0] jal 0x80063B14 (resume point) */
 };
 static const RaDBody s_race_80063A7C = { s_race_80063A7C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20088,8 +20135,8 @@ static int ra_dbody_race_80063A7C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80063FAC(unsigned int, unsigned int);
 
 static const RaDSite s_race_80063FAC_sites[] = {
-    { 0x80064014u, 0x800654F0u, 0xFu, 0x2ull, 769u },  /* [0] jal 0x8006400C (resume point) */
-    { 0x80064040u, 0x8005FF94u, 0xFu, 0x0ull, 770u },  /* [1] jal 0x80064038 (resume point) */
+    { 0x80064014u, 0x800654F0u, 0xFu, 0x2ull, 770u },  /* [0] jal 0x8006400C (resume point) */
+    { 0x80064040u, 0x8005FF94u, 0xFu, 0x0ull, 771u },  /* [1] jal 0x80064038 (resume point) */
 };
 static const RaDBody s_race_80063FAC = { s_race_80063FAC_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -20147,8 +20194,8 @@ static int ra_dbody_race_80063FAC_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800647D4(unsigned int, unsigned int);
 
 static const RaDSite s_race_800647D4_sites[] = {
-    { 0x80064834u, 0x800654F0u, 0xFu, 0x2ull, 771u },  /* [0] jal 0x8006482C (resume point) */
-    { 0x80064860u, 0x8005FF94u, 0xFu, 0x0ull, 772u },  /* [1] jal 0x80064858 (resume point) */
+    { 0x80064834u, 0x800654F0u, 0xFu, 0x2ull, 772u },  /* [0] jal 0x8006482C (resume point) */
+    { 0x80064860u, 0x8005FF94u, 0xFu, 0x0ull, 773u },  /* [1] jal 0x80064858 (resume point) */
 };
 static const RaDBody s_race_800647D4 = { s_race_800647D4_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -20206,9 +20253,9 @@ static int ra_dbody_race_800647D4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80064880(unsigned int);
 
 static const RaDSite s_race_80064880_sites[] = {
-    { 0x80064938u, 0x8005FC48u, 0x7u, 0x0ull, 773u },  /* [0] jal 0x80064930 (resume point) */
-    { 0x80064A00u, 0x80060074u, 0xFu, 0x0ull, 774u },  /* [1] jal 0x800649F8 (resume point) */
-    { 0x80064A1Cu, 0x8005FC48u, 0x7u, 0x0ull, 775u },  /* [2] jal 0x80064A14 (resume point) */
+    { 0x80064938u, 0x8005FC48u, 0x7u, 0x0ull, 774u },  /* [0] jal 0x80064930 (resume point) */
+    { 0x80064A00u, 0x80060074u, 0xFu, 0x0ull, 775u },  /* [1] jal 0x800649F8 (resume point) */
+    { 0x80064A1Cu, 0x8005FC48u, 0x7u, 0x0ull, 776u },  /* [2] jal 0x80064A14 (resume point) */
 };
 static const RaDBody s_race_80064880 = { s_race_80064880_sites, 3u, 0x7ull, 1u, 0x14u, 0x1Cu };
 
@@ -20282,7 +20329,7 @@ static int ra_dbody_race_80064880_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80064B7C(unsigned int, unsigned int, unsigned int);
 
 static const RaDSite s_race_80064B7C_sites[] = {
-    { 0x80064BE8u, 0x80060A88u, 0xFu, 0x0ull, 776u },  /* [0] jal 0x80064BE0 (resume point) */
+    { 0x80064BE8u, 0x80060A88u, 0xFu, 0x0ull, 777u },  /* [0] jal 0x80064BE0 (resume point) */
 };
 static const RaDBody s_race_80064B7C = { s_race_80064B7C_sites, 1u, 0x1ull, 1u, 0x10u, 0x18u };
 
@@ -20334,11 +20381,11 @@ static int ra_dbody_race_80064B7C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80065744(unsigned int, int, int, int);
 
 static const RaDSite s_race_80065744_sites[] = {
-    { 0x80065778u, 0x8007E91Cu, 0xFu, 0x2ull, 777u },  /* [0] jal 0x80065770 (resume point) */
-    { 0x80065784u, 0x8006A538u, 0xFu, 0x4ull, 778u },  /* [1] jal 0x8006577C (resume point) */
-    { 0x80065794u, 0x80082098u, 0xFu, 0x8ull, 779u },  /* [2] jal 0x8006578C (resume point) */
-    { 0x800657A0u, 0x80082098u, 0xFu, 0x10ull, 780u },  /* [3] jal 0x80065798 (resume point) */
-    { 0x800657A8u, 0x80020068u, 0xFu, 0x0ull, 781u },  /* [4] jal 0x800657A0 (resume point) */
+    { 0x80065778u, 0x8007E91Cu, 0xFu, 0x2ull, 778u },  /* [0] jal 0x80065770 (resume point) */
+    { 0x80065784u, 0x8006A538u, 0xFu, 0x4ull, 779u },  /* [1] jal 0x8006577C (resume point) */
+    { 0x80065794u, 0x80082098u, 0xFu, 0x8ull, 780u },  /* [2] jal 0x8006578C (resume point) */
+    { 0x800657A0u, 0x80082098u, 0xFu, 0x10ull, 781u },  /* [3] jal 0x80065798 (resume point) */
+    { 0x800657A8u, 0x80020068u, 0xFu, 0x0ull, 782u },  /* [4] jal 0x800657A0 (resume point) */
 };
 static const RaDBody s_race_80065744 = { s_race_80065744_sites, 5u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20413,7 +20460,7 @@ static int ra_dbody_race_80065744_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80066A38(unsigned int, unsigned int, unsigned int, unsigned int);
 
 static const RaDSite s_race_80066A38_sites[] = {
-    { 0x80066B00u, 0x80067B70u, 0x9u, 0x0ull, 782u },  /* [0] jal 0x80066AF8 (resume point) */
+    { 0x80066B00u, 0x80067B70u, 0x9u, 0x0ull, 783u },  /* [0] jal 0x80066AF8 (resume point) */
 };
 static const RaDBody s_race_80066A38 = { s_race_80066A38_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20462,9 +20509,9 @@ static int ra_dbody_race_80066A38_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80067480(unsigned int);
 
 static const RaDSite s_race_80067480_sites[] = {
-    { 0x8006752Cu, 0x80014184u, 0xFu, 0x2ull, 783u },  /* [0] jal 0x80067524 (resume point) */
-    { 0x80067540u, 0x8007A0D0u, 0xFu, 0x4ull, 784u },  /* [1] jal 0x80067538 (resume point) */
-    { 0x80067550u, 0x8007A0D0u, 0xFu, 0x1ull, 785u },  /* [2] jal 0x80067548 (resume point) */
+    { 0x8006752Cu, 0x80014184u, 0xFu, 0x2ull, 784u },  /* [0] jal 0x80067524 (resume point) */
+    { 0x80067540u, 0x8007A0D0u, 0xFu, 0x4ull, 785u },  /* [1] jal 0x80067538 (resume point) */
+    { 0x80067550u, 0x8007A0D0u, 0xFu, 0x1ull, 786u },  /* [2] jal 0x80067548 (resume point) */
 };
 static const RaDBody s_race_80067480 = { s_race_80067480_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20522,8 +20569,8 @@ static int ra_dbody_race_80067480_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80068330(unsigned int);
 
 static const RaDSite s_race_80068330_sites[] = {
-    { 0x8006834Cu, 0x80067AC8u, 0xFu, 0x2ull, 786u },  /* [0] jal 0x80068344 (resume point) */
-    { 0x80068360u, 0x80067AC8u, 0xFu, 0x0ull, 787u },  /* [1] jal 0x80068358 (resume point) */
+    { 0x8006834Cu, 0x80067AC8u, 0xFu, 0x2ull, 787u },  /* [0] jal 0x80068344 (resume point) */
+    { 0x80068360u, 0x80067AC8u, 0xFu, 0x0ull, 788u },  /* [1] jal 0x80068358 (resume point) */
 };
 static const RaDBody s_race_80068330 = { s_race_80068330_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20570,8 +20617,8 @@ static int ra_dbody_race_80068330_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800683A8(unsigned int, int);
 
 static const RaDSite s_race_800683A8_sites[] = {
-    { 0x800683D0u, 0x800683F8u, 0xFu, 0x2ull, 788u },  /* [0] jal 0x800683C8 (resume point) */
-    { 0x800683E4u, 0x80020090u, 0xFu, 0x0ull, 789u },  /* [1] jal 0x800683DC (resume point) */
+    { 0x800683D0u, 0x800683F8u, 0xFu, 0x2ull, 789u },  /* [0] jal 0x800683C8 (resume point) */
+    { 0x800683E4u, 0x80020090u, 0xFu, 0x0ull, 790u },  /* [1] jal 0x800683DC (resume point) */
 };
 static const RaDBody s_race_800683A8 = { s_race_800683A8_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20627,8 +20674,8 @@ static int ra_dbody_race_800683A8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80068848(unsigned int, unsigned char);
 
 static const RaDSite s_race_80068848_sites[] = {
-    { 0x80068894u, 0x80069FE0u, 0xBu, 0x2ull, 790u },  /* [0] jal 0x8006888C (resume point) */
-    { 0x800688A8u, 0x800200D4u, 0xBu, 0x0ull, 791u },  /* [1] jal 0x800688A0 (resume point) */
+    { 0x80068894u, 0x80069FE0u, 0xBu, 0x2ull, 791u },  /* [0] jal 0x8006888C (resume point) */
+    { 0x800688A8u, 0x800200D4u, 0xBu, 0x0ull, 792u },  /* [1] jal 0x800688A0 (resume point) */
 };
 static const RaDBody s_race_80068848 = { s_race_80068848_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20685,8 +20732,8 @@ static int ra_dbody_race_80068848_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80068A50(unsigned int, unsigned int, unsigned int);
 
 static const RaDSite s_race_80068A50_sites[] = {
-    { 0x80068A74u, 0x80013E68u, 0xFu, 0x2ull, 792u },  /* [0] jal 0x80068A6C (resume point) */
-    { 0x80068A90u, 0x800683F8u, 0xFu, 0x0ull, 793u },  /* [1] jal 0x80068A88 (resume point) */
+    { 0x80068A74u, 0x80013E68u, 0xFu, 0x2ull, 793u },  /* [0] jal 0x80068A6C (resume point) */
+    { 0x80068A90u, 0x800683F8u, 0xFu, 0x0ull, 794u },  /* [1] jal 0x80068A88 (resume point) */
 };
 static const RaDBody s_race_80068A50 = { s_race_80068A50_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -20745,8 +20792,8 @@ static int ra_dbody_race_80068A50_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006B094(unsigned int, unsigned int);
 
 static const RaDSite s_race_8006B094_sites[] = {
-    { 0x8006B2B8u, 0x8007E294u, 0x9u, 0x2ull, 794u },  /* [0] jal 0x8006B2B0 (resume point) */
-    { 0x8006B314u, 0x8006EFA0u, 0x9u, 0x0ull, 795u },  /* [1] jal 0x8006B30C (resume point) */
+    { 0x8006B2B8u, 0x8007E294u, 0x9u, 0x2ull, 795u },  /* [0] jal 0x8006B2B0 (resume point) */
+    { 0x8006B314u, 0x8006EFA0u, 0x9u, 0x0ull, 796u },  /* [1] jal 0x8006B30C (resume point) */
 };
 static const RaDBody s_race_8006B094 = { s_race_8006B094_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -20802,8 +20849,8 @@ static int ra_dbody_race_8006B094_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_8006BCE4(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, int);
 
 static const RaDSite s_race_8006BCE4_sites[] = {
-    { 0x8006BD88u, 0x80014E80u, 0xFu, 0x3ull, 796u },  /* [0] jal 0x8006BD80 (resume point) */
-    { 0x8006BDA8u, 0x80014C98u, 0xFu, 0x1ull, 797u },  /* [1] jal 0x8006BDA0 (resume point) */
+    { 0x8006BD88u, 0x80014E80u, 0xFu, 0x3ull, 797u },  /* [0] jal 0x8006BD80 (resume point) */
+    { 0x8006BDA8u, 0x80014C98u, 0xFu, 0x1ull, 798u },  /* [1] jal 0x8006BDA0 (resume point) */
 };
 static const RaDBody s_race_8006BCE4 = { s_race_8006BCE4_sites, 2u, 0x1ull, 1u, 0x14u, 0x1Cu };
 
@@ -20870,8 +20917,8 @@ static int ra_dbody_race_8006BCE4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_8006C16C(unsigned int, unsigned int, unsigned int, unsigned int);
 
 static const RaDSite s_race_8006C16C_sites[] = {
-    { 0x8006C1B8u, 0x8001448Cu, 0xFu, 0x2ull, 798u },  /* [0] jal 0x8006C1B0 (resume point) */
-    { 0x8006C1E0u, 0x8001476Cu, 0xFu, 0x0ull, 799u },  /* [1] jal 0x8006C1D8 (resume point) */
+    { 0x8006C1B8u, 0x8001448Cu, 0xFu, 0x2ull, 799u },  /* [0] jal 0x8006C1B0 (resume point) */
+    { 0x8006C1E0u, 0x8001476Cu, 0xFu, 0x0ull, 800u },  /* [1] jal 0x8006C1D8 (resume point) */
 };
 static const RaDBody s_race_8006C16C = { s_race_8006C16C_sites, 2u, 0x1ull, 1u, 0x1Cu, 0x24u };
 
@@ -20947,10 +20994,10 @@ static int ra_dbody_race_8006C16C_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_8006C358(unsigned int, unsigned int, unsigned int);
 
 static const RaDSite s_race_8006C358_sites[] = {
-    { 0x8006C38Cu, 0x8007F964u, 0xFu, 0x6ull, 800u },  /* [0] jal 0x8006C384 (resume point) */
-    { 0x8006C3A4u, 0x80014374u, 0xFu, 0x4ull, 801u },  /* [1] jal 0x8006C39C (resume point) */
-    { 0x8006C4B0u, 0x8007F964u, 0xFu, 0x8ull, 802u },  /* [2] jal 0x8006C4A8 (resume point) */
-    { 0x8006C4C8u, 0x80014374u, 0xFu, 0x0ull, 803u },  /* [3] jal 0x8006C4C0 (resume point) */
+    { 0x8006C38Cu, 0x8007F964u, 0xFu, 0x6ull, 801u },  /* [0] jal 0x8006C384 (resume point) */
+    { 0x8006C3A4u, 0x80014374u, 0xFu, 0x4ull, 802u },  /* [1] jal 0x8006C39C (resume point) */
+    { 0x8006C4B0u, 0x8007F964u, 0xFu, 0x8ull, 803u },  /* [2] jal 0x8006C4A8 (resume point) */
+    { 0x8006C4C8u, 0x80014374u, 0xFu, 0x0ull, 804u },  /* [3] jal 0x8006C4C0 (resume point) */
 };
 static const RaDBody s_race_8006C358 = { s_race_8006C358_sites, 4u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21011,9 +21058,9 @@ static int ra_dbody_race_8006C358_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006EAD8(unsigned int, int);
 
 static const RaDSite s_race_8006EAD8_sites[] = {
-    { 0x8006EB58u, 0x80013A74u, 0xFu, 0x2ull, 804u },  /* [0] jal 0x8006EB50 (resume point) */
-    { 0x8006EB78u, 0x80013A74u, 0xFu, 0x4ull, 805u },  /* [1] jal 0x8006EB70 (resume point) */
-    { 0x8006EB90u, 0x80013A74u, 0xFu, 0x0ull, 806u },  /* [2] jal 0x8006EB88 (resume point) */
+    { 0x8006EB58u, 0x80013A74u, 0xFu, 0x2ull, 805u },  /* [0] jal 0x8006EB50 (resume point) */
+    { 0x8006EB78u, 0x80013A74u, 0xFu, 0x4ull, 806u },  /* [1] jal 0x8006EB70 (resume point) */
+    { 0x8006EB90u, 0x80013A74u, 0xFu, 0x0ull, 807u },  /* [2] jal 0x8006EB88 (resume point) */
 };
 static const RaDBody s_race_8006EAD8 = { s_race_8006EAD8_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21060,7 +21107,7 @@ static int ra_dbody_race_8006EAD8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006F1DC(unsigned int, unsigned int);
 
 static const RaDSite s_race_8006F1DC_sites[] = {
-    { 0x8006F288u, 0x8006F1B8u, 0xFu, 0x0ull, 807u },  /* [0] jal 0x8006F280 (resume point) */
+    { 0x8006F288u, 0x8006F1B8u, 0xFu, 0x0ull, 808u },  /* [0] jal 0x8006F280 (resume point) */
 };
 static const RaDBody s_race_8006F1DC = { s_race_8006F1DC_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21107,8 +21154,8 @@ static int ra_dbody_race_8006F1DC_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006FA0C(void);
 
 static const RaDSite s_race_8006FA0C_sites[] = {
-    { 0x8006FA20u, 0x80021C4Cu, 0xFu, 0x2ull, 808u },  /* [0] jal 0x8006FA18 (resume point) */
-    { 0x8006FA2Cu, 0x80021C4Cu, 0xFu, 0x0ull, 809u },  /* [1] jal 0x8006FA24 (resume point) */
+    { 0x8006FA20u, 0x80021C4Cu, 0xFu, 0x2ull, 809u },  /* [0] jal 0x8006FA18 (resume point) */
+    { 0x8006FA2Cu, 0x80021C4Cu, 0xFu, 0x0ull, 810u },  /* [1] jal 0x8006FA24 (resume point) */
 };
 static const RaDBody s_race_8006FA0C = { s_race_8006FA0C_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21153,8 +21200,8 @@ static int ra_dbody_race_8006FA0C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006FC98(void);
 
 static const RaDSite s_race_8006FC98_sites[] = {
-    { 0x8006FCACu, 0x80022050u, 0xFu, 0x2ull, 810u },  /* [0] jal 0x8006FCA4 (resume point) */
-    { 0x8006FCB8u, 0x80022050u, 0xFu, 0x0ull, 811u },  /* [1] jal 0x8006FCB0 (resume point) */
+    { 0x8006FCACu, 0x80022050u, 0xFu, 0x2ull, 811u },  /* [0] jal 0x8006FCA4 (resume point) */
+    { 0x8006FCB8u, 0x80022050u, 0xFu, 0x0ull, 812u },  /* [1] jal 0x8006FCB0 (resume point) */
 };
 static const RaDBody s_race_8006FC98 = { s_race_8006FC98_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21199,10 +21246,10 @@ static int ra_dbody_race_8006FC98_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8006FCC8(void);
 
 static const RaDSite s_race_8006FCC8_sites[] = {
-    { 0x8006FD04u, 0x80075EB8u, 0xFu, 0x2ull, 812u },  /* [0] jal 0x8006FCFC (resume point) */
-    { 0x8006FDC8u, 0x800334F4u, 0xFu, 0x4ull, 813u },  /* [1] jal 0x8006FDC0 (resume point) */
-    { 0x8006FDF0u, 0x80075EB8u, 0xFu, 0x8ull, 814u },  /* [2] jal 0x8006FDE8 (resume point) */
-    { 0x8006FEC8u, 0x80075EB8u, 0xFu, 0x0ull, 815u },  /* [3] jal 0x8006FEC0 (resume point) */
+    { 0x8006FD04u, 0x80075EB8u, 0xFu, 0x2ull, 813u },  /* [0] jal 0x8006FCFC (resume point) */
+    { 0x8006FDC8u, 0x800334F4u, 0xFu, 0x4ull, 814u },  /* [1] jal 0x8006FDC0 (resume point) */
+    { 0x8006FDF0u, 0x80075EB8u, 0xFu, 0x8ull, 815u },  /* [2] jal 0x8006FDE8 (resume point) */
+    { 0x8006FEC8u, 0x80075EB8u, 0xFu, 0x0ull, 816u },  /* [3] jal 0x8006FEC0 (resume point) */
 };
 static const RaDBody s_race_8006FCC8 = { s_race_8006FCC8_sites, 4u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -21276,8 +21323,8 @@ static int ra_dbody_race_8006FCC8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007140C(void);
 
 static const RaDSite s_race_8007140C_sites[] = {
-    { 0x8007145Cu, 0x80033314u, 0xFu, 0x2ull, 816u },  /* [0] jal 0x80071454 (resume point) */
-    { 0x80071470u, 0x80033350u, 0xFu, 0x0ull, 817u },  /* [1] jal 0x80071468 (resume point) */
+    { 0x8007145Cu, 0x80033314u, 0xFu, 0x2ull, 817u },  /* [0] jal 0x80071454 (resume point) */
+    { 0x80071470u, 0x80033350u, 0xFu, 0x0ull, 818u },  /* [1] jal 0x80071468 (resume point) */
 };
 static const RaDBody s_race_8007140C = { s_race_8007140C_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21342,7 +21389,7 @@ static int ra_dbody_race_8007140C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800715A4(int);
 
 static const RaDSite s_race_800715A4_sites[] = {
-    { 0x8007195Cu, 0x8001B61Cu, 0xFu, 0x0ull, 818u },  /* [0] jal 0x80071954 (resume point) */
+    { 0x8007195Cu, 0x8001B61Cu, 0xFu, 0x0ull, 819u },  /* [0] jal 0x80071954 (resume point) */
 };
 static const RaDBody s_race_800715A4 = { s_race_800715A4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21398,7 +21445,7 @@ static int ra_dbody_race_800715A4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007196C(void);
 
 static const RaDSite s_race_8007196C_sites[] = {
-    { 0x80071998u, 0x80075EB8u, 0xFu, 0x0ull, 819u },  /* [0] jal 0x80071990 (resume point) */
+    { 0x80071998u, 0x80075EB8u, 0xFu, 0x0ull, 820u },  /* [0] jal 0x80071990 (resume point) */
 };
 static const RaDBody s_race_8007196C = { s_race_8007196C_sites, 1u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -21455,8 +21502,8 @@ static int ra_dbody_race_8007196C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80072550(void);
 
 static const RaDSite s_race_80072550_sites[] = {
-    { 0x800725CCu, 0x80033314u, 0xFu, 0x2ull, 820u },  /* [0] jal 0x800725C4 (resume point) */
-    { 0x800725E8u, 0x80034DD4u, 0xFu, 0x0ull, 821u },  /* [1] jal 0x800725E0 (resume point) */
+    { 0x800725CCu, 0x80033314u, 0xFu, 0x2ull, 821u },  /* [0] jal 0x800725C4 (resume point) */
+    { 0x800725E8u, 0x80034DD4u, 0xFu, 0x0ull, 822u },  /* [1] jal 0x800725E0 (resume point) */
 };
 static const RaDBody s_race_80072550 = { s_race_80072550_sites, 2u, 0x1ull, 1u, 0x1Cu, 0x24u };
 
@@ -21516,7 +21563,7 @@ static int ra_dbody_race_80072550_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80072C78(void);
 
 static const RaDSite s_race_80072C78_sites[] = {
-    { 0x80072CA8u, 0x80075EB8u, 0xFu, 0x0ull, 822u },  /* [0] jal 0x80072CA0 (resume point) */
+    { 0x80072CA8u, 0x80075EB8u, 0xFu, 0x0ull, 823u },  /* [0] jal 0x80072CA0 (resume point) */
 };
 static const RaDBody s_race_80072C78 = { s_race_80072C78_sites, 1u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -21574,9 +21621,9 @@ static int ra_dbody_race_80072C78_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80072EC0(void);
 
 static const RaDSite s_race_80072EC0_sites[] = {
-    { 0x80072F00u, 0x80075EB8u, 0xFu, 0x2ull, 823u },  /* [0] jal 0x80072EF8 (resume point) */
-    { 0x80072F94u, 0x80033314u, 0xFu, 0x4ull, 824u },  /* [1] jal 0x80072F8C (resume point) */
-    { 0x80072FACu, 0x80033350u, 0xFu, 0x2ull, 825u },  /* [2] jal 0x80072FA4 (resume point) */
+    { 0x80072F00u, 0x80075EB8u, 0xFu, 0x2ull, 824u },  /* [0] jal 0x80072EF8 (resume point) */
+    { 0x80072F94u, 0x80033314u, 0xFu, 0x4ull, 825u },  /* [1] jal 0x80072F8C (resume point) */
+    { 0x80072FACu, 0x80033350u, 0xFu, 0x2ull, 826u },  /* [2] jal 0x80072FA4 (resume point) */
 };
 static const RaDBody s_race_80072EC0 = { s_race_80072EC0_sites, 3u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -21660,8 +21707,8 @@ static int ra_dbody_race_80072EC0_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80073250(void);
 
 static const RaDSite s_race_80073250_sites[] = {
-    { 0x80073298u, 0x80075EB8u, 0xFu, 0x2ull, 826u },  /* [0] jal 0x80073290 (resume point) */
-    { 0x8007333Cu, 0x80075EB8u, 0xFu, 0x0ull, 827u },  /* [1] jal 0x80073334 (resume point) */
+    { 0x80073298u, 0x80075EB8u, 0xFu, 0x2ull, 827u },  /* [0] jal 0x80073290 (resume point) */
+    { 0x8007333Cu, 0x80075EB8u, 0xFu, 0x0ull, 828u },  /* [1] jal 0x80073334 (resume point) */
 };
 static const RaDBody s_race_80073250 = { s_race_80073250_sites, 2u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -21718,9 +21765,9 @@ static int ra_dbody_race_80073250_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800735C4(void);
 
 static const RaDSite s_race_800735C4_sites[] = {
-    { 0x8007360Cu, 0x80075EB8u, 0xFu, 0x2ull, 828u },  /* [0] jal 0x80073604 (resume point) */
-    { 0x80073864u, 0x80075EB8u, 0xFu, 0x4ull, 829u },  /* [1] jal 0x8007385C (resume point) */
-    { 0x80073934u, 0x80075EB8u, 0xFu, 0x0ull, 830u },  /* [2] jal 0x8007392C (resume point) */
+    { 0x8007360Cu, 0x80075EB8u, 0xFu, 0x2ull, 829u },  /* [0] jal 0x80073604 (resume point) */
+    { 0x80073864u, 0x80075EB8u, 0xFu, 0x4ull, 830u },  /* [1] jal 0x8007385C (resume point) */
+    { 0x80073934u, 0x80075EB8u, 0xFu, 0x0ull, 831u },  /* [2] jal 0x8007392C (resume point) */
 };
 static const RaDBody s_race_800735C4 = { s_race_800735C4_sites, 3u, 0x1ull, 1u, 0x18u, 0x20u };
 
@@ -21780,7 +21827,7 @@ static int ra_dbody_race_800735C4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800749A4(void);
 
 static const RaDSite s_race_800749A4_sites[] = {
-    { 0x800749B4u, 0x80023858u, 0xFu, 0x0ull, 831u },  /* [0] jal 0x800749AC (resume point) */
+    { 0x800749B4u, 0x80023858u, 0xFu, 0x0ull, 832u },  /* [0] jal 0x800749AC (resume point) */
 };
 static const RaDBody s_race_800749A4 = { s_race_800749A4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21824,9 +21871,9 @@ static int ra_dbody_race_800749A4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80074FD0(int);
 
 static const RaDSite s_race_80074FD0_sites[] = {
-    { 0x80074FFCu, 0x80026C10u, 0xFu, 0x2ull, 832u },  /* [0] jal 0x80074FF4 (resume point) */
-    { 0x80075018u, 0x80026C10u, 0xFu, 0x4ull, 833u },  /* [1] jal 0x80075010 (resume point) */
-    { 0x8007504Cu, 0x80026C10u, 0xFu, 0x0ull, 834u },  /* [2] jal 0x80075044 (resume point) */
+    { 0x80074FFCu, 0x80026C10u, 0xFu, 0x2ull, 833u },  /* [0] jal 0x80074FF4 (resume point) */
+    { 0x80075018u, 0x80026C10u, 0xFu, 0x4ull, 834u },  /* [1] jal 0x80075010 (resume point) */
+    { 0x8007504Cu, 0x80026C10u, 0xFu, 0x0ull, 835u },  /* [2] jal 0x80075044 (resume point) */
 };
 static const RaDBody s_race_80074FD0 = { s_race_80074FD0_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21885,8 +21932,8 @@ static int ra_dbody_race_80074FD0_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80075EB8(unsigned int, int, int, int, int, int);
 
 static const RaDSite s_race_80075EB8_sites[] = {
-    { 0x80075F18u, 0x80033314u, 0xFu, 0x2ull, 835u },  /* [0] jal 0x80075F10 (resume point) */
-    { 0x80075F30u, 0x80033350u, 0xFu, 0x0ull, 836u },  /* [1] jal 0x80075F28 (resume point) */
+    { 0x80075F18u, 0x80033314u, 0xFu, 0x2ull, 836u },  /* [0] jal 0x80075F10 (resume point) */
+    { 0x80075F30u, 0x80033350u, 0xFu, 0x0ull, 837u },  /* [1] jal 0x80075F28 (resume point) */
 };
 static const RaDBody s_race_80075EB8 = { s_race_80075EB8_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -21956,9 +22003,9 @@ static int ra_dbody_race_80075EB8_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80076BE4(int, unsigned int);
 
 static const RaDSite s_race_80076BE4_sites[] = {
-    { 0x80076C04u, 0x8007E610u, 0xFu, 0x6ull, 837u },  /* [0] jal 0x80076BFC (resume point) */
-    { 0x80076C18u, 0x8007816Cu, 0xFu, 0x4ull, 838u },  /* [1] jal 0x80076C10 (resume point) */
-    { 0x80076C2Cu, 0x8007E91Cu, 0xFu, 0x0ull, 839u },  /* [2] jal 0x80076C24 (resume point) */
+    { 0x80076C04u, 0x8007E610u, 0xFu, 0x6ull, 838u },  /* [0] jal 0x80076BFC (resume point) */
+    { 0x80076C18u, 0x8007816Cu, 0xFu, 0x4ull, 839u },  /* [1] jal 0x80076C10 (resume point) */
+    { 0x80076C2Cu, 0x8007E91Cu, 0xFu, 0x0ull, 840u },  /* [2] jal 0x80076C24 (resume point) */
 };
 static const RaDBody s_race_80076BE4 = { s_race_80076BE4_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22024,8 +22071,8 @@ static int ra_dbody_race_80076BE4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007795C(unsigned int);
 
 static const RaDSite s_race_8007795C_sites[] = {
-    { 0x80077974u, 0x80013AD8u, 0xFu, 0x2ull, 840u },  /* [0] jal 0x8007796C (resume point) */
-    { 0x80077998u, 0x8007F8F0u, 0xFu, 0x0ull, 841u },  /* [1] jal 0x80077990 (resume point) */
+    { 0x80077974u, 0x80013AD8u, 0xFu, 0x2ull, 841u },  /* [0] jal 0x8007796C (resume point) */
+    { 0x80077998u, 0x8007F8F0u, 0xFu, 0x0ull, 842u },  /* [1] jal 0x80077990 (resume point) */
 };
 static const RaDBody s_race_8007795C = { s_race_8007795C_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22085,7 +22132,7 @@ static int ra_dbody_race_8007795C_resume(struct CPUState *cpu, int site, uint32_
 unsigned char rad_race_80077F44(unsigned int, unsigned int);
 
 static const RaDSite s_race_80077F44_sites[] = {
-    { 0x80077FE4u, 0x80013AD8u, 0x2u, 0x0ull, 842u },  /* [0] jal 0x80077FDC (resume point) */
+    { 0x80077FE4u, 0x80013AD8u, 0x2u, 0x0ull, 843u },  /* [0] jal 0x80077FDC (resume point) */
 };
 static const RaDBody s_race_80077F44 = { s_race_80077F44_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22132,8 +22179,8 @@ static int ra_dbody_race_80077F44_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80078228(void);
 
 static const RaDSite s_race_80078228_sites[] = {
-    { 0x80078254u, 0x80013AD8u, 0xFu, 0x2ull, 843u },  /* [0] jal 0x8007824C (resume point) */
-    { 0x80078328u, 0x8001FF88u, 0xFu, 0x0ull, 844u },  /* [1] jal 0x80078320 (resume point) */
+    { 0x80078254u, 0x80013AD8u, 0xFu, 0x2ull, 844u },  /* [0] jal 0x8007824C (resume point) */
+    { 0x80078328u, 0x8001FF88u, 0xFu, 0x0ull, 845u },  /* [1] jal 0x80078320 (resume point) */
 };
 static const RaDBody s_race_80078228 = { s_race_80078228_sites, 2u, 0x1ull, 1u, 0x14u, 0x1Cu };
 
@@ -22196,8 +22243,8 @@ static int ra_dbody_race_80078228_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_800789C8(int, unsigned int);
 
 static const RaDSite s_race_800789C8_sites[] = {
-    { 0x800789F4u, 0x8007966Cu, 0xFu, 0x2ull, 845u },  /* [0] jal 0x800789EC (resume point) */
-    { 0x80078A20u, 0x80078010u, 0xFu, 0x0ull, 846u },  /* [1] jal 0x80078A18 (resume point) */
+    { 0x800789F4u, 0x8007966Cu, 0xFu, 0x2ull, 846u },  /* [0] jal 0x800789EC (resume point) */
+    { 0x80078A20u, 0x80078010u, 0xFu, 0x0ull, 847u },  /* [1] jal 0x80078A18 (resume point) */
 };
 static const RaDBody s_race_800789C8 = { s_race_800789C8_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22261,8 +22308,8 @@ static int ra_dbody_race_800789C8_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80078A44(int, unsigned int);
 
 static const RaDSite s_race_80078A44_sites[] = {
-    { 0x80078AA0u, 0x800794E8u, 0xFu, 0x0ull, 847u },  /* [0] jal 0x80078A98 (resume point) */
-    { 0x80078AECu, 0x800796E0u, 0xFu, 0x0ull, 848u },  /* [1] jal 0x80078AE4 (resume point) */
+    { 0x80078AA0u, 0x800794E8u, 0xFu, 0x0ull, 848u },  /* [0] jal 0x80078A98 (resume point) */
+    { 0x80078AECu, 0x800796E0u, 0xFu, 0x0ull, 849u },  /* [1] jal 0x80078AE4 (resume point) */
 };
 static const RaDBody s_race_80078A44 = { s_race_80078A44_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -22326,7 +22373,7 @@ static int ra_dbody_race_80078A44_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80078DD4(int, unsigned int);
 
 static const RaDSite s_race_80078DD4_sites[] = {
-    { 0x80078E08u, 0x800794A4u, 0xFu, 0x0ull, 849u },  /* [0] jal 0x80078E00 (resume point) */
+    { 0x80078E08u, 0x800794A4u, 0xFu, 0x0ull, 850u },  /* [0] jal 0x80078E00 (resume point) */
 };
 static const RaDBody s_race_80078DD4 = { s_race_80078DD4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22374,7 +22421,7 @@ static int ra_dbody_race_80078DD4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80078E50(int, unsigned int);
 
 static const RaDSite s_race_80078E50_sites[] = {
-    { 0x80078E7Cu, 0x800794E8u, 0xFu, 0x0ull, 850u },  /* [0] jal 0x80078E74 (resume point) */
+    { 0x80078E7Cu, 0x800794E8u, 0xFu, 0x0ull, 851u },  /* [0] jal 0x80078E74 (resume point) */
 };
 static const RaDBody s_race_80078E50 = { s_race_80078E50_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22423,7 +22470,7 @@ static int ra_dbody_race_80078E50_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80078EC0(int, unsigned int);
 
 static const RaDSite s_race_80078EC0_sites[] = {
-    { 0x80078ED8u, 0x800794A4u, 0xFu, 0x0ull, 851u },  /* [0] jal 0x80078ED0 (resume point) */
+    { 0x80078ED8u, 0x800794A4u, 0xFu, 0x0ull, 852u },  /* [0] jal 0x80078ED0 (resume point) */
 };
 static const RaDBody s_race_80078EC0 = { s_race_80078EC0_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22471,8 +22518,8 @@ static int ra_dbody_race_80078EC0_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80078F3C(int, unsigned int);
 
 static const RaDSite s_race_80078F3C_sites[] = {
-    { 0x80078F64u, 0x800796E0u, 0xFu, 0x2ull, 852u },  /* [0] jal 0x80078F5C (resume point) */
-    { 0x80078F84u, 0x800794A4u, 0xFu, 0x0ull, 853u },  /* [1] jal 0x80078F7C (resume point) */
+    { 0x80078F64u, 0x800796E0u, 0xFu, 0x2ull, 853u },  /* [0] jal 0x80078F5C (resume point) */
+    { 0x80078F84u, 0x800794A4u, 0xFu, 0x0ull, 854u },  /* [1] jal 0x80078F7C (resume point) */
 };
 static const RaDBody s_race_80078F3C = { s_race_80078F3C_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -22534,11 +22581,11 @@ static int ra_dbody_race_80078F3C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80079FBC(void);
 
 static const RaDSite s_race_80079FBC_sites[] = {
-    { 0x8007A050u, 0x8001294Cu, 0xFu, 0xFull, 854u },  /* [0] jal 0x8007A048 (resume point) */
-    { 0x8007A068u, 0x8001294Cu, 0xFu, 0xFull, 855u },  /* [1] jal 0x8007A060 (resume point) */
-    { 0x8007A080u, 0x8001294Cu, 0xFu, 0xFull, 856u },  /* [2] jal 0x8007A078 (resume point) */
-    { 0x8007A098u, 0x80017040u, 0xFu, 0x10ull, 857u },  /* [3] jal 0x8007A090 (resume point) */
-    { 0x8007A0A4u, 0x8001294Cu, 0xFu, 0xFull, 858u },  /* [4] jal 0x8007A09C (resume point) */
+    { 0x8007A050u, 0x8001294Cu, 0xFu, 0xFull, 855u },  /* [0] jal 0x8007A048 (resume point) */
+    { 0x8007A068u, 0x8001294Cu, 0xFu, 0xFull, 856u },  /* [1] jal 0x8007A060 (resume point) */
+    { 0x8007A080u, 0x8001294Cu, 0xFu, 0xFull, 857u },  /* [2] jal 0x8007A078 (resume point) */
+    { 0x8007A098u, 0x80017040u, 0xFu, 0x10ull, 858u },  /* [3] jal 0x8007A090 (resume point) */
+    { 0x8007A0A4u, 0x8001294Cu, 0xFu, 0xFull, 859u },  /* [4] jal 0x8007A09C (resume point) */
 };
 static const RaDBody s_race_80079FBC = { s_race_80079FBC_sites, 5u, 0xFull, 1u, 0x0u, 0x8u };
 
@@ -22603,7 +22650,7 @@ static int ra_dbody_race_80079FBC_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007A0D0(unsigned int, int, int);
 
 static const RaDSite s_race_8007A0D0_sites[] = {
-    { 0x8007A150u, 0x800767ECu, 0xFu, 0x0ull, 859u },  /* [0] jal 0x8007A148 (resume point) */
+    { 0x8007A150u, 0x800767ECu, 0xFu, 0x0ull, 860u },  /* [0] jal 0x8007A148 (resume point) */
 };
 static const RaDBody s_race_8007A0D0 = { s_race_8007A0D0_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22660,11 +22707,11 @@ static int ra_dbody_race_8007A0D0_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007A4A4(unsigned int);
 
 static const RaDSite s_race_8007A4A4_sites[] = {
-    { 0x8007A4C0u, 0x80013AD8u, 0xFu, 0xEull, 860u },  /* [0] jal 0x8007A4B8 (resume point) */
-    { 0x8007A500u, 0x80013A74u, 0xFu, 0x10ull, 861u },  /* [1] jal 0x8007A4F8 (resume point) */
-    { 0x8007A518u, 0x80013A74u, 0xFu, 0x10ull, 862u },  /* [2] jal 0x8007A510 (resume point) */
-    { 0x8007A54Cu, 0x80013A74u, 0xFu, 0x10ull, 863u },  /* [3] jal 0x8007A544 (resume point) */
-    { 0x8007A5ECu, 0x8001FF88u, 0xFu, 0x0ull, 864u },  /* [4] jal 0x8007A5E4 (resume point) */
+    { 0x8007A4C0u, 0x80013AD8u, 0xFu, 0xEull, 861u },  /* [0] jal 0x8007A4B8 (resume point) */
+    { 0x8007A500u, 0x80013A74u, 0xFu, 0x10ull, 862u },  /* [1] jal 0x8007A4F8 (resume point) */
+    { 0x8007A518u, 0x80013A74u, 0xFu, 0x10ull, 863u },  /* [2] jal 0x8007A510 (resume point) */
+    { 0x8007A54Cu, 0x80013A74u, 0xFu, 0x10ull, 864u },  /* [3] jal 0x8007A544 (resume point) */
+    { 0x8007A5ECu, 0x8001FF88u, 0xFu, 0x0ull, 865u },  /* [4] jal 0x8007A5E4 (resume point) */
 };
 static const RaDBody s_race_8007A4A4 = { s_race_8007A4A4_sites, 5u, 0x1ull, 1u, 0x14u, 0x1Cu };
 
@@ -22738,7 +22785,7 @@ static int ra_dbody_race_8007A4A4_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_8007A608(unsigned int);
 
 static const RaDSite s_race_8007A608_sites[] = {
-    { 0x8007A61Cu, 0x80024FD0u, 0xFu, 0x0ull, 865u },  /* [0] jal 0x8007A614 (resume point) */
+    { 0x8007A61Cu, 0x80024FD0u, 0xFu, 0x0ull, 866u },  /* [0] jal 0x8007A614 (resume point) */
 };
 static const RaDBody s_race_8007A608 = { s_race_8007A608_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22786,20 +22833,20 @@ static int ra_dbody_race_8007A608_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007CB6C(int, int);
 
 static const RaDSite s_race_8007CB6C_sites[] = {
-    { 0x8007CB90u, 0x80021CBCu, 0xFu, 0x2ull, 866u },  /* [0] jal 0x8007CB88 (resume point) */
-    { 0x8007CB98u, 0x8005FC94u, 0xFu, 0x4ull, 867u },  /* [1] jal 0x8007CB90 (resume point) */
-    { 0x8007CBB8u, 0x8007F83Cu, 0xFu, 0x38ull, 868u },  /* [2] jal 0x8007CBB0 (resume point) */
-    { 0x8007CBDCu, 0x80022050u, 0xFu, 0x20ull, 869u },  /* [3] jal 0x8007CBD4 (resume point) */
-    { 0x8007CBECu, 0x8007DD90u, 0xFu, 0x20ull, 870u },  /* [4] jal 0x8007CBE4 (resume point) */
-    { 0x8007CBF4u, 0x8005FA2Cu, 0xFu, 0xC0ull, 871u },  /* [5] jal 0x8007CBEC (resume point) */
-    { 0x8007CC0Cu, 0x800176BCu, 0xFu, 0x80ull, 872u },  /* [6] jal 0x8007CC04 (resume point) */
-    { 0x8007CC14u, 0x8005FB24u, 0xFu, 0x100ull, 873u },  /* [7] jal 0x8007CC0C (resume point) */
-    { 0x8007CC20u, 0x8007F13Cu, 0xFu, 0x200ull, 874u },  /* [8] jal 0x8007CC18 (resume point) */
-    { 0x8007CC2Cu, 0x80022050u, 0xFu, 0x400ull, 875u },  /* [9] jal 0x8007CC24 (resume point) */
-    { 0x8007CC38u, 0x80022050u, 0xFu, 0x800ull, 876u },  /* [10] jal 0x8007CC30 (resume point) */
-    { 0x8007CC44u, 0x80022050u, 0xFu, 0x3000ull, 877u },  /* [11] jal 0x8007CC3C (resume point) */
-    { 0x8007CC58u, 0x8006FC98u, 0xFu, 0x2000ull, 878u },  /* [12] jal 0x8007CC50 (resume point) */
-    { 0x8007CC60u, 0x800222A0u, 0xFu, 0x0ull, 879u },  /* [13] jal 0x8007CC58 (resume point) */
+    { 0x8007CB90u, 0x80021CBCu, 0xFu, 0x2ull, 867u },  /* [0] jal 0x8007CB88 (resume point) */
+    { 0x8007CB98u, 0x8005FC94u, 0xFu, 0x4ull, 868u },  /* [1] jal 0x8007CB90 (resume point) */
+    { 0x8007CBB8u, 0x8007F83Cu, 0xFu, 0x38ull, 869u },  /* [2] jal 0x8007CBB0 (resume point) */
+    { 0x8007CBDCu, 0x80022050u, 0xFu, 0x20ull, 870u },  /* [3] jal 0x8007CBD4 (resume point) */
+    { 0x8007CBECu, 0x8007DD90u, 0xFu, 0x20ull, 871u },  /* [4] jal 0x8007CBE4 (resume point) */
+    { 0x8007CBF4u, 0x8005FA2Cu, 0xFu, 0xC0ull, 872u },  /* [5] jal 0x8007CBEC (resume point) */
+    { 0x8007CC0Cu, 0x800176BCu, 0xFu, 0x80ull, 873u },  /* [6] jal 0x8007CC04 (resume point) */
+    { 0x8007CC14u, 0x8005FB24u, 0xFu, 0x100ull, 874u },  /* [7] jal 0x8007CC0C (resume point) */
+    { 0x8007CC20u, 0x8007F13Cu, 0xFu, 0x200ull, 875u },  /* [8] jal 0x8007CC18 (resume point) */
+    { 0x8007CC2Cu, 0x80022050u, 0xFu, 0x400ull, 876u },  /* [9] jal 0x8007CC24 (resume point) */
+    { 0x8007CC38u, 0x80022050u, 0xFu, 0x800ull, 877u },  /* [10] jal 0x8007CC30 (resume point) */
+    { 0x8007CC44u, 0x80022050u, 0xFu, 0x3000ull, 878u },  /* [11] jal 0x8007CC3C (resume point) */
+    { 0x8007CC58u, 0x8006FC98u, 0xFu, 0x2000ull, 879u },  /* [12] jal 0x8007CC50 (resume point) */
+    { 0x8007CC60u, 0x800222A0u, 0xFu, 0x0ull, 880u },  /* [13] jal 0x8007CC58 (resume point) */
 };
 static const RaDBody s_race_8007CB6C = { s_race_8007CB6C_sites, 14u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -22939,15 +22986,15 @@ static int ra_dbody_race_8007CB6C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007CC7C(int);
 
 static const RaDSite s_race_8007CC7C_sites[] = {
-    { 0x8007CC90u, 0x80018FB8u, 0xFu, 0x2ull, 880u },  /* [0] jal 0x8007CC88 (resume point) */
-    { 0x8007CCB0u, 0x8007F83Cu, 0xFu, 0x34ull, 881u },  /* [1] jal 0x8007CCA8 (resume point) */
-    { 0x8007CCD4u, 0x80022080u, 0xFu, 0x8ull, 882u },  /* [2] jal 0x8007CCCC (resume point) */
-    { 0x8007CCE0u, 0x80022050u, 0xFu, 0x20ull, 883u },  /* [3] jal 0x8007CCD8 (resume point) */
-    { 0x8007CCF0u, 0x8007DD90u, 0xFu, 0x20ull, 884u },  /* [4] jal 0x8007CCE8 (resume point) */
-    { 0x8007CCFCu, 0x80022080u, 0xFu, 0x40ull, 885u },  /* [5] jal 0x8007CCF4 (resume point) */
-    { 0x8007CD08u, 0x80022050u, 0xFu, 0x80ull, 886u },  /* [6] jal 0x8007CD00 (resume point) */
-    { 0x8007CD14u, 0x80022080u, 0xFu, 0x100ull, 887u },  /* [7] jal 0x8007CD0C (resume point) */
-    { 0x8007CD20u, 0x80022050u, 0xFu, 0x0ull, 888u },  /* [8] jal 0x8007CD18 (resume point) */
+    { 0x8007CC90u, 0x80018FB8u, 0xFu, 0x2ull, 881u },  /* [0] jal 0x8007CC88 (resume point) */
+    { 0x8007CCB0u, 0x8007F83Cu, 0xFu, 0x34ull, 882u },  /* [1] jal 0x8007CCA8 (resume point) */
+    { 0x8007CCD4u, 0x80022080u, 0xFu, 0x8ull, 883u },  /* [2] jal 0x8007CCCC (resume point) */
+    { 0x8007CCE0u, 0x80022050u, 0xFu, 0x20ull, 884u },  /* [3] jal 0x8007CCD8 (resume point) */
+    { 0x8007CCF0u, 0x8007DD90u, 0xFu, 0x20ull, 885u },  /* [4] jal 0x8007CCE8 (resume point) */
+    { 0x8007CCFCu, 0x80022080u, 0xFu, 0x40ull, 886u },  /* [5] jal 0x8007CCF4 (resume point) */
+    { 0x8007CD08u, 0x80022050u, 0xFu, 0x80ull, 887u },  /* [6] jal 0x8007CD00 (resume point) */
+    { 0x8007CD14u, 0x80022080u, 0xFu, 0x100ull, 888u },  /* [7] jal 0x8007CD0C (resume point) */
+    { 0x8007CD20u, 0x80022050u, 0xFu, 0x0ull, 889u },  /* [8] jal 0x8007CD18 (resume point) */
 };
 static const RaDBody s_race_8007CC7C = { s_race_8007CC7C_sites, 9u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23047,9 +23094,9 @@ static int ra_dbody_race_8007CC7C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007D764(void);
 
 static const RaDSite s_race_8007D764_sites[] = {
-    { 0x8007D7F4u, 0x8006B094u, 0xFu, 0x1ull, 889u },  /* [0] jal 0x8007D7EC (resume point) */
-    { 0x8007D864u, 0x8006B094u, 0xFu, 0x6ull, 890u },  /* [1] jal 0x8007D85C (resume point) */
-    { 0x8007D8ECu, 0x8006B094u, 0xFu, 0x4ull, 891u },  /* [2] jal 0x8007D8E4 (resume point) */
+    { 0x8007D7F4u, 0x8006B094u, 0xFu, 0x1ull, 890u },  /* [0] jal 0x8007D7EC (resume point) */
+    { 0x8007D864u, 0x8006B094u, 0xFu, 0x6ull, 891u },  /* [1] jal 0x8007D85C (resume point) */
+    { 0x8007D8ECu, 0x8006B094u, 0xFu, 0x4ull, 892u },  /* [2] jal 0x8007D8E4 (resume point) */
 };
 static const RaDBody s_race_8007D764 = { s_race_8007D764_sites, 3u, 0x7ull, 1u, 0x0u, 0x8u };
 
@@ -23104,7 +23151,7 @@ static int ra_dbody_race_8007D764_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_8007F83C(int, int);
 
 static const RaDSite s_race_8007F83C_sites[] = {
-    { 0x8007F85Cu, 0x8007F964u, 0xFu, 0x0ull, 892u },  /* [0] jal 0x8007F854 (resume point) */
+    { 0x8007F85Cu, 0x8007F964u, 0xFu, 0x0ull, 893u },  /* [0] jal 0x8007F854 (resume point) */
 };
 static const RaDBody s_race_8007F83C = { s_race_8007F83C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23154,9 +23201,9 @@ static int ra_dbody_race_8007F83C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007F86C(void);
 
 static const RaDSite s_race_8007F86C_sites[] = {
-    { 0x8007F890u, 0x8007F0D0u, 0xFu, 0x2ull, 893u },  /* [0] jal 0x8007F888 (resume point) */
-    { 0x8007F8B8u, 0x8001B5B0u, 0xFu, 0x4ull, 894u },  /* [1] jal 0x8007F8B0 (resume point) */
-    { 0x8007F8E0u, 0x8001B5B0u, 0xFu, 0x0ull, 895u },  /* [2] jal 0x8007F8D8 (resume point) */
+    { 0x8007F890u, 0x8007F0D0u, 0xFu, 0x2ull, 894u },  /* [0] jal 0x8007F888 (resume point) */
+    { 0x8007F8B8u, 0x8001B5B0u, 0xFu, 0x4ull, 895u },  /* [1] jal 0x8007F8B0 (resume point) */
+    { 0x8007F8E0u, 0x8001B5B0u, 0xFu, 0x0ull, 896u },  /* [2] jal 0x8007F8D8 (resume point) */
 };
 static const RaDBody s_race_8007F86C = { s_race_8007F86C_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23220,8 +23267,8 @@ static int ra_dbody_race_8007F86C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007FEB8(void);
 
 static const RaDSite s_race_8007FEB8_sites[] = {
-    { 0x8007FED8u, 0x8007FEF0u, 0xFu, 0x2ull, 896u },  /* [0] jal 0x8007FED0 (resume point) */
-    { 0x8007FEE0u, 0x8007FF74u, 0xFu, 0x0ull, 897u },  /* [1] jal 0x8007FED8 (resume point) */
+    { 0x8007FED8u, 0x8007FEF0u, 0xFu, 0x2ull, 897u },  /* [0] jal 0x8007FED0 (resume point) */
+    { 0x8007FEE0u, 0x8007FF74u, 0xFu, 0x0ull, 898u },  /* [1] jal 0x8007FED8 (resume point) */
 };
 static const RaDBody s_race_8007FEB8 = { s_race_8007FEB8_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23273,8 +23320,8 @@ static int ra_dbody_race_8007FEB8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8007FEF0(unsigned char);
 
 static const RaDSite s_race_8007FEF0_sites[] = {
-    { 0x8007FF30u, 0x80083DB8u, 0xFu, 0x3ull, 898u },  /* [0] jal 0x8007FF28 (resume point) */
-    { 0x8007FF44u, 0x80083F70u, 0xFu, 0x1ull, 899u },  /* [1] jal 0x8007FF3C (resume point) */
+    { 0x8007FF30u, 0x80083DB8u, 0xFu, 0x3ull, 899u },  /* [0] jal 0x8007FF28 (resume point) */
+    { 0x8007FF44u, 0x80083F70u, 0xFu, 0x1ull, 900u },  /* [1] jal 0x8007FF3C (resume point) */
 };
 static const RaDBody s_race_8007FEF0 = { s_race_8007FEF0_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23331,9 +23378,9 @@ static int ra_dbody_race_8007FEF0_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80080014(void);
 
 static const RaDSite s_race_80080014_sites[] = {
-    { 0x80080048u, 0x8001A090u, 0xFu, 0x2ull, 900u },  /* [0] jal 0x80080040 (resume point) */
-    { 0x8008005Cu, 0x8001294Cu, 0xFu, 0x4ull, 901u },  /* [1] jal 0x80080054 (resume point) */
-    { 0x80080068u, 0x8001294Cu, 0xFu, 0x1ull, 902u },  /* [2] jal 0x80080060 (resume point) */
+    { 0x80080048u, 0x8001A090u, 0xFu, 0x2ull, 901u },  /* [0] jal 0x80080040 (resume point) */
+    { 0x8008005Cu, 0x8001294Cu, 0xFu, 0x4ull, 902u },  /* [1] jal 0x80080054 (resume point) */
+    { 0x80080068u, 0x8001294Cu, 0xFu, 0x1ull, 903u },  /* [2] jal 0x80080060 (resume point) */
 };
 static const RaDBody s_race_80080014 = { s_race_80080014_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23386,7 +23433,7 @@ static int ra_dbody_race_80080014_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80080094(unsigned int);
 
 static const RaDSite s_race_80080094_sites[] = {
-    { 0x800800FCu, 0x80083F70u, 0xBu, 0x0ull, 903u },  /* [0] jal 0x800800F4 (resume point) */
+    { 0x800800FCu, 0x80083F70u, 0xBu, 0x0ull, 904u },  /* [0] jal 0x800800F4 (resume point) */
 };
 static const RaDBody s_race_80080094 = { s_race_80080094_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23433,8 +23480,8 @@ static int ra_dbody_race_80080094_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80080378(unsigned int, unsigned int, int, int);
 
 static const RaDSite s_race_80080378_sites[] = {
-    { 0x8008042Cu, 0x80019DA8u, 0xFu, 0x3ull, 904u },  /* [0] jal 0x80080424 (resume point) */
-    { 0x80080490u, 0x8001A090u, 0xFu, 0x3ull, 905u },  /* [1] jal 0x80080488 (resume point) */
+    { 0x8008042Cu, 0x80019DA8u, 0xFu, 0x3ull, 905u },  /* [0] jal 0x80080424 (resume point) */
+    { 0x80080490u, 0x8001A090u, 0xFu, 0x3ull, 906u },  /* [1] jal 0x80080488 (resume point) */
 };
 static const RaDBody s_race_80080378 = { s_race_80080378_sites, 2u, 0x3ull, 1u, 0x0u, 0x8u };
 
@@ -23493,7 +23540,7 @@ static int ra_dbody_race_80080378_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800804D4(unsigned int, unsigned int, int);
 
 static const RaDSite s_race_800804D4_sites[] = {
-    { 0x80080568u, 0x80019DA8u, 0xFu, 0x1ull, 906u },  /* [0] jal 0x80080560 (resume point) */
+    { 0x80080568u, 0x80019DA8u, 0xFu, 0x1ull, 907u },  /* [0] jal 0x80080560 (resume point) */
 };
 static const RaDBody s_race_800804D4 = { s_race_800804D4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23543,15 +23590,15 @@ static int ra_dbody_race_800804D4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80080C4C(void);
 
 static const RaDSite s_race_80080C4C_sites[] = {
-    { 0x80080C68u, 0x80080014u, 0xFu, 0x1Aull, 907u },  /* [0] jal 0x80080C60 (resume point) */
-    { 0x80080C9Cu, 0x8007F578u, 0xFu, 0x4ull, 908u },  /* [1] jal 0x80080C94 (resume point) */
-    { 0x80080CACu, 0x8001A260u, 0xFu, 0x1Aull, 909u },  /* [2] jal 0x80080CA4 (resume point) */
-    { 0x80080CF0u, 0x8001A090u, 0xFu, 0x18ull, 910u },  /* [3] jal 0x80080CE8 (resume point) */
-    { 0x80080D20u, 0x80019BE4u, 0xFu, 0x20ull, 911u },  /* [4] jal 0x80080D18 (resume point) */
-    { 0x80080D2Cu, 0x8001294Cu, 0xFu, 0x40ull, 912u },  /* [5] jal 0x80080D24 (resume point) */
-    { 0x80080D38u, 0x8001294Cu, 0xFu, 0x80ull, 913u },  /* [6] jal 0x80080D30 (resume point) */
-    { 0x80080D4Cu, 0x8001B3D0u, 0xFu, 0x100ull, 914u },  /* [7] jal 0x80080D44 (resume point) */
-    { 0x80080D5Cu, 0x8001B424u, 0xFu, 0x0ull, 915u },  /* [8] jal 0x80080D54 (resume point) */
+    { 0x80080C68u, 0x80080014u, 0xFu, 0x1Aull, 908u },  /* [0] jal 0x80080C60 (resume point) */
+    { 0x80080C9Cu, 0x8007F578u, 0xFu, 0x4ull, 909u },  /* [1] jal 0x80080C94 (resume point) */
+    { 0x80080CACu, 0x8001A260u, 0xFu, 0x1Aull, 910u },  /* [2] jal 0x80080CA4 (resume point) */
+    { 0x80080CF0u, 0x8001A090u, 0xFu, 0x18ull, 911u },  /* [3] jal 0x80080CE8 (resume point) */
+    { 0x80080D20u, 0x80019BE4u, 0xFu, 0x20ull, 912u },  /* [4] jal 0x80080D18 (resume point) */
+    { 0x80080D2Cu, 0x8001294Cu, 0xFu, 0x40ull, 913u },  /* [5] jal 0x80080D24 (resume point) */
+    { 0x80080D38u, 0x8001294Cu, 0xFu, 0x80ull, 914u },  /* [6] jal 0x80080D30 (resume point) */
+    { 0x80080D4Cu, 0x8001B3D0u, 0xFu, 0x100ull, 915u },  /* [7] jal 0x80080D44 (resume point) */
+    { 0x80080D5Cu, 0x8001B424u, 0xFu, 0x0ull, 916u },  /* [8] jal 0x80080D54 (resume point) */
 };
 static const RaDBody s_race_80080C4C = { s_race_80080C4C_sites, 9u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23666,8 +23713,8 @@ static int ra_dbody_race_80080C4C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80080D78(void);
 
 static const RaDSite s_race_80080D78_sites[] = {
-    { 0x80080DCCu, 0x8008468Cu, 0xFu, 0x2ull, 916u },  /* [0] jal 0x80080DC4 (resume point) */
-    { 0x80080E50u, 0x80033684u, 0xFu, 0x2ull, 917u },  /* [1] jal 0x80080E48 (resume point) */
+    { 0x80080DCCu, 0x8008468Cu, 0xFu, 0x2ull, 917u },  /* [0] jal 0x80080DC4 (resume point) */
+    { 0x80080E50u, 0x80033684u, 0xFu, 0x2ull, 918u },  /* [1] jal 0x80080E48 (resume point) */
 };
 static const RaDBody s_race_80080D78 = { s_race_80080D78_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23719,7 +23766,7 @@ static int ra_dbody_race_80080D78_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8008224C(unsigned int);
 
 static const RaDSite s_race_8008224C_sites[] = {
-    { 0x800822E4u, 0x8008473Cu, 0xFu, 0x0ull, 918u },  /* [0] jal 0x800822DC (resume point) */
+    { 0x800822E4u, 0x8008473Cu, 0xFu, 0x0ull, 919u },  /* [0] jal 0x800822DC (resume point) */
 };
 static const RaDBody s_race_8008224C = { s_race_8008224C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23766,9 +23813,9 @@ static int ra_dbody_race_8008224C_resume(struct CPUState *cpu, int site, uint32_
 unsigned char rad_race_80082328(unsigned int, unsigned int);
 
 static const RaDSite s_race_80082328_sites[] = {
-    { 0x80082354u, 0x80082584u, 0xFu, 0x2ull, 919u },  /* [0] jal 0x8008234C (resume point) */
-    { 0x80082368u, 0x8008261Cu, 0xFu, 0x4ull, 920u },  /* [1] jal 0x80082360 (resume point) */
-    { 0x800823A0u, 0x800823C4u, 0x9u, 0x0ull, 921u },  /* [2] jal 0x80082398 (resume point) */
+    { 0x80082354u, 0x80082584u, 0xFu, 0x2ull, 920u },  /* [0] jal 0x8008234C (resume point) */
+    { 0x80082368u, 0x8008261Cu, 0xFu, 0x4ull, 921u },  /* [1] jal 0x80082360 (resume point) */
+    { 0x800823A0u, 0x800823C4u, 0x9u, 0x0ull, 922u },  /* [2] jal 0x80082398 (resume point) */
 };
 static const RaDBody s_race_80082328 = { s_race_80082328_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23847,7 +23894,7 @@ static int ra_dbody_race_80082328_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800823C4(unsigned int);
 
 static const RaDSite s_race_800823C4_sites[] = {
-    { 0x800824A4u, 0x8001FF88u, 0xFu, 0x0ull, 922u },  /* [0] jal 0x8008249C (resume point) */
+    { 0x800824A4u, 0x8001FF88u, 0xFu, 0x0ull, 923u },  /* [0] jal 0x8008249C (resume point) */
 };
 static const RaDBody s_race_800823C4 = { s_race_800823C4_sites, 1u, 0x1ull, 1u, 0x14u, 0x1Cu };
 
@@ -23897,8 +23944,8 @@ static int ra_dbody_race_800823C4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80082858(int);
 
 static const RaDSite s_race_80082858_sites[] = {
-    { 0x80082874u, 0x800271FCu, 0xFu, 0x2ull, 923u },  /* [0] jal 0x8008286C (resume point) */
-    { 0x80082884u, 0x800270B0u, 0xFu, 0x0ull, 924u },  /* [1] jal 0x8008287C (resume point) */
+    { 0x80082874u, 0x800271FCu, 0xFu, 0x2ull, 924u },  /* [0] jal 0x8008286C (resume point) */
+    { 0x80082884u, 0x800270B0u, 0xFu, 0x0ull, 925u },  /* [1] jal 0x8008287C (resume point) */
 };
 static const RaDBody s_race_80082858 = { s_race_80082858_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -23955,9 +24002,9 @@ static int ra_dbody_race_80082858_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8008356C(void);
 
 static const RaDSite s_race_8008356C_sites[] = {
-    { 0x80083580u, 0x800271C0u, 0xFu, 0x6ull, 925u },  /* [0] jal 0x80083578 (resume point) */
-    { 0x800835ACu, 0x80083690u, 0xFu, 0x4ull, 926u },  /* [1] jal 0x800835A4 (resume point) */
-    { 0x800835B4u, 0x800271E8u, 0xFu, 0x6ull, 927u },  /* [2] jal 0x800835AC (resume point) */
+    { 0x80083580u, 0x800271C0u, 0xFu, 0x6ull, 926u },  /* [0] jal 0x80083578 (resume point) */
+    { 0x800835ACu, 0x80083690u, 0xFu, 0x4ull, 927u },  /* [1] jal 0x800835A4 (resume point) */
+    { 0x800835B4u, 0x800271E8u, 0xFu, 0x6ull, 928u },  /* [2] jal 0x800835AC (resume point) */
 };
 static const RaDBody s_race_8008356C = { s_race_8008356C_sites, 3u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24019,8 +24066,8 @@ static int ra_dbody_race_8008356C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80083758(int);
 
 static const RaDSite s_race_80083758_sites[] = {
-    { 0x80083788u, 0x80012704u, 0xFu, 0x2ull, 928u },  /* [0] jal 0x80083780 (resume point) */
-    { 0x80083794u, 0x800837F4u, 0xFu, 0x0ull, 929u },  /* [1] jal 0x8008378C (resume point) */
+    { 0x80083788u, 0x80012704u, 0xFu, 0x2ull, 929u },  /* [0] jal 0x80083780 (resume point) */
+    { 0x80083794u, 0x800837F4u, 0xFu, 0x0ull, 930u },  /* [1] jal 0x8008378C (resume point) */
 };
 static const RaDBody s_race_80083758 = { s_race_80083758_sites, 2u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24076,7 +24123,7 @@ static int ra_dbody_race_80083758_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800837F4(int);
 
 static const RaDSite s_race_800837F4_sites[] = {
-    { 0x8008382Cu, 0x80027064u, 0xFu, 0x1ull, 930u },  /* [0] jal 0x80083824 (resume point) */
+    { 0x8008382Cu, 0x80027064u, 0xFu, 0x1ull, 931u },  /* [0] jal 0x80083824 (resume point) */
 };
 static const RaDBody s_race_800837F4 = { s_race_800837F4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24122,7 +24169,7 @@ static int ra_dbody_race_800837F4_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80083854(void);
 
 static const RaDSite s_race_80083854_sites[] = {
-    { 0x80083868u, 0x8001294Cu, 0xFu, 0x0ull, 931u },  /* [0] jal 0x80083860 (resume point) */
+    { 0x80083868u, 0x8001294Cu, 0xFu, 0x0ull, 932u },  /* [0] jal 0x80083860 (resume point) */
 };
 static const RaDBody s_race_80083854 = { s_race_80083854_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24167,11 +24214,11 @@ static int ra_dbody_race_80083854_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_800843D8(void);
 
 static const RaDSite s_race_800843D8_sites[] = {
-    { 0x800843F4u, 0x800271C0u, 0xFu, 0x2ull, 932u },  /* [0] jal 0x800843EC (resume point) */
-    { 0x80084408u, 0x800271C0u, 0xFu, 0x1Cull, 933u },  /* [1] jal 0x80084400 (resume point) */
-    { 0x80084454u, 0x80083690u, 0xFu, 0x18ull, 934u },  /* [2] jal 0x8008444C (resume point) */
-    { 0x80084464u, 0x800271E8u, 0xFu, 0x1Cull, 935u },  /* [3] jal 0x8008445C (resume point) */
-    { 0x80084480u, 0x800271E8u, 0xFu, 0x2ull, 936u },  /* [4] jal 0x80084478 (resume point) */
+    { 0x800843F4u, 0x800271C0u, 0xFu, 0x2ull, 933u },  /* [0] jal 0x800843EC (resume point) */
+    { 0x80084408u, 0x800271C0u, 0xFu, 0x1Cull, 934u },  /* [1] jal 0x80084400 (resume point) */
+    { 0x80084454u, 0x80083690u, 0xFu, 0x18ull, 935u },  /* [2] jal 0x8008444C (resume point) */
+    { 0x80084464u, 0x800271E8u, 0xFu, 0x1Cull, 936u },  /* [3] jal 0x8008445C (resume point) */
+    { 0x80084480u, 0x800271E8u, 0xFu, 0x2ull, 937u },  /* [4] jal 0x80084478 (resume point) */
 };
 static const RaDBody s_race_800843D8 = { s_race_800843D8_sites, 5u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24239,7 +24286,7 @@ static int ra_dbody_race_800843D8_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80084578(unsigned int);
 
 static const RaDSite s_race_80084578_sites[] = {
-    { 0x800845E4u, 0x80020090u, 0xFu, 0x0ull, 937u },  /* [0] jal 0x800845DC (resume point) */
+    { 0x800845E4u, 0x80020090u, 0xFu, 0x0ull, 938u },  /* [0] jal 0x800845DC (resume point) */
 };
 static const RaDBody s_race_80084578 = { s_race_80084578_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24285,7 +24332,7 @@ static int ra_dbody_race_80084578_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8008460C(unsigned int);
 
 static const RaDSite s_race_8008460C_sites[] = {
-    { 0x80084648u, 0x80084658u, 0xFu, 0x0ull, 938u },  /* [0] jal 0x80084640 (resume point) */
+    { 0x80084648u, 0x80084658u, 0xFu, 0x0ull, 939u },  /* [0] jal 0x80084640 (resume point) */
 };
 static const RaDBody s_race_8008460C = { s_race_8008460C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24331,7 +24378,7 @@ static int ra_dbody_race_8008460C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80084658(unsigned int);
 
 static const RaDSite s_race_80084658_sites[] = {
-    { 0x8008467Cu, 0x800200D4u, 0xFu, 0x0ull, 939u },  /* [0] jal 0x80084674 (resume point) */
+    { 0x8008467Cu, 0x800200D4u, 0xFu, 0x0ull, 940u },  /* [0] jal 0x80084674 (resume point) */
 };
 static const RaDBody s_race_80084658 = { s_race_80084658_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24377,12 +24424,12 @@ static int ra_dbody_race_80084658_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_8008468C(void);
 
 static const RaDSite s_race_8008468C_sites[] = {
-    { 0x800846A4u, 0x80027064u, 0xFu, 0x2ull, 940u },  /* [0] jal 0x8008469C (resume point) */
-    { 0x800846B0u, 0x80027064u, 0xFu, 0x4ull, 941u },  /* [1] jal 0x800846A8 (resume point) */
-    { 0x800846BCu, 0x80027064u, 0xFu, 0x8ull, 942u },  /* [2] jal 0x800846B4 (resume point) */
-    { 0x800846D0u, 0x80027064u, 0xFu, 0x10ull, 943u },  /* [3] jal 0x800846C8 (resume point) */
-    { 0x800846E8u, 0x800270B0u, 0xFu, 0x30ull, 944u },  /* [4] jal 0x800846E0 (resume point) */
-    { 0x80084718u, 0x800270B0u, 0xFu, 0x20ull, 945u },  /* [5] jal 0x80084710 (resume point) */
+    { 0x800846A4u, 0x80027064u, 0xFu, 0x2ull, 941u },  /* [0] jal 0x8008469C (resume point) */
+    { 0x800846B0u, 0x80027064u, 0xFu, 0x4ull, 942u },  /* [1] jal 0x800846A8 (resume point) */
+    { 0x800846BCu, 0x80027064u, 0xFu, 0x8ull, 943u },  /* [2] jal 0x800846B4 (resume point) */
+    { 0x800846D0u, 0x80027064u, 0xFu, 0x10ull, 944u },  /* [3] jal 0x800846C8 (resume point) */
+    { 0x800846E8u, 0x800270B0u, 0xFu, 0x30ull, 945u },  /* [4] jal 0x800846E0 (resume point) */
+    { 0x80084718u, 0x800270B0u, 0xFu, 0x20ull, 946u },  /* [5] jal 0x80084710 (resume point) */
 };
 static const RaDBody s_race_8008468C = { s_race_8008468C_sites, 6u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24443,7 +24490,7 @@ static int ra_dbody_race_8008468C_resume(struct CPUState *cpu, int site, uint32_
 void rad_race_80084854(signed char, unsigned int, unsigned int);
 
 static const RaDSite s_race_80084854_sites[] = {
-    { 0x80084888u, 0x80039F60u, 0xFu, 0x0ull, 946u },  /* [0] jal 0x80084880 (resume point) */
+    { 0x80084888u, 0x80039F60u, 0xFu, 0x0ull, 947u },  /* [0] jal 0x80084880 (resume point) */
 };
 static const RaDBody s_race_80084854 = { s_race_80084854_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24492,7 +24539,7 @@ static int ra_dbody_race_80084854_resume(struct CPUState *cpu, int site, uint32_
 unsigned char rad_race_80084D0C(unsigned int);
 
 static const RaDSite s_race_80084D0C_sites[] = {
-    { 0x80084D34u, 0x800824B4u, 0xFu, 0x0ull, 947u },  /* [0] jal 0x80084D2C (resume point) */
+    { 0x80084D34u, 0x800824B4u, 0xFu, 0x0ull, 948u },  /* [0] jal 0x80084D2C (resume point) */
 };
 static const RaDBody s_race_80084D0C = { s_race_80084D0C_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24540,7 +24587,7 @@ static int ra_dbody_race_80084D0C_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80084F30(unsigned int);
 
 static const RaDSite s_race_80084F30_sites[] = {
-    { 0x80084F40u, 0x800824B4u, 0xFu, 0x0ull, 948u },  /* [0] jal 0x80084F38 (resume point) */
+    { 0x80084F40u, 0x800824B4u, 0xFu, 0x0ull, 949u },  /* [0] jal 0x80084F38 (resume point) */
 };
 static const RaDBody s_race_80084F30 = { s_race_80084F30_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24588,7 +24635,7 @@ static int ra_dbody_race_80084F30_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80084F50(unsigned int);
 
 static const RaDSite s_race_80084F50_sites[] = {
-    { 0x80084F68u, 0x800824B4u, 0xFu, 0x0ull, 949u },  /* [0] jal 0x80084F60 (resume point) */
+    { 0x80084F68u, 0x800824B4u, 0xFu, 0x0ull, 950u },  /* [0] jal 0x80084F60 (resume point) */
 };
 static const RaDBody s_race_80084F50 = { s_race_80084F50_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -24636,7 +24683,7 @@ static int ra_dbody_race_80084F50_resume(struct CPUState *cpu, int site, uint32_
 int rad_race_80084FD4(unsigned int);
 
 static const RaDSite s_race_80084FD4_sites[] = {
-    { 0x80084FE4u, 0x800824B4u, 0xFu, 0x0ull, 950u },  /* [0] jal 0x80084FDC (resume point) */
+    { 0x80084FE4u, 0x800824B4u, 0xFu, 0x0ull, 951u },  /* [0] jal 0x80084FDC (resume point) */
 };
 static const RaDBody s_race_80084FD4 = { s_race_80084FD4_sites, 1u, 0x1ull, 1u, 0x0u, 0x8u };
 
@@ -25633,6 +25680,7 @@ static int ra_dres_946(struct CPUState *cpu) { return ra_dbody_resume(cpu, 946u)
 static int ra_dres_947(struct CPUState *cpu) { return ra_dbody_resume(cpu, 947u); }
 static int ra_dres_948(struct CPUState *cpu) { return ra_dbody_resume(cpu, 948u); }
 static int ra_dres_949(struct CPUState *cpu) { return ra_dbody_resume(cpu, 949u); }
+static int ra_dres_950(struct CPUState *cpu) { return ra_dbody_resume(cpu, 950u); }
 #endif
 
 const RaDResume g_ra_dresume[] = {
@@ -26270,327 +26318,328 @@ const RaDResume g_ra_dresume[] = {
     { "MatchedMenus8006A254@8006A4FC", 0x8006A4FCu, 0x8006A254u, { 0x0801A944u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_menus_8006A254_resume, ra_dres_630 },
     { "MatchedMenus8006A6E0@8006A70C", 0x8006A70Cu, 0x8006A6E0u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_menus_8006A6E0_resume, ra_dres_631 },
     { "MatchedMenus8006BF48@8006BF5C", 0x8006BF5Cu, 0x8006BF48u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_menus_8006BF48_resume, ra_dres_632 },
-    { "MatchedMenus8006BF90@8006BFA4", 0x8006BFA4u, 0x8006BF90u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_menus_8006BF90_resume, ra_dres_633 },
-    { "MatchedMenus8006D52C@8006D544", 0x8006D544u, 0x8006D52Cu, { 0x0C017FF0u, 0x00000000u }, 0x0u, 0, 3u, ra_dbody_menus_8006D52C_resume, ra_dres_634 },
-    { "MatchedMenus8006D52C@8006D54C", 0x8006D54Cu, 0x8006D52Cu, { 0x8F842054u, 0x0C004A53u }, 0x0u, 1, 3u, ra_dbody_menus_8006D52C_resume, ra_dres_635 },
-    { "MatchedMenus8006D52C@8006D558", 0x8006D558u, 0x8006D52Cu, { 0xAF802054u, 0x8FBF0010u }, 0x0u, 2, 3u, ra_dbody_menus_8006D52C_resume, ra_dres_636 },
-    { "MatchedMenus800717A4@800717BC", 0x800717BCu, 0x800717A4u, { 0x3C04F400u, 0x34840001u }, 0x0u, 0, 18u, ra_dbody_menus_800717A4_resume, ra_dres_637 },
-    { "MatchedMenus800717A4@800717D4", 0x800717D4u, 0x800717A4u, { 0x2411FFFFu, 0xAF8220E4u }, 0x0u, 1, 18u, ra_dbody_menus_800717A4_resume, ra_dres_638 },
-    { "MatchedMenus800717A4@800717F8", 0x800717F8u, 0x800717A4u, { 0xAF8220E8u, 0x10510059u }, 0x0u, 2, 18u, ra_dbody_menus_800717A4_resume, ra_dres_639 },
-    { "MatchedMenus800717A4@80071818", 0x80071818u, 0x800717A4u, { 0xAF821D00u, 0x10510051u }, 0x0u, 3, 18u, ra_dbody_menus_800717A4_resume, ra_dres_640 },
-    { "MatchedMenus800717A4@80071838", 0x80071838u, 0x800717A4u, { 0xAF8220ECu, 0x10510049u }, 0x0u, 4, 18u, ra_dbody_menus_800717A4_resume, ra_dres_641 },
-    { "MatchedMenus800717A4@80071858", 0x80071858u, 0x800717A4u, { 0xAF8220F0u, 0x10510041u }, 0x0u, 5, 18u, ra_dbody_menus_800717A4_resume, ra_dres_642 },
-    { "MatchedMenus800717A4@80071878", 0x80071878u, 0x800717A4u, { 0xAF8220F4u, 0x10510039u }, 0x0u, 6, 18u, ra_dbody_menus_800717A4_resume, ra_dres_643 },
-    { "MatchedMenus800717A4@80071898", 0x80071898u, 0x800717A4u, { 0xAF8220F8u, 0x10510031u }, 0x0u, 7, 18u, ra_dbody_menus_800717A4_resume, ra_dres_644 },
-    { "MatchedMenus800717A4@800718B8", 0x800718B8u, 0x800717A4u, { 0xAF8220FCu, 0x10510029u }, 0x0u, 8, 18u, ra_dbody_menus_800717A4_resume, ra_dres_645 },
-    { "MatchedMenus800717A4@800718D0", 0x800718D0u, 0x800717A4u, { 0x10400024u, 0x00000000u }, 0x0u, 9, 18u, ra_dbody_menus_800717A4_resume, ra_dres_646 },
-    { "MatchedMenus800717A4@800718E4", 0x800718E4u, 0x800717A4u, { 0x1040001Fu, 0x00000000u }, 0x0u, 10, 18u, ra_dbody_menus_800717A4_resume, ra_dres_647 },
-    { "MatchedMenus800717A4@800718F8", 0x800718F8u, 0x800717A4u, { 0x1040001Au, 0x00000000u }, 0x0u, 11, 18u, ra_dbody_menus_800717A4_resume, ra_dres_648 },
-    { "MatchedMenus800717A4@8007190C", 0x8007190Cu, 0x800717A4u, { 0x10400015u, 0x00000000u }, 0x0u, 12, 18u, ra_dbody_menus_800717A4_resume, ra_dres_649 },
-    { "MatchedMenus800717A4@80071920", 0x80071920u, 0x800717A4u, { 0x10400010u, 0x00000000u }, 0x0u, 13, 18u, ra_dbody_menus_800717A4_resume, ra_dres_650 },
-    { "MatchedMenus800717A4@80071934", 0x80071934u, 0x800717A4u, { 0x1040000Bu, 0x00000000u }, 0x0u, 14, 18u, ra_dbody_menus_800717A4_resume, ra_dres_651 },
-    { "MatchedMenus800717A4@80071948", 0x80071948u, 0x800717A4u, { 0x10400006u, 0x00000000u }, 0x0u, 15, 18u, ra_dbody_menus_800717A4_resume, ra_dres_652 },
-    { "MatchedMenus800717A4@8007195C", 0x8007195Cu, 0x800717A4u, { 0x14400002u, 0x00000000u }, 0x0u, 16, 18u, ra_dbody_menus_800717A4_resume, ra_dres_653 },
-    { "MatchedMenus800717A4@80071970", 0x80071970u, 0x800717A4u, { 0xA3801D04u, 0x02001021u }, 0x0u, 17, 18u, ra_dbody_menus_800717A4_resume, ra_dres_654 },
-    { "MatchedMenus80071990@800719A0", 0x800719A0u, 0x80071990u, { 0x8F8420E4u, 0x0C00A0A7u }, 0x0u, 0, 18u, ra_dbody_menus_80071990_resume, ra_dres_655 },
-    { "MatchedMenus80071990@800719AC", 0x800719ACu, 0x80071990u, { 0x8F8420E8u, 0x0C00A0A7u }, 0x0u, 1, 18u, ra_dbody_menus_80071990_resume, ra_dres_656 },
-    { "MatchedMenus80071990@800719B8", 0x800719B8u, 0x80071990u, { 0x8F841D00u, 0x0C00A0A7u }, 0x0u, 2, 18u, ra_dbody_menus_80071990_resume, ra_dres_657 },
-    { "MatchedMenus80071990@800719C4", 0x800719C4u, 0x80071990u, { 0x8F8420ECu, 0x0C00A0A7u }, 0x0u, 3, 18u, ra_dbody_menus_80071990_resume, ra_dres_658 },
-    { "MatchedMenus80071990@800719D0", 0x800719D0u, 0x80071990u, { 0x8F8420F0u, 0x0C00A0A7u }, 0x0u, 4, 18u, ra_dbody_menus_80071990_resume, ra_dres_659 },
-    { "MatchedMenus80071990@800719DC", 0x800719DCu, 0x80071990u, { 0x8F8420F4u, 0x0C00A0A7u }, 0x0u, 5, 18u, ra_dbody_menus_80071990_resume, ra_dres_660 },
-    { "MatchedMenus80071990@800719E8", 0x800719E8u, 0x80071990u, { 0x8F8420F8u, 0x0C00A0A7u }, 0x0u, 6, 18u, ra_dbody_menus_80071990_resume, ra_dres_661 },
-    { "MatchedMenus80071990@800719F4", 0x800719F4u, 0x80071990u, { 0x8F8420FCu, 0x0C00A0A7u }, 0x0u, 7, 18u, ra_dbody_menus_80071990_resume, ra_dres_662 },
-    { "MatchedMenus80071990@80071A00", 0x80071A00u, 0x80071990u, { 0x8F8420E4u, 0x0C00A09Bu }, 0x0u, 8, 18u, ra_dbody_menus_80071990_resume, ra_dres_663 },
-    { "MatchedMenus80071990@80071A0C", 0x80071A0Cu, 0x80071990u, { 0x8F8420E8u, 0x0C00A09Bu }, 0x0u, 9, 18u, ra_dbody_menus_80071990_resume, ra_dres_664 },
-    { "MatchedMenus80071990@80071A18", 0x80071A18u, 0x80071990u, { 0x8F841D00u, 0x0C00A09Bu }, 0x0u, 10, 18u, ra_dbody_menus_80071990_resume, ra_dres_665 },
-    { "MatchedMenus80071990@80071A24", 0x80071A24u, 0x80071990u, { 0x8F8420ECu, 0x0C00A09Bu }, 0x0u, 11, 18u, ra_dbody_menus_80071990_resume, ra_dres_666 },
-    { "MatchedMenus80071990@80071A30", 0x80071A30u, 0x80071990u, { 0x8F8420F0u, 0x0C00A09Bu }, 0x0u, 12, 18u, ra_dbody_menus_80071990_resume, ra_dres_667 },
-    { "MatchedMenus80071990@80071A3C", 0x80071A3Cu, 0x80071990u, { 0x8F8420F4u, 0x0C00A09Bu }, 0x0u, 13, 18u, ra_dbody_menus_80071990_resume, ra_dres_668 },
-    { "MatchedMenus80071990@80071A48", 0x80071A48u, 0x80071990u, { 0x8F8420F8u, 0x0C00A09Bu }, 0x0u, 14, 18u, ra_dbody_menus_80071990_resume, ra_dres_669 },
-    { "MatchedMenus80071990@80071A54", 0x80071A54u, 0x80071990u, { 0x8F8420FCu, 0x0C00A09Bu }, 0x0u, 15, 18u, ra_dbody_menus_80071990_resume, ra_dres_670 },
-    { "MatchedMenus80071990@80071A60", 0x80071A60u, 0x80071990u, { 0x34020001u, 0xAF821D00u }, 0x0u, 16, 18u, ra_dbody_menus_80071990_resume, ra_dres_671 },
-    { "MatchedMenus80071990@80071A70", 0x80071A70u, 0x80071990u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 17, 18u, ra_dbody_menus_80071990_resume, ra_dres_672 },
-    { "MatchedMenus80071B70@80071B84", 0x80071B84u, 0x80071B70u, { 0x8F8420E8u, 0x0C00A09Fu }, 0x0u, 0, 4u, ra_dbody_menus_80071B70_resume, ra_dres_673 },
-    { "MatchedMenus80071B70@80071B90", 0x80071B90u, 0x80071B70u, { 0x8F841D00u, 0x0C00A09Fu }, 0x0u, 1, 4u, ra_dbody_menus_80071B70_resume, ra_dres_674 },
-    { "MatchedMenus80071B70@80071B9C", 0x80071B9Cu, 0x80071B70u, { 0x8F8420ECu, 0x0C00A09Fu }, 0x0u, 2, 4u, ra_dbody_menus_80071B70_resume, ra_dres_675 },
-    { "MatchedMenus80071B70@80071BA8", 0x80071BA8u, 0x80071B70u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 3, 4u, ra_dbody_menus_80071B70_resume, ra_dres_676 },
-    { "MatchedMenus80071C2C@80071C3C", 0x80071C3Cu, 0x80071C2Cu, { 0x8F841D14u, 0x0C00A6F9u }, 0x0u, 0, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_677 },
-    { "MatchedMenus80071C2C@80071C48", 0x80071C48u, 0x80071C2Cu, { 0x0C01C6A0u, 0x00000000u }, 0x0u, 1, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_678 },
-    { "MatchedMenus80071C2C@80071C50", 0x80071C50u, 0x80071C2Cu, { 0x14500008u, 0x00000000u }, 0x0u, 2, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_679 },
-    { "MatchedMenus80071C2C@80071C60", 0x80071C60u, 0x80071C2Cu, { 0x8F841D14u, 0x0C00A709u }, 0x0u, 3, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_680 },
-    { "MatchedMenus80071C2C@80071C6C", 0x80071C6Cu, 0x80071C2Cu, { 0x0C01C6BFu, 0x00000000u }, 0x0u, 4, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_681 },
-    { "MatchedMenus80071C2C@80071C74", 0x80071C74u, 0x80071C2Cu, { 0x0C01C6DCu, 0x00000000u }, 0x0u, 5, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_682 },
-    { "MatchedMenus80071C2C@80071C7C", 0x80071C7Cu, 0x80071C2Cu, { 0x8F841D14u, 0x0C00A6FDu }, 0x0u, 6, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_683 },
-    { "MatchedMenus80071C2C@80071C88", 0x80071C88u, 0x80071C2Cu, { 0x0C01C6A0u, 0x00000000u }, 0x0u, 7, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_684 },
-    { "MatchedMenus80071C2C@80071C90", 0x80071C90u, 0x80071C2Cu, { 0x00401821u, 0x34020002u }, 0x0u, 8, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_685 },
-    { "MatchedMenus80071CDC@80071CEC", 0x80071CECu, 0x80071CDCu, { 0x8F841D14u, 0x0C00A6F9u }, 0x0u, 0, 3u, ra_dbody_menus_80071CDC_resume, ra_dres_686 },
-    { "MatchedMenus80071CDC@80071CF8", 0x80071CF8u, 0x80071CDCu, { 0x0C01C6A0u, 0x00000000u }, 0x0u, 1, 3u, ra_dbody_menus_80071CDC_resume, ra_dres_687 },
-    { "MatchedMenus80071CDC@80071D00", 0x80071D00u, 0x80071CDCu, { 0x00401821u, 0x34020002u }, 0x0u, 2, 3u, ra_dbody_menus_80071CDC_resume, ra_dres_688 },
-    { "MatchedMenus800727E4@800727FC", 0x800727FCu, 0x800727E4u, { 0x00402021u, 0xAF822104u }, 0x0u, 0, 2u, ra_dbody_menus_800727E4_resume, ra_dres_689 },
-    { "MatchedMenus800727E4@8007280C", 0x8007280Cu, 0x800727E4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_menus_800727E4_resume, ra_dres_690 },
-    { "MatchedMenus8007281C@80072830", 0x80072830u, 0x8007281Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_menus_8007281C_resume, ra_dres_691 },
-    { "MatchedMenus80073020@80073030", 0x80073030u, 0x80073020u, { 0x1040001Bu, 0x00001021u }, 0x0u, 0, 1u, ra_dbody_menus_80073020_resume, ra_dres_692 },
-    { "MatchedMenus800730E4@80073120", 0x80073120u, 0x800730E4u, { 0xAF802120u, 0x8FBF0010u }, 0x0u, 0, 1u, ra_dbody_menus_800730E4_resume, ra_dres_693 },
-    { "MatchedMenus8007328C@800732A4", 0x800732A4u, 0x8007328Cu, { 0x8F831D6Cu, 0x34100004u }, 0x1Cu, 0, 8u, ra_dbody_menus_8007328C_resume, ra_dres_694 },
-    { "MatchedMenus8007328C@800732C0", 0x800732C0u, 0x8007328Cu, { 0xAF801D74u, 0x0C01CC2Cu }, 0x1Cu, 1, 8u, ra_dbody_menus_8007328C_resume, ra_dres_695 },
-    { "MatchedMenus8007328C@800732CC", 0x800732CCu, 0x8007328Cu, { 0x0801CCDFu, 0x00000000u }, 0x1Cu, 2, 8u, ra_dbody_menus_8007328C_resume, ra_dres_696 },
-    { "MatchedMenus8007328C@800732F0", 0x800732F0u, 0x8007328Cu, { 0x3C048006u, 0x24848AA0u }, 0x1Cu, 3, 8u, ra_dbody_menus_8007328C_resume, ra_dres_697 },
-    { "MatchedMenus8007328C@8007332C", 0x8007332Cu, 0x8007328Cu, { 0x3C048006u, 0x24848CF8u }, 0x1Cu, 4, 8u, ra_dbody_menus_8007328C_resume, ra_dres_698 },
-    { "MatchedMenus8007328C@80073354", 0x80073354u, 0x8007328Cu, { 0x8F862174u, 0x00002021u }, 0x1Cu, 5, 8u, ra_dbody_menus_8007328C_resume, ra_dres_699 },
-    { "MatchedMenus8007328C@80073374", 0x80073374u, 0x8007328Cu, { 0x0C01D055u, 0x00000000u }, 0x1Cu, 6, 8u, ra_dbody_menus_8007328C_resume, ra_dres_700 },
-    { "MatchedMenus8007328C@8007337C", 0x8007337Cu, 0x8007328Cu, { 0x8FBF0028u, 0x8FB10024u }, 0x1Cu, 7, 8u, ra_dbody_menus_8007328C_resume, ra_dres_701 },
-    { "MatchedMenus800738AC@800738BC", 0x800738BCu, 0x800738ACu, { 0x8F841D6Cu, 0x34020004u }, 0x0u, 0, 7u, ra_dbody_menus_800738AC_resume, ra_dres_702 },
-    { "MatchedMenus800738AC@80073960", 0x80073960u, 0x800738ACu, { 0x304200FFu, 0x1040001Cu }, 0x0u, 1, 7u, ra_dbody_menus_800738AC_resume, ra_dres_703 },
-    { "MatchedMenus800738AC@80073974", 0x80073974u, 0x800738ACu, { 0x304200FFu, 0x10400017u }, 0x0u, 2, 7u, ra_dbody_menus_800738AC_resume, ra_dres_704 },
-    { "MatchedMenus800738AC@800739D0", 0x800739D0u, 0x800738ACu, { 0x0C01D055u, 0x00000000u }, 0x0u, 3, 7u, ra_dbody_menus_800738AC_resume, ra_dres_705 },
-    { "MatchedMenus800738AC@800739D8", 0x800739D8u, 0x800738ACu, { 0x0C017FE2u, 0x34040001u }, 0x0u, 4, 7u, ra_dbody_menus_800738AC_resume, ra_dres_706 },
-    { "MatchedMenus800738AC@800739E0", 0x800739E0u, 0x800738ACu, { 0x0C01D055u, 0x00000000u }, 0x0u, 5, 7u, ra_dbody_menus_800738AC_resume, ra_dres_707 },
-    { "MatchedMenus800738AC@800739E8", 0x800739E8u, 0x800738ACu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 6, 7u, ra_dbody_menus_800738AC_resume, ra_dres_708 },
-    { "MatchedMenus80075674@80075724", 0x80075724u, 0x80075674u, { 0xA6020016u, 0x2A420003u }, 0x0u, 0, 2u, ra_dbody_menus_80075674_resume, ra_dres_709 },
-    { "MatchedMenus80075674@80075830", 0x80075830u, 0x80075674u, { 0xA602000Eu, 0x26100028u }, 0x0u, 1, 2u, ra_dbody_menus_80075674_resume, ra_dres_710 },
-    { "MatchedMenus800763B0@800763D0", 0x800763D0u, 0x800763B0u, { 0x8F821D74u, 0x8FBF0010u }, 0x0u, 0, 1u, ra_dbody_menus_800763B0_resume, ra_dres_711 },
-    { "MatchedMenus800763E4@800763F4", 0x800763F4u, 0x800763E4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_menus_800763E4_resume, ra_dres_712 },
-    { "MatchedMenus80076404@80076424", 0x80076424u, 0x80076404u, { 0xAF82213Cu, 0x0C01C737u }, 0x1Cu, 0, 11u, ra_dbody_menus_80076404_resume, ra_dres_713 },
-    { "MatchedMenus80076404@80076430", 0x80076430u, 0x80076404u, { 0x8F84213Cu, 0x8F832140u }, 0x1Cu, 1, 11u, ra_dbody_menus_80076404_resume, ra_dres_714 },
-    { "MatchedMenus80076404@8007644C", 0x8007644Cu, 0x80076404u, { 0x34030006u, 0xAF82213Cu }, 0x1Cu, 2, 11u, ra_dbody_menus_80076404_resume, ra_dres_715 },
-    { "MatchedMenus80076404@8007646C", 0x8007646Cu, 0x80076404u, { 0x3C108006u, 0x26108AA0u }, 0x1Cu, 3, 11u, ra_dbody_menus_80076404_resume, ra_dres_716 },
-    { "MatchedMenus80076404@800764A4", 0x800764A4u, 0x80076404u, { 0x02002021u, 0x3405000Fu }, 0x1Cu, 4, 11u, ra_dbody_menus_80076404_resume, ra_dres_717 },
-    { "MatchedMenus80076404@800764B8", 0x800764B8u, 0x80076404u, { 0x8F832144u, 0x8F822148u }, 0x1Cu, 5, 11u, ra_dbody_menus_80076404_resume, ra_dres_718 },
-    { "MatchedMenus80076404@800764D4", 0x800764D4u, 0x80076404u, { 0x34030006u, 0xAF822144u }, 0x1Cu, 6, 11u, ra_dbody_menus_80076404_resume, ra_dres_719 },
-    { "MatchedMenus80076404@800764F4", 0x800764F4u, 0x80076404u, { 0x3C108006u, 0x26108CF8u }, 0x1Cu, 7, 11u, ra_dbody_menus_80076404_resume, ra_dres_720 },
-    { "MatchedMenus80076404@8007652C", 0x8007652Cu, 0x80076404u, { 0x02002021u, 0x3405000Fu }, 0x1Cu, 8, 11u, ra_dbody_menus_80076404_resume, ra_dres_721 },
-    { "MatchedMenus80076404@80076540", 0x80076540u, 0x80076404u, { 0x322200FFu, 0x10400005u }, 0x1Cu, 9, 11u, ra_dbody_menus_80076404_resume, ra_dres_722 },
-    { "MatchedMenus80076404@8007655C", 0x8007655Cu, 0x80076404u, { 0x8F82213Cu, 0x00000000u }, 0x1Cu, 10, 11u, ra_dbody_menus_80076404_resume, ra_dres_723 },
-    { "MatchedRace8005E8D4@8005E8FC", 0x8005E8FCu, 0x8005E8D4u, { 0x0C017EAEu, 0x00000000u }, 0x0u, 0, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_724 },
-    { "MatchedRace8005E8D4@8005E904", 0x8005E904u, 0x8005E8D4u, { 0x3C048005u, 0x2484628Cu }, 0x0u, 1, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_725 },
-    { "MatchedRace8005E8D4@8005E914", 0x8005E914u, 0x8005E8D4u, { 0x8E040000u, 0x0C006824u }, 0x0u, 2, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_726 },
-    { "MatchedRace8005E8D4@8005E920", 0x8005E920u, 0x8005E8D4u, { 0x8E040000u, 0x0C004A53u }, 0x0u, 3, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_727 },
-    { "MatchedRace8005E8D4@8005E92C", 0x8005E92Cu, 0x8005E8D4u, { 0x2A420004u, 0x1440FFF8u }, 0x0u, 4, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_728 },
-    { "MatchedRace8005E8D4@8005E94C", 0x8005E94Cu, 0x8005E8D4u, { 0x8E020000u, 0x00000000u }, 0x0u, 5, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_729 },
-    { "MatchedRace8005E8D4@8005E964", 0x8005E964u, 0x8005E8D4u, { 0x2A420005u, 0x1440FFF8u }, 0x0u, 6, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_730 },
-    { "MatchedRace8005E8D4@8005E980", 0x8005E980u, 0x8005E8D4u, { 0x8F841F08u, 0x3C108005u }, 0x0u, 7, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_731 },
-    { "MatchedRace8005E8D4@8005E994", 0x8005E994u, 0x8005E8D4u, { 0x02002021u, 0x0C0066F9u }, 0x0u, 8, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_732 },
-    { "MatchedRace8005E8D4@8005E9A0", 0x8005E9A0u, 0x8005E8D4u, { 0x8E240000u, 0x0C006824u }, 0x0u, 9, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_733 },
-    { "MatchedRace8005E8D4@8005E9AC", 0x8005E9ACu, 0x8005E8D4u, { 0x8E240000u, 0x0C004A53u }, 0x0u, 10, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_734 },
-    { "MatchedRace8005E8D4@8005E9B8", 0x8005E9B8u, 0x8005E8D4u, { 0x2A42000Cu, 0x1440FFF8u }, 0x0u, 11, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_735 },
-    { "MatchedRace8005E8D4@8005E9D8", 0x8005E9D8u, 0x8005E8D4u, { 0x3C048005u, 0x248462A8u }, 0x0u, 12, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_736 },
-    { "MatchedRace8005E8D4@8005E9E8", 0x8005E9E8u, 0x8005E8D4u, { 0x8E040000u, 0x0C006824u }, 0x0u, 13, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_737 },
-    { "MatchedRace8005E8D4@8005E9F4", 0x8005E9F4u, 0x8005E8D4u, { 0x8E040000u, 0x0C004A53u }, 0x0u, 14, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_738 },
-    { "MatchedRace8005E8D4@8005EA00", 0x8005EA00u, 0x8005E8D4u, { 0x2A420003u, 0x1440FFF8u }, 0x0u, 15, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_739 },
-    { "MatchedRace8005E8D4@8005EA18", 0x8005EA18u, 0x8005E8D4u, { 0x8FBF001Cu, 0x8FB20018u }, 0x0u, 16, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_740 },
-    { "MatchedRace8005EA34@8005EA50", 0x8005EA50u, 0x8005EA34u, { 0x8F840724u, 0x3C118005u }, 0x0u, 0, 4u, ra_dbody_race_8005EA34_resume, ra_dres_741 },
-    { "MatchedRace8005EA34@8005EA64", 0x8005EA64u, 0x8005EA34u, { 0x8F840724u, 0x02202821u }, 0x0u, 1, 4u, ra_dbody_race_8005EA34_resume, ra_dres_742 },
-    { "MatchedRace8005EA34@8005EA88", 0x8005EA88u, 0x8005EA34u, { 0x2A020400u, 0x1440FFF5u }, 0x0u, 2, 4u, ra_dbody_race_8005EA34_resume, ra_dres_743 },
-    { "MatchedRace8005EA34@8005EABC", 0x8005EABCu, 0x8005EA34u, { 0x26310038u, 0x26520001u }, 0x0u, 3, 4u, ra_dbody_race_8005EA34_resume, ra_dres_744 },
-    { "MatchedRace8005EB14@8005EB7C", 0x8005EB7Cu, 0x8005EB14u, { 0xAE020000u, 0x8FBF0014u }, 0x0u, 0, 1u, ra_dbody_race_8005EB14_resume, ra_dres_745 },
-    { "MatchedRace8005F8FC@8005F944", 0x8005F944u, 0x8005F8FCu, { 0x08017E64u, 0x00000000u }, 0x14u, 0, 2u, ra_dbody_race_8005F8FC_resume, ra_dres_746 },
-    { "MatchedRace8005F8FC@8005F984", 0x8005F984u, 0x8005F8FCu, { 0x0213102Au, 0x1440FFF6u }, 0x14u, 1, 2u, ra_dbody_race_8005F8FC_resume, ra_dres_747 },
-    { "MatchedRace8005FA2C@8005FA84", 0x8005FA84u, 0x8005FA2Cu, { 0x87821EE8u, 0x26100010u }, 0x0u, 0, 1u, ra_dbody_race_8005FA2C_resume, ra_dres_748 },
-    { "MatchedRace8005FAB8@8005FAF8", 0x8005FAF8u, 0x8005FAB8u, { 0x87821EE8u, 0x26310001u }, 0x0u, 0, 1u, ra_dbody_race_8005FAB8_resume, ra_dres_749 },
-    { "MatchedRace8005FF74@8005FF84", 0x8005FF84u, 0x8005FF74u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8005FF74_resume, ra_dres_750 },
-    { "MatchedRace800611B0@800611DC", 0x800611DCu, 0x800611B0u, { 0x8604000Cu, 0x2405FFFFu }, 0x18u, 0, 2u, ra_dbody_race_800611B0_resume, ra_dres_751 },
-    { "MatchedRace800611B0@800611FC", 0x800611FCu, 0x800611B0u, { 0x8FBF001Cu, 0x8FB00018u }, 0x18u, 1, 2u, ra_dbody_race_800611B0_resume, ra_dres_752 },
-    { "MatchedRace800614A8@8006150C", 0x8006150Cu, 0x800614A8u, { 0x8F840724u, 0x02002821u }, 0x0u, 0, 2u, ra_dbody_race_800614A8_resume, ra_dres_753 },
-    { "MatchedRace800614A8@8006151C", 0x8006151Cu, 0x800614A8u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_800614A8_resume, ra_dres_754 },
-    { "MatchedRace800625D4@8006260C", 0x8006260Cu, 0x800625D4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_800625D4_resume, ra_dres_755 },
-    { "MatchedRace8006261C@80062674", 0x80062674u, 0x8006261Cu, { 0x02C0A021u, 0x3C03800Au }, 0x0u, 0, 4u, ra_dbody_race_8006261C_resume, ra_dres_756 },
-    { "MatchedRace8006261C@800626C4", 0x800626C4u, 0x8006261Cu, { 0x2A020004u, 0x1440FFF8u }, 0x0u, 1, 4u, ra_dbody_race_8006261C_resume, ra_dres_757 },
-    { "MatchedRace8006261C@800626DC", 0x800626DCu, 0x8006261Cu, { 0x26B50001u, 0x2AA20004u }, 0x0u, 2, 4u, ra_dbody_race_8006261C_resume, ra_dres_758 },
-    { "MatchedRace8006261C@80062710", 0x80062710u, 0x8006261Cu, { 0x96620012u, 0x86630010u }, 0x0u, 3, 4u, ra_dbody_race_8006261C_resume, ra_dres_759 },
-    { "MatchedRace8006275C@800627A0", 0x800627A0u, 0x8006275Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8006275C_resume, ra_dres_760 },
-    { "MatchedRace80062838@80062884", 0x80062884u, 0x80062838u, { 0x08018A35u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80062838_resume, ra_dres_761 },
-    { "MatchedRace80062CB0@80062CE4", 0x80062CE4u, 0x80062CB0u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80062CB0_resume, ra_dres_762 },
-    { "MatchedRace80062CF4@80062D24", 0x80062D24u, 0x80062CF4u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80062CF4_resume, ra_dres_763 },
-    { "MatchedRace80063548@800635A8", 0x800635A8u, 0x80063548u, { 0x00021343u, 0x10400003u }, 0x0u, 0, 3u, ra_dbody_race_80063548_resume, ra_dres_764 },
-    { "MatchedRace80063548@800635C8", 0x800635C8u, 0x80063548u, { 0x02201021u, 0x8FBF0018u }, 0x0u, 1, 3u, ra_dbody_race_80063548_resume, ra_dres_765 },
-    { "MatchedRace800638C4@800638E4", 0x800638E4u, 0x800638C4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_800638C4_resume, ra_dres_766 },
-    { "MatchedRace80063A7C@80063B1C", 0x80063B1Cu, 0x80063A7Cu, { 0x28420029u, 0x10400005u }, 0x0u, 0, 1u, ra_dbody_race_80063A7C_resume, ra_dres_767 },
-    { "MatchedRace80063FAC@80064014", 0x80064014u, 0x80063FACu, { 0x93821EF0u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80063FAC_resume, ra_dres_768 },
-    { "MatchedRace80063FAC@80064040", 0x80064040u, 0x80063FACu, { 0x34020014u, 0xA602000Cu }, 0x0u, 1, 2u, ra_dbody_race_80063FAC_resume, ra_dres_769 },
-    { "MatchedRace800647D4@80064834", 0x80064834u, 0x800647D4u, { 0x93821EF0u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_800647D4_resume, ra_dres_770 },
-    { "MatchedRace800647D4@80064860", 0x80064860u, 0x800647D4u, { 0x8FBF0020u, 0x8FB3001Cu }, 0x0u, 1, 2u, ra_dbody_race_800647D4_resume, ra_dres_771 },
-    { "MatchedRace80064880@80064938", 0x80064938u, 0x80064880u, { 0x08019288u, 0x34020001u }, 0x14u, 0, 3u, ra_dbody_race_80064880_resume, ra_dres_772 },
-    { "MatchedRace80064880@80064A00", 0x80064A00u, 0x80064880u, { 0x08019288u, 0x00001021u }, 0x14u, 1, 3u, ra_dbody_race_80064880_resume, ra_dres_773 },
-    { "MatchedRace80064880@80064A1C", 0x80064A1Cu, 0x80064880u, { 0x00001021u, 0x8FBF0018u }, 0x14u, 2, 3u, ra_dbody_race_80064880_resume, ra_dres_774 },
-    { "MatchedRace80064B7C@80064BE8", 0x80064BE8u, 0x80064B7Cu, { 0x34020232u, 0xA782071Cu }, 0x10u, 0, 1u, ra_dbody_race_80064B7C_resume, ra_dres_775 },
-    { "MatchedRace80065744@80065778", 0x80065778u, 0x80065744u, { 0x02202021u, 0x0C01A94Eu }, 0x0u, 0, 5u, ra_dbody_race_80065744_resume, ra_dres_776 },
-    { "MatchedRace80065744@80065784", 0x80065784u, 0x80065744u, { 0xA220002Cu, 0x8E040028u }, 0x0u, 1, 5u, ra_dbody_race_80065744_resume, ra_dres_777 },
-    { "MatchedRace80065744@80065794", 0x80065794u, 0x80065744u, { 0x8E04002Cu, 0x0C020826u }, 0x0u, 2, 5u, ra_dbody_race_80065744_resume, ra_dres_778 },
-    { "MatchedRace80065744@800657A0", 0x800657A0u, 0x80065744u, { 0x0C00801Au, 0x00000000u }, 0x0u, 3, 5u, ra_dbody_race_80065744_resume, ra_dres_779 },
-    { "MatchedRace80065744@800657A8", 0x800657A8u, 0x80065744u, { 0x8FBF0018u, 0x8FB10014u }, 0x0u, 4, 5u, ra_dbody_race_80065744_resume, ra_dres_780 },
-    { "MatchedRace80066A38@80066B00", 0x80066B00u, 0x80066A38u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80066A38_resume, ra_dres_781 },
-    { "MatchedRace80067480@8006752C", 0x8006752Cu, 0x80067480u, { 0x02802021u, 0x02202821u }, 0x0u, 0, 3u, ra_dbody_race_80067480_resume, ra_dres_782 },
-    { "MatchedRace80067480@80067540", 0x80067540u, 0x80067480u, { 0x8E440000u, 0x02602821u }, 0x0u, 1, 3u, ra_dbody_race_80067480_resume, ra_dres_783 },
-    { "MatchedRace80067480@80067550", 0x80067550u, 0x80067480u, { 0x26310001u, 0x2A220007u }, 0x0u, 2, 3u, ra_dbody_race_80067480_resume, ra_dres_784 },
-    { "MatchedRace80068330@8006834C", 0x8006834Cu, 0x80068330u, { 0x304200FFu, 0x14400006u }, 0x0u, 0, 2u, ra_dbody_race_80068330_resume, ra_dres_785 },
-    { "MatchedRace80068330@80068360", 0x80068360u, 0x80068330u, { 0x304200FFu, 0x10400005u }, 0x0u, 1, 2u, ra_dbody_race_80068330_resume, ra_dres_786 },
-    { "MatchedRace800683A8@800683D0", 0x800683D0u, 0x800683A8u, { 0x321000FFu, 0x12000003u }, 0x0u, 0, 2u, ra_dbody_race_800683A8_resume, ra_dres_787 },
-    { "MatchedRace800683A8@800683E4", 0x800683E4u, 0x800683A8u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_800683A8_resume, ra_dres_788 },
-    { "MatchedRace80068848@80068894", 0x80068894u, 0x80068848u, { 0x321000FFu, 0x12000003u }, 0x0u, 0, 2u, ra_dbody_race_80068848_resume, ra_dres_789 },
-    { "MatchedRace80068848@800688A8", 0x800688A8u, 0x80068848u, { 0x8E230054u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_80068848_resume, ra_dres_790 },
-    { "MatchedRace80068A50@80068A74", 0x80068A74u, 0x80068A50u, { 0x96020000u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80068A50_resume, ra_dres_791 },
-    { "MatchedRace80068A50@80068A90", 0x80068A90u, 0x80068A50u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_80068A50_resume, ra_dres_792 },
-    { "MatchedRace8006B094@8006B2B8", 0x8006B2B8u, 0x8006B094u, { 0x96430000u, 0x96020010u }, 0x0u, 0, 2u, ra_dbody_race_8006B094_resume, ra_dres_793 },
-    { "MatchedRace8006B094@8006B314", 0x8006B314u, 0x8006B094u, { 0x96420000u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_8006B094_resume, ra_dres_794 },
-    { "MatchedRace8006BCE4@8006BD88", 0x8006BD88u, 0x8006BCE4u, { 0x10400011u, 0x02A02821u }, 0x14u, 0, 2u, ra_dbody_race_8006BCE4_resume, ra_dres_795 },
-    { "MatchedRace8006BCE4@8006BDA8", 0x8006BDA8u, 0x8006BCE4u, { 0x00401821u, 0x18600008u }, 0x14u, 1, 2u, ra_dbody_race_8006BCE4_resume, ra_dres_796 },
-    { "MatchedRace8006C16C@8006C1B8", 0x8006C1B8u, 0x8006C16Cu, { 0x1040000Eu, 0x26040028u }, 0x1Cu, 0, 2u, ra_dbody_race_8006C16C_resume, ra_dres_797 },
-    { "MatchedRace8006C16C@8006C1E0", 0x8006C1E0u, 0x8006C16Cu, { 0x10400002u, 0x2403FFFFu }, 0x1Cu, 1, 2u, ra_dbody_race_8006C16C_resume, ra_dres_798 },
-    { "MatchedRace8006C358@8006C38C", 0x8006C38Cu, 0x8006C358u, { 0x10400044u, 0x2612007Cu }, 0x0u, 0, 4u, ra_dbody_race_8006C358_resume, ra_dres_799 },
-    { "MatchedRace8006C358@8006C3A4", 0x8006C3A4u, 0x8006C358u, { 0x8F832328u, 0x00402021u }, 0x0u, 1, 4u, ra_dbody_race_8006C358_resume, ra_dres_800 },
-    { "MatchedRace8006C358@8006C4B0", 0x8006C4B0u, 0x8006C358u, { 0x10400048u, 0x261200B4u }, 0x0u, 2, 4u, ra_dbody_race_8006C358_resume, ra_dres_801 },
-    { "MatchedRace8006C358@8006C4C8", 0x8006C4C8u, 0x8006C358u, { 0x8F832328u, 0x00402021u }, 0x0u, 3, 4u, ra_dbody_race_8006C358_resume, ra_dres_802 },
-    { "MatchedRace8006EAD8@8006EB58", 0x8006EB58u, 0x8006EAD8u, { 0x02202021u, 0x8E430000u }, 0x0u, 0, 3u, ra_dbody_race_8006EAD8_resume, ra_dres_803 },
-    { "MatchedRace8006EAD8@8006EB78", 0x8006EB78u, 0x8006EAD8u, { 0x8E430004u, 0x02202021u }, 0x0u, 1, 3u, ra_dbody_race_8006EAD8_resume, ra_dres_804 },
-    { "MatchedRace8006EAD8@8006EB90", 0x8006EB90u, 0x8006EAD8u, { 0x8E430008u, 0x02028023u }, 0x0u, 2, 3u, ra_dbody_race_8006EAD8_resume, ra_dres_805 },
-    { "MatchedRace8006F1DC@8006F288", 0x8006F288u, 0x8006F1DCu, { 0x00101100u, 0x00501023u }, 0x0u, 0, 1u, ra_dbody_race_8006F1DC_resume, ra_dres_806 },
-    { "MatchedRace8006FA0C@8006FA20", 0x8006FA20u, 0x8006FA0Cu, { 0x8F842054u, 0x0C008713u }, 0x0u, 0, 2u, ra_dbody_race_8006FA0C_resume, ra_dres_807 },
-    { "MatchedRace8006FA0C@8006FA2C", 0x8006FA2Cu, 0x8006FA0Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_race_8006FA0C_resume, ra_dres_808 },
-    { "MatchedRace8006FC98@8006FCAC", 0x8006FCACu, 0x8006FC98u, { 0x8F842054u, 0x0C008814u }, 0x0u, 0, 2u, ra_dbody_race_8006FC98_resume, ra_dres_809 },
-    { "MatchedRace8006FC98@8006FCB8", 0x8006FCB8u, 0x8006FC98u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_race_8006FC98_resume, ra_dres_810 },
-    { "MatchedRace8006FCC8@8006FD04", 0x8006FD04u, 0x8006FCC8u, { 0x02002021u, 0x34020010u }, 0x18u, 0, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_811 },
-    { "MatchedRace8006FCC8@8006FDC8", 0x8006FDC8u, 0x8006FCC8u, { 0x3C048006u, 0x248492ECu }, 0x18u, 1, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_812 },
-    { "MatchedRace8006FCC8@8006FDF0", 0x8006FDF0u, 0x8006FCC8u, { 0x3C048006u, 0x2484933Cu }, 0x18u, 2, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_813 },
-    { "MatchedRace8006FCC8@8006FEC8", 0x8006FEC8u, 0x8006FCC8u, { 0x00004821u, 0x340B0005u }, 0x18u, 3, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_814 },
-    { "MatchedRace8007140C@8007145C", 0x8007145Cu, 0x8007140Cu, { 0x34040140u, 0x3C018006u }, 0x0u, 0, 2u, ra_dbody_race_8007140C_resume, ra_dres_815 },
-    { "MatchedRace8007140C@80071470", 0x80071470u, 0x8007140Cu, { 0x340400F0u, 0x3C018006u }, 0x0u, 1, 2u, ra_dbody_race_8007140C_resume, ra_dres_816 },
-    { "MatchedRace800715A4@8007195C", 0x8007195Cu, 0x800715A4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_800715A4_resume, ra_dres_817 },
-    { "MatchedRace8007196C@80071998", 0x80071998u, 0x8007196Cu, { 0x8F82083Cu, 0x340600AFu }, 0x18u, 0, 1u, ra_dbody_race_8007196C_resume, ra_dres_818 },
-    { "MatchedRace80072550@800725CC", 0x800725CCu, 0x80072550u, { 0xAFA00010u, 0x3C048005u }, 0x1Cu, 0, 2u, ra_dbody_race_80072550_resume, ra_dres_819 },
-    { "MatchedRace80072550@800725E8", 0x800725E8u, 0x80072550u, { 0x8FBF0018u, 0x27BD0020u }, 0x1Cu, 1, 2u, ra_dbody_race_80072550_resume, ra_dres_820 },
-    { "MatchedRace80072C78@80072CA8", 0x80072CA8u, 0x80072C78u, { 0x34040034u, 0x3402008Eu }, 0x18u, 0, 1u, ra_dbody_race_80072C78_resume, ra_dres_821 },
-    { "MatchedRace80072EC0@80072F00", 0x80072F00u, 0x80072EC0u, { 0x00009021u, 0x34130080u }, 0x18u, 0, 3u, ra_dbody_race_80072EC0_resume, ra_dres_822 },
-    { "MatchedRace80072EC0@80072F94", 0x80072F94u, 0x80072EC0u, { 0x34040140u, 0x3C018006u }, 0x18u, 1, 3u, ra_dbody_race_80072EC0_resume, ra_dres_823 },
-    { "MatchedRace80072EC0@80072FAC", 0x80072FACu, 0x80072EC0u, { 0x26100028u, 0x3C018006u }, 0x18u, 2, 3u, ra_dbody_race_80072EC0_resume, ra_dres_824 },
-    { "MatchedRace80073250@80073298", 0x80073298u, 0x80073250u, { 0x8F82084Cu, 0x34140078u }, 0x18u, 0, 2u, ra_dbody_race_80073250_resume, ra_dres_825 },
-    { "MatchedRace80073250@8007333C", 0x8007333Cu, 0x80073250u, { 0x8F85084Cu, 0x340200D7u }, 0x18u, 1, 2u, ra_dbody_race_80073250_resume, ra_dres_826 },
-    { "MatchedRace800735C4@8007360C", 0x8007360Cu, 0x800735C4u, { 0x8F820868u, 0x34030030u }, 0x18u, 0, 3u, ra_dbody_race_800735C4_resume, ra_dres_827 },
-    { "MatchedRace800735C4@80073864", 0x80073864u, 0x800735C4u, { 0x8F820884u, 0x34100030u }, 0x18u, 1, 3u, ra_dbody_race_800735C4_resume, ra_dres_828 },
-    { "MatchedRace800735C4@80073934", 0x80073934u, 0x800735C4u, { 0x8F820888u, 0x00000000u }, 0x18u, 2, 3u, ra_dbody_race_800735C4_resume, ra_dres_829 },
-    { "MatchedRace800749A4@800749B4", 0x800749B4u, 0x800749A4u, { 0x9384206Cu, 0x9383206Du }, 0x0u, 0, 1u, ra_dbody_race_800749A4_resume, ra_dres_830 },
-    { "MatchedRace80074FD0@80074FFC", 0x80074FFCu, 0x80074FD0u, { 0x93842079u, 0x26050003u }, 0x0u, 0, 3u, ra_dbody_race_80074FD0_resume, ra_dres_831 },
-    { "MatchedRace80074FD0@80075018", 0x80075018u, 0x80074FD0u, { 0x93822079u, 0x00000000u }, 0x0u, 1, 3u, ra_dbody_race_80074FD0_resume, ra_dres_832 },
-    { "MatchedRace80074FD0@8007504C", 0x8007504Cu, 0x80074FD0u, { 0x2A22000Au, 0x10400002u }, 0x0u, 2, 3u, ra_dbody_race_80074FD0_resume, ra_dres_833 },
-    { "MatchedRace80075EB8@80075F18", 0x80075F18u, 0x80075EB8u, { 0xA6020016u, 0x00118C00u }, 0x0u, 0, 2u, ra_dbody_race_80075EB8_resume, ra_dres_834 },
-    { "MatchedRace80075EB8@80075F30", 0x80075F30u, 0x80075EB8u, { 0xA602000Eu, 0x8FBF001Cu }, 0x0u, 1, 2u, ra_dbody_race_80075EB8_resume, ra_dres_835 },
-    { "MatchedRace80076BE4@80076C04", 0x80076C04u, 0x80076BE4u, { 0x00408021u, 0x06010005u }, 0x0u, 0, 3u, ra_dbody_race_80076BE4_resume, ra_dres_836 },
-    { "MatchedRace80076BE4@80076C18", 0x80076C18u, 0x80076BE4u, { 0x00408021u, 0x02002021u }, 0x0u, 1, 3u, ra_dbody_race_80076BE4_resume, ra_dres_837 },
-    { "MatchedRace80076BE4@80076C2C", 0x80076C2Cu, 0x80076BE4u, { 0x02001021u, 0x8FBF001Cu }, 0x0u, 2, 3u, ra_dbody_race_80076BE4_resume, ra_dres_838 },
-    { "MatchedRace8007795C@80077974", 0x80077974u, 0x8007795Cu, { 0x00021303u, 0x0050102Au }, 0x0u, 0, 2u, ra_dbody_race_8007795C_resume, ra_dres_839 },
-    { "MatchedRace8007795C@80077998", 0x80077998u, 0x8007795Cu, { 0x8F832134u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_8007795C_resume, ra_dres_840 },
-    { "MatchedRace80077F44@80077FE4", 0x80077FE4u, 0x80077F44u, { 0x82230005u, 0x00021243u }, 0x0u, 0, 1u, ra_dbody_race_80077F44_resume, ra_dres_841 },
-    { "MatchedRace80078228@80078254", 0x80078254u, 0x80078228u, { 0x978309A4u, 0x02022007u }, 0x14u, 0, 2u, ra_dbody_race_80078228_resume, ra_dres_842 },
-    { "MatchedRace80078228@80078328", 0x80078328u, 0x80078228u, { 0x34020096u, 0xAF8209C0u }, 0x14u, 1, 2u, ra_dbody_race_80078228_resume, ra_dres_843 },
-    { "MatchedRace800789C8@800789F4", 0x800789F4u, 0x800789C8u, { 0x8F822134u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_800789C8_resume, ra_dres_844 },
-    { "MatchedRace800789C8@80078A20", 0x80078A20u, 0x800789C8u, { 0x8E020004u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_800789C8_resume, ra_dres_845 },
-    { "MatchedRace80078A44@80078AA0", 0x80078AA0u, 0x80078A44u, { 0x8F832134u, 0x34020001u }, 0x0u, 0, 2u, ra_dbody_race_80078A44_resume, ra_dres_846 },
-    { "MatchedRace80078A44@80078AEC", 0x80078AECu, 0x80078A44u, { 0x8E030004u, 0x34020002u }, 0x0u, 1, 2u, ra_dbody_race_80078A44_resume, ra_dres_847 },
-    { "MatchedRace80078DD4@80078E08", 0x80078E08u, 0x80078DD4u, { 0x8E030004u, 0x34020002u }, 0x0u, 0, 1u, ra_dbody_race_80078DD4_resume, ra_dres_848 },
-    { "MatchedRace80078E50@80078E7C", 0x80078E7Cu, 0x80078E50u, { 0x8F832134u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80078E50_resume, ra_dres_849 },
-    { "MatchedRace80078EC0@80078ED8", 0x80078ED8u, 0x80078EC0u, { 0x8E020004u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80078EC0_resume, ra_dres_850 },
-    { "MatchedRace80078F3C@80078F64", 0x80078F64u, 0x80078F3Cu, { 0x8E02000Cu, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80078F3C_resume, ra_dres_851 },
-    { "MatchedRace80078F3C@80078F84", 0x80078F84u, 0x80078F3Cu, { 0x8E030004u, 0x34020002u }, 0x0u, 1, 2u, ra_dbody_race_80078F3C_resume, ra_dres_852 },
-    { "MatchedRace80079FBC@8007A050", 0x8007A050u, 0x80079FBCu, { 0x8E04000Cu, 0x00000000u }, 0x0u, 0, 5u, ra_dbody_race_80079FBC_resume, ra_dres_853 },
-    { "MatchedRace80079FBC@8007A068", 0x8007A068u, 0x80079FBCu, { 0x8E040008u, 0x00000000u }, 0x0u, 1, 5u, ra_dbody_race_80079FBC_resume, ra_dres_854 },
-    { "MatchedRace80079FBC@8007A080", 0x8007A080u, 0x80079FBCu, { 0x8E040034u, 0x00000000u }, 0x0u, 2, 5u, ra_dbody_race_80079FBC_resume, ra_dres_855 },
-    { "MatchedRace80079FBC@8007A098", 0x8007A098u, 0x80079FBCu, { 0x8E040034u, 0x0C004A53u }, 0x0u, 3, 5u, ra_dbody_race_80079FBC_resume, ra_dres_856 },
-    { "MatchedRace80079FBC@8007A0A4", 0x8007A0A4u, 0x80079FBCu, { 0x26310001u, 0x2A220007u }, 0x0u, 4, 5u, ra_dbody_race_80079FBC_resume, ra_dres_857 },
-    { "MatchedRace8007A0D0@8007A150", 0x8007A150u, 0x8007A0D0u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8007A0D0_resume, ra_dres_858 },
-    { "MatchedRace8007A4A4@8007A4C0", 0x8007A4C0u, 0x8007A4A4u, { 0x8E040000u, 0x3C128005u }, 0x14u, 0, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_859 },
-    { "MatchedRace8007A4A4@8007A500", 0x8007A500u, 0x8007A4A4u, { 0x0801E954u, 0x24450004u }, 0x14u, 1, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_860 },
-    { "MatchedRace8007A4A4@8007A518", 0x8007A518u, 0x8007A4A4u, { 0x8E040000u, 0x3C038005u }, 0x14u, 2, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_861 },
-    { "MatchedRace8007A4A4@8007A54C", 0x8007A54Cu, 0x8007A4A4u, { 0x24450006u, 0x8E040000u }, 0x14u, 3, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_862 },
-    { "MatchedRace8007A4A4@8007A5EC", 0x8007A5ECu, 0x8007A4A4u, { 0x8FBF0024u, 0x8FB20020u }, 0x14u, 4, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_863 },
-    { "MatchedRace8007A608@8007A61C", 0x8007A61Cu, 0x8007A608u, { 0x8FBF0010u, 0x34020001u }, 0x0u, 0, 1u, ra_dbody_race_8007A608_resume, ra_dres_864 },
-    { "MatchedRace8007CB6C@8007CB90", 0x8007CB90u, 0x8007CB6Cu, { 0x0C017F25u, 0x00408021u }, 0x0u, 0, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_865 },
-    { "MatchedRace8007CB6C@8007CB98", 0x8007CB98u, 0x8007CB6Cu, { 0x8F82218Cu, 0x00000000u }, 0x0u, 1, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_866 },
-    { "MatchedRace8007CB6C@8007CBB8", 0x8007CBB8u, 0x8007CB6Cu, { 0x1040000Cu, 0x00000000u }, 0x0u, 2, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_867 },
-    { "MatchedRace8007CB6C@8007CBDC", 0x8007CBDCu, 0x8007CB6Cu, { 0x0801F2FBu, 0x00000000u }, 0x0u, 3, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_868 },
-    { "MatchedRace8007CB6C@8007CBEC", 0x8007CBECu, 0x8007CB6Cu, { 0x0C017E8Bu, 0x02002021u }, 0x0u, 4, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_869 },
-    { "MatchedRace8007CB6C@8007CBF4", 0x8007CBF4u, 0x8007CB6Cu, { 0x8F84219Cu, 0x00000000u }, 0x0u, 5, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_870 },
-    { "MatchedRace8007CB6C@8007CC0C", 0x8007CC0Cu, 0x8007CB6Cu, { 0x0C017EC9u, 0x02002021u }, 0x0u, 6, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_871 },
-    { "MatchedRace8007CB6C@8007CC14", 0x8007CC14u, 0x8007CB6Cu, { 0x02202021u, 0x0C01FC4Fu }, 0x0u, 7, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_872 },
-    { "MatchedRace8007CB6C@8007CC20", 0x8007CC20u, 0x8007CB6Cu, { 0x8F8421ACu, 0x0C008814u }, 0x0u, 8, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_873 },
-    { "MatchedRace8007CB6C@8007CC2C", 0x8007CC2Cu, 0x8007CB6Cu, { 0x8F84236Cu, 0x0C008814u }, 0x0u, 9, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_874 },
-    { "MatchedRace8007CB6C@8007CC38", 0x8007CC38u, 0x8007CB6Cu, { 0x8F842304u, 0x0C008814u }, 0x0u, 10, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_875 },
-    { "MatchedRace8007CB6C@8007CC44", 0x8007CC44u, 0x8007CB6Cu, { 0x324200FFu, 0x10400003u }, 0x0u, 11, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_876 },
-    { "MatchedRace8007CB6C@8007CC58", 0x8007CC58u, 0x8007CB6Cu, { 0x0C0088A8u, 0x00000000u }, 0x0u, 12, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_877 },
-    { "MatchedRace8007CB6C@8007CC60", 0x8007CC60u, 0x8007CB6Cu, { 0x8FBF001Cu, 0x8FB20018u }, 0x0u, 13, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_878 },
-    { "MatchedRace8007CC7C@8007CC90", 0x8007CC90u, 0x8007CC7Cu, { 0x8F82218Cu, 0x00000000u }, 0x0u, 0, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_879 },
-    { "MatchedRace8007CC7C@8007CCB0", 0x8007CCB0u, 0x8007CC7Cu, { 0x1040000Fu, 0x00000000u }, 0x0u, 1, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_880 },
-    { "MatchedRace8007CC7C@8007CCD4", 0x8007CCD4u, 0x8007CC7Cu, { 0x8F8421A8u, 0x0C008814u }, 0x0u, 2, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_881 },
-    { "MatchedRace8007CC7C@8007CCE0", 0x8007CCE0u, 0x8007CC7Cu, { 0x0801F33Cu, 0x00000000u }, 0x0u, 3, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_882 },
-    { "MatchedRace8007CC7C@8007CCF0", 0x8007CCF0u, 0x8007CC7Cu, { 0x8F84236Cu, 0x0C008820u }, 0x0u, 4, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_883 },
-    { "MatchedRace8007CC7C@8007CCFC", 0x8007CCFCu, 0x8007CC7Cu, { 0x8F84236Cu, 0x0C008814u }, 0x0u, 5, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_884 },
-    { "MatchedRace8007CC7C@8007CD08", 0x8007CD08u, 0x8007CC7Cu, { 0x8F842304u, 0x0C008820u }, 0x0u, 6, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_885 },
-    { "MatchedRace8007CC7C@8007CD14", 0x8007CD14u, 0x8007CC7Cu, { 0x8F842304u, 0x0C008814u }, 0x0u, 7, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_886 },
-    { "MatchedRace8007CC7C@8007CD20", 0x8007CD20u, 0x8007CC7Cu, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 8, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_887 },
-    { "MatchedRace8007D764@8007D7F4", 0x8007D7F4u, 0x8007D764u, { 0x1611FFF5u, 0x00000000u }, 0x0u, 0, 3u, ra_dbody_race_8007D764_resume, ra_dres_888 },
-    { "MatchedRace8007D764@8007D864", 0x8007D864u, 0x8007D764u, { 0x3C048005u, 0x8C8449F0u }, 0x0u, 1, 3u, ra_dbody_race_8007D764_resume, ra_dres_889 },
-    { "MatchedRace8007D764@8007D8EC", 0x8007D8ECu, 0x8007D764u, { 0x8662FFFEu, 0x26520008u }, 0x0u, 2, 3u, ra_dbody_race_8007D764_resume, ra_dres_890 },
-    { "MatchedRace8007F83C@8007F85C", 0x8007F85Cu, 0x8007F83Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 2u, ra_dbody_race_8007F83C_resume, ra_dres_891 },
-    { "MatchedRace8007F86C@8007F890", 0x8007F890u, 0x8007F86Cu, { 0x3C02800Au, 0x8C428EC8u }, 0x0u, 0, 3u, ra_dbody_race_8007F86C_resume, ra_dres_892 },
-    { "MatchedRace8007F86C@8007F8B8", 0x8007F8B8u, 0x8007F86Cu, { 0x3C02800Au, 0x8C428EC8u }, 0x0u, 1, 3u, ra_dbody_race_8007F86C_resume, ra_dres_893 },
-    { "MatchedRace8007F86C@8007F8E0", 0x8007F8E0u, 0x8007F86Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 2, 3u, ra_dbody_race_8007F86C_resume, ra_dres_894 },
-    { "MatchedRace8007FEB8@8007FED8", 0x8007FED8u, 0x8007FEB8u, { 0x0C01FFDDu, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_8007FEB8_resume, ra_dres_895 },
-    { "MatchedRace8007FEB8@8007FEE0", 0x8007FEE0u, 0x8007FEB8u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_race_8007FEB8_resume, ra_dres_896 },
-    { "MatchedRace8007FEF0@8007FF30", 0x8007FF30u, 0x8007FEF0u, { 0x16400004u, 0xAE020020u }, 0x0u, 0, 2u, ra_dbody_race_8007FEF0_resume, ra_dres_897 },
-    { "MatchedRace8007FEF0@8007FF44", 0x8007FF44u, 0x8007FEF0u, { 0x8F82226Cu, 0x26310001u }, 0x0u, 1, 2u, ra_dbody_race_8007FEF0_resume, ra_dres_898 },
-    { "MatchedRace80080014@80080048", 0x80080048u, 0x80080014u, { 0x8E020024u, 0x00000000u }, 0x0u, 0, 3u, ra_dbody_race_80080014_resume, ra_dres_899 },
-    { "MatchedRace80080014@8008005C", 0x8008005Cu, 0x80080014u, { 0x8E040024u, 0x0C004A53u }, 0x0u, 1, 3u, ra_dbody_race_80080014_resume, ra_dres_900 },
-    { "MatchedRace80080014@80080068", 0x80080068u, 0x80080014u, { 0x8F82226Cu, 0x00000000u }, 0x0u, 2, 3u, ra_dbody_race_80080014_resume, ra_dres_901 },
-    { "MatchedRace80080094@800800FC", 0x800800FCu, 0x80080094u, { 0x08020046u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80080094_resume, ra_dres_902 },
-    { "MatchedRace80080378@8008042C", 0x8008042Cu, 0x80080378u, { 0x08020124u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80080378_resume, ra_dres_903 },
-    { "MatchedRace80080378@80080490", 0x80080490u, 0x80080378u, { 0x8EC20000u, 0x26940001u }, 0x0u, 1, 2u, ra_dbody_race_80080378_resume, ra_dres_904 },
-    { "MatchedRace800804D4@80080568", 0x80080568u, 0x800804D4u, { 0x8E620000u, 0x26520001u }, 0x0u, 0, 1u, ra_dbody_race_800804D4_resume, ra_dres_905 },
-    { "MatchedRace80080C4C@80080C68", 0x80080C68u, 0x80080C4Cu, { 0x8F82227Cu, 0x00000000u }, 0x0u, 0, 9u, ra_dbody_race_80080C4C_resume, ra_dres_906 },
-    { "MatchedRace80080C4C@80080C9C", 0x80080C9Cu, 0x80080C4Cu, { 0x8C450004u, 0x8F862344u }, 0x0u, 1, 9u, ra_dbody_race_80080C4C_resume, ra_dres_907 },
-    { "MatchedRace80080C4C@80080CAC", 0x80080CACu, 0x80080C4Cu, { 0x8F82227Cu, 0x26100001u }, 0x0u, 2, 9u, ra_dbody_race_80080C4C_resume, ra_dres_908 },
-    { "MatchedRace80080C4C@80080CF0", 0x80080CF0u, 0x80080C4Cu, { 0x8F82230Cu, 0x00000000u }, 0x0u, 3, 9u, ra_dbody_race_80080C4C_resume, ra_dres_909 },
-    { "MatchedRace80080C4C@80080D20", 0x80080D20u, 0x80080C4Cu, { 0x8F842344u, 0x0C004A53u }, 0x0u, 4, 9u, ra_dbody_race_80080C4C_resume, ra_dres_910 },
-    { "MatchedRace80080C4C@80080D2C", 0x80080D2Cu, 0x80080C4Cu, { 0x8F842308u, 0x0C004A53u }, 0x0u, 5, 9u, ra_dbody_race_80080C4C_resume, ra_dres_911 },
-    { "MatchedRace80080C4C@80080D38", 0x80080D38u, 0x80080C4Cu, { 0x00002021u, 0x00002821u }, 0x0u, 6, 9u, ra_dbody_race_80080C4C_resume, ra_dres_912 },
-    { "MatchedRace80080C4C@80080D4C", 0x80080D4Cu, 0x80080C4Cu, { 0x34040800u, 0x34050800u }, 0x0u, 7, 9u, ra_dbody_race_80080C4C_resume, ra_dres_913 },
-    { "MatchedRace80080C4C@80080D5C", 0x80080D5Cu, 0x80080C4Cu, { 0x8FBF002Cu, 0x8FB20028u }, 0x0u, 8, 9u, ra_dbody_race_80080C4C_resume, ra_dres_914 },
-    { "MatchedRace80080D78@80080DCC", 0x80080DCCu, 0x80080D78u, { 0x2404FFFFu, 0x3C038006u }, 0x0u, 0, 2u, ra_dbody_race_80080D78_resume, ra_dres_915 },
-    { "MatchedRace80080D78@80080E50", 0x80080E50u, 0x80080D78u, { 0x26310014u, 0x26520001u }, 0x0u, 1, 2u, ra_dbody_race_80080D78_resume, ra_dres_916 },
-    { "MatchedRace8008224C@800822E4", 0x800822E4u, 0x8008224Cu, { 0x92020024u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_8008224C_resume, ra_dres_917 },
-    { "MatchedRace80082328@80082354", 0x80082354u, 0x80082328u, { 0x304200FFu, 0x10400013u }, 0x0u, 0, 3u, ra_dbody_race_80082328_resume, ra_dres_918 },
-    { "MatchedRace80082328@80082368", 0x80082368u, 0x80082328u, { 0x1040000Fu, 0x02002021u }, 0x0u, 1, 3u, ra_dbody_race_80082328_resume, ra_dres_919 },
-    { "MatchedRace80082328@800823A0", 0x800823A0u, 0x80082328u, { 0x080208EBu, 0x34020001u }, 0x0u, 2, 3u, ra_dbody_race_80082328_resume, ra_dres_920 },
-    { "MatchedRace800823C4@800824A4", 0x800824A4u, 0x800823C4u, { 0x8FBF0018u, 0x27BD0020u }, 0x14u, 0, 1u, ra_dbody_race_800823C4_resume, ra_dres_921 },
-    { "MatchedRace80082858@80082874", 0x80082874u, 0x80082858u, { 0x8F840AC0u, 0x02002821u }, 0x0u, 0, 2u, ra_dbody_race_80082858_resume, ra_dres_922 },
-    { "MatchedRace80082858@80082884", 0x80082884u, 0x80082858u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_80082858_resume, ra_dres_923 },
-    { "MatchedRace8008356C@80083580", 0x80083580u, 0x8008356Cu, { 0x00408021u, 0x1200000Eu }, 0x0u, 0, 3u, ra_dbody_race_8008356C_resume, ra_dres_924 },
-    { "MatchedRace8008356C@800835AC", 0x800835ACu, 0x8008356Cu, { 0x0C009C7Au, 0x02002021u }, 0x0u, 1, 3u, ra_dbody_race_8008356C_resume, ra_dres_925 },
-    { "MatchedRace8008356C@800835B4", 0x800835B4u, 0x8008356Cu, { 0x00408021u, 0x1600FFF4u }, 0x0u, 2, 3u, ra_dbody_race_8008356C_resume, ra_dres_926 },
-    { "MatchedRace80083758@80083788", 0x80083788u, 0x80083758u, { 0xAF822358u, 0x0C020DFDu }, 0x0u, 0, 2u, ra_dbody_race_80083758_resume, ra_dres_927 },
-    { "MatchedRace80083758@80083794", 0x80083794u, 0x80083758u, { 0x00003021u, 0x3C088006u }, 0x0u, 1, 2u, ra_dbody_race_80083758_resume, ra_dres_928 },
-    { "MatchedRace800837F4@8008382C", 0x8008382Cu, 0x800837F4u, { 0x0212102Au, 0x1440FFF9u }, 0x0u, 0, 1u, ra_dbody_race_800837F4_resume, ra_dres_929 },
-    { "MatchedRace80083854@80083868", 0x80083868u, 0x80083854u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80083854_resume, ra_dres_930 },
-    { "MatchedRace800843D8@800843F4", 0x800843F4u, 0x800843D8u, { 0x00408821u, 0x12200024u }, 0x0u, 0, 5u, ra_dbody_race_800843D8_resume, ra_dres_931 },
-    { "MatchedRace800843D8@80084408", 0x80084408u, 0x800843D8u, { 0x00408021u, 0x12000018u }, 0x0u, 1, 5u, ra_dbody_race_800843D8_resume, ra_dres_932 },
-    { "MatchedRace800843D8@80084454", 0x80084454u, 0x800843D8u, { 0x12000006u, 0x00000000u }, 0x0u, 2, 5u, ra_dbody_race_800843D8_resume, ra_dres_933 },
-    { "MatchedRace800843D8@80084464", 0x80084464u, 0x800843D8u, { 0x00408021u, 0x1600FFEAu }, 0x0u, 3, 5u, ra_dbody_race_800843D8_resume, ra_dres_934 },
-    { "MatchedRace800843D8@80084480", 0x80084480u, 0x800843D8u, { 0x00408821u, 0x1620FFDEu }, 0x0u, 4, 5u, ra_dbody_race_800843D8_resume, ra_dres_935 },
-    { "MatchedRace80084578@800845E4", 0x800845E4u, 0x80084578u, { 0x8E020000u, 0x3C03FFEFu }, 0x0u, 0, 1u, ra_dbody_race_80084578_resume, ra_dres_936 },
-    { "MatchedRace8008460C@80084648", 0x80084648u, 0x8008460Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8008460C_resume, ra_dres_937 },
-    { "MatchedRace80084658@8008467C", 0x8008467Cu, 0x80084658u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80084658_resume, ra_dres_938 },
-    { "MatchedRace8008468C@800846A4", 0x800846A4u, 0x8008468Cu, { 0x8F840AC0u, 0x0C009C19u }, 0x0u, 0, 6u, ra_dbody_race_8008468C_resume, ra_dres_939 },
-    { "MatchedRace8008468C@800846B0", 0x800846B0u, 0x8008468Cu, { 0x8F840AC4u, 0x0C009C19u }, 0x0u, 1, 6u, ra_dbody_race_8008468C_resume, ra_dres_940 },
-    { "MatchedRace8008468C@800846BC", 0x800846BCu, 0x8008468Cu, { 0x8F840AC8u, 0x3C118006u }, 0x0u, 2, 6u, ra_dbody_race_8008468C_resume, ra_dres_941 },
-    { "MatchedRace8008468C@800846D0", 0x800846D0u, 0x8008468Cu, { 0x8F840AC0u, 0x02202821u }, 0x0u, 3, 6u, ra_dbody_race_8008468C_resume, ra_dres_942 },
-    { "MatchedRace8008468C@800846E8", 0x800846E8u, 0x8008468Cu, { 0x2A020020u, 0x1440FFF8u }, 0x0u, 4, 6u, ra_dbody_race_8008468C_resume, ra_dres_943 },
-    { "MatchedRace8008468C@80084718", 0x80084718u, 0x8008468Cu, { 0x2A020028u, 0x1440FFF8u }, 0x0u, 5, 6u, ra_dbody_race_8008468C_resume, ra_dres_944 },
-    { "MatchedRace80084854@80084888", 0x80084888u, 0x80084854u, { 0x8E020000u, 0x8E230014u }, 0x0u, 0, 1u, ra_dbody_race_80084854_resume, ra_dres_945 },
-    { "MatchedRace80084D0C@80084D34", 0x80084D34u, 0x80084D0Cu, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80084D0C_resume, ra_dres_946 },
-    { "MatchedRace80084F30@80084F40", 0x80084F40u, 0x80084F30u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80084F30_resume, ra_dres_947 },
-    { "MatchedRace80084F50@80084F68", 0x80084F68u, 0x80084F50u, { 0x82020030u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80084F50_resume, ra_dres_948 },
-    { "MatchedRace80084FD4@80084FE4", 0x80084FE4u, 0x80084FD4u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80084FD4_resume, ra_dres_949 },
+    { "MatchedMenus8006BF6C@8006BF80", 0x8006BF80u, 0x8006BF6Cu, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_menus_8006BF6C_resume, ra_dres_633 },
+    { "MatchedMenus8006BF90@8006BFA4", 0x8006BFA4u, 0x8006BF90u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_menus_8006BF90_resume, ra_dres_634 },
+    { "MatchedMenus8006D52C@8006D544", 0x8006D544u, 0x8006D52Cu, { 0x0C017FF0u, 0x00000000u }, 0x0u, 0, 3u, ra_dbody_menus_8006D52C_resume, ra_dres_635 },
+    { "MatchedMenus8006D52C@8006D54C", 0x8006D54Cu, 0x8006D52Cu, { 0x8F842054u, 0x0C004A53u }, 0x0u, 1, 3u, ra_dbody_menus_8006D52C_resume, ra_dres_636 },
+    { "MatchedMenus8006D52C@8006D558", 0x8006D558u, 0x8006D52Cu, { 0xAF802054u, 0x8FBF0010u }, 0x0u, 2, 3u, ra_dbody_menus_8006D52C_resume, ra_dres_637 },
+    { "MatchedMenus800717A4@800717BC", 0x800717BCu, 0x800717A4u, { 0x3C04F400u, 0x34840001u }, 0x0u, 0, 18u, ra_dbody_menus_800717A4_resume, ra_dres_638 },
+    { "MatchedMenus800717A4@800717D4", 0x800717D4u, 0x800717A4u, { 0x2411FFFFu, 0xAF8220E4u }, 0x0u, 1, 18u, ra_dbody_menus_800717A4_resume, ra_dres_639 },
+    { "MatchedMenus800717A4@800717F8", 0x800717F8u, 0x800717A4u, { 0xAF8220E8u, 0x10510059u }, 0x0u, 2, 18u, ra_dbody_menus_800717A4_resume, ra_dres_640 },
+    { "MatchedMenus800717A4@80071818", 0x80071818u, 0x800717A4u, { 0xAF821D00u, 0x10510051u }, 0x0u, 3, 18u, ra_dbody_menus_800717A4_resume, ra_dres_641 },
+    { "MatchedMenus800717A4@80071838", 0x80071838u, 0x800717A4u, { 0xAF8220ECu, 0x10510049u }, 0x0u, 4, 18u, ra_dbody_menus_800717A4_resume, ra_dres_642 },
+    { "MatchedMenus800717A4@80071858", 0x80071858u, 0x800717A4u, { 0xAF8220F0u, 0x10510041u }, 0x0u, 5, 18u, ra_dbody_menus_800717A4_resume, ra_dres_643 },
+    { "MatchedMenus800717A4@80071878", 0x80071878u, 0x800717A4u, { 0xAF8220F4u, 0x10510039u }, 0x0u, 6, 18u, ra_dbody_menus_800717A4_resume, ra_dres_644 },
+    { "MatchedMenus800717A4@80071898", 0x80071898u, 0x800717A4u, { 0xAF8220F8u, 0x10510031u }, 0x0u, 7, 18u, ra_dbody_menus_800717A4_resume, ra_dres_645 },
+    { "MatchedMenus800717A4@800718B8", 0x800718B8u, 0x800717A4u, { 0xAF8220FCu, 0x10510029u }, 0x0u, 8, 18u, ra_dbody_menus_800717A4_resume, ra_dres_646 },
+    { "MatchedMenus800717A4@800718D0", 0x800718D0u, 0x800717A4u, { 0x10400024u, 0x00000000u }, 0x0u, 9, 18u, ra_dbody_menus_800717A4_resume, ra_dres_647 },
+    { "MatchedMenus800717A4@800718E4", 0x800718E4u, 0x800717A4u, { 0x1040001Fu, 0x00000000u }, 0x0u, 10, 18u, ra_dbody_menus_800717A4_resume, ra_dres_648 },
+    { "MatchedMenus800717A4@800718F8", 0x800718F8u, 0x800717A4u, { 0x1040001Au, 0x00000000u }, 0x0u, 11, 18u, ra_dbody_menus_800717A4_resume, ra_dres_649 },
+    { "MatchedMenus800717A4@8007190C", 0x8007190Cu, 0x800717A4u, { 0x10400015u, 0x00000000u }, 0x0u, 12, 18u, ra_dbody_menus_800717A4_resume, ra_dres_650 },
+    { "MatchedMenus800717A4@80071920", 0x80071920u, 0x800717A4u, { 0x10400010u, 0x00000000u }, 0x0u, 13, 18u, ra_dbody_menus_800717A4_resume, ra_dres_651 },
+    { "MatchedMenus800717A4@80071934", 0x80071934u, 0x800717A4u, { 0x1040000Bu, 0x00000000u }, 0x0u, 14, 18u, ra_dbody_menus_800717A4_resume, ra_dres_652 },
+    { "MatchedMenus800717A4@80071948", 0x80071948u, 0x800717A4u, { 0x10400006u, 0x00000000u }, 0x0u, 15, 18u, ra_dbody_menus_800717A4_resume, ra_dres_653 },
+    { "MatchedMenus800717A4@8007195C", 0x8007195Cu, 0x800717A4u, { 0x14400002u, 0x00000000u }, 0x0u, 16, 18u, ra_dbody_menus_800717A4_resume, ra_dres_654 },
+    { "MatchedMenus800717A4@80071970", 0x80071970u, 0x800717A4u, { 0xA3801D04u, 0x02001021u }, 0x0u, 17, 18u, ra_dbody_menus_800717A4_resume, ra_dres_655 },
+    { "MatchedMenus80071990@800719A0", 0x800719A0u, 0x80071990u, { 0x8F8420E4u, 0x0C00A0A7u }, 0x0u, 0, 18u, ra_dbody_menus_80071990_resume, ra_dres_656 },
+    { "MatchedMenus80071990@800719AC", 0x800719ACu, 0x80071990u, { 0x8F8420E8u, 0x0C00A0A7u }, 0x0u, 1, 18u, ra_dbody_menus_80071990_resume, ra_dres_657 },
+    { "MatchedMenus80071990@800719B8", 0x800719B8u, 0x80071990u, { 0x8F841D00u, 0x0C00A0A7u }, 0x0u, 2, 18u, ra_dbody_menus_80071990_resume, ra_dres_658 },
+    { "MatchedMenus80071990@800719C4", 0x800719C4u, 0x80071990u, { 0x8F8420ECu, 0x0C00A0A7u }, 0x0u, 3, 18u, ra_dbody_menus_80071990_resume, ra_dres_659 },
+    { "MatchedMenus80071990@800719D0", 0x800719D0u, 0x80071990u, { 0x8F8420F0u, 0x0C00A0A7u }, 0x0u, 4, 18u, ra_dbody_menus_80071990_resume, ra_dres_660 },
+    { "MatchedMenus80071990@800719DC", 0x800719DCu, 0x80071990u, { 0x8F8420F4u, 0x0C00A0A7u }, 0x0u, 5, 18u, ra_dbody_menus_80071990_resume, ra_dres_661 },
+    { "MatchedMenus80071990@800719E8", 0x800719E8u, 0x80071990u, { 0x8F8420F8u, 0x0C00A0A7u }, 0x0u, 6, 18u, ra_dbody_menus_80071990_resume, ra_dres_662 },
+    { "MatchedMenus80071990@800719F4", 0x800719F4u, 0x80071990u, { 0x8F8420FCu, 0x0C00A0A7u }, 0x0u, 7, 18u, ra_dbody_menus_80071990_resume, ra_dres_663 },
+    { "MatchedMenus80071990@80071A00", 0x80071A00u, 0x80071990u, { 0x8F8420E4u, 0x0C00A09Bu }, 0x0u, 8, 18u, ra_dbody_menus_80071990_resume, ra_dres_664 },
+    { "MatchedMenus80071990@80071A0C", 0x80071A0Cu, 0x80071990u, { 0x8F8420E8u, 0x0C00A09Bu }, 0x0u, 9, 18u, ra_dbody_menus_80071990_resume, ra_dres_665 },
+    { "MatchedMenus80071990@80071A18", 0x80071A18u, 0x80071990u, { 0x8F841D00u, 0x0C00A09Bu }, 0x0u, 10, 18u, ra_dbody_menus_80071990_resume, ra_dres_666 },
+    { "MatchedMenus80071990@80071A24", 0x80071A24u, 0x80071990u, { 0x8F8420ECu, 0x0C00A09Bu }, 0x0u, 11, 18u, ra_dbody_menus_80071990_resume, ra_dres_667 },
+    { "MatchedMenus80071990@80071A30", 0x80071A30u, 0x80071990u, { 0x8F8420F0u, 0x0C00A09Bu }, 0x0u, 12, 18u, ra_dbody_menus_80071990_resume, ra_dres_668 },
+    { "MatchedMenus80071990@80071A3C", 0x80071A3Cu, 0x80071990u, { 0x8F8420F4u, 0x0C00A09Bu }, 0x0u, 13, 18u, ra_dbody_menus_80071990_resume, ra_dres_669 },
+    { "MatchedMenus80071990@80071A48", 0x80071A48u, 0x80071990u, { 0x8F8420F8u, 0x0C00A09Bu }, 0x0u, 14, 18u, ra_dbody_menus_80071990_resume, ra_dres_670 },
+    { "MatchedMenus80071990@80071A54", 0x80071A54u, 0x80071990u, { 0x8F8420FCu, 0x0C00A09Bu }, 0x0u, 15, 18u, ra_dbody_menus_80071990_resume, ra_dres_671 },
+    { "MatchedMenus80071990@80071A60", 0x80071A60u, 0x80071990u, { 0x34020001u, 0xAF821D00u }, 0x0u, 16, 18u, ra_dbody_menus_80071990_resume, ra_dres_672 },
+    { "MatchedMenus80071990@80071A70", 0x80071A70u, 0x80071990u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 17, 18u, ra_dbody_menus_80071990_resume, ra_dres_673 },
+    { "MatchedMenus80071B70@80071B84", 0x80071B84u, 0x80071B70u, { 0x8F8420E8u, 0x0C00A09Fu }, 0x0u, 0, 4u, ra_dbody_menus_80071B70_resume, ra_dres_674 },
+    { "MatchedMenus80071B70@80071B90", 0x80071B90u, 0x80071B70u, { 0x8F841D00u, 0x0C00A09Fu }, 0x0u, 1, 4u, ra_dbody_menus_80071B70_resume, ra_dres_675 },
+    { "MatchedMenus80071B70@80071B9C", 0x80071B9Cu, 0x80071B70u, { 0x8F8420ECu, 0x0C00A09Fu }, 0x0u, 2, 4u, ra_dbody_menus_80071B70_resume, ra_dres_676 },
+    { "MatchedMenus80071B70@80071BA8", 0x80071BA8u, 0x80071B70u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 3, 4u, ra_dbody_menus_80071B70_resume, ra_dres_677 },
+    { "MatchedMenus80071C2C@80071C3C", 0x80071C3Cu, 0x80071C2Cu, { 0x8F841D14u, 0x0C00A6F9u }, 0x0u, 0, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_678 },
+    { "MatchedMenus80071C2C@80071C48", 0x80071C48u, 0x80071C2Cu, { 0x0C01C6A0u, 0x00000000u }, 0x0u, 1, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_679 },
+    { "MatchedMenus80071C2C@80071C50", 0x80071C50u, 0x80071C2Cu, { 0x14500008u, 0x00000000u }, 0x0u, 2, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_680 },
+    { "MatchedMenus80071C2C@80071C60", 0x80071C60u, 0x80071C2Cu, { 0x8F841D14u, 0x0C00A709u }, 0x0u, 3, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_681 },
+    { "MatchedMenus80071C2C@80071C6C", 0x80071C6Cu, 0x80071C2Cu, { 0x0C01C6BFu, 0x00000000u }, 0x0u, 4, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_682 },
+    { "MatchedMenus80071C2C@80071C74", 0x80071C74u, 0x80071C2Cu, { 0x0C01C6DCu, 0x00000000u }, 0x0u, 5, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_683 },
+    { "MatchedMenus80071C2C@80071C7C", 0x80071C7Cu, 0x80071C2Cu, { 0x8F841D14u, 0x0C00A6FDu }, 0x0u, 6, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_684 },
+    { "MatchedMenus80071C2C@80071C88", 0x80071C88u, 0x80071C2Cu, { 0x0C01C6A0u, 0x00000000u }, 0x0u, 7, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_685 },
+    { "MatchedMenus80071C2C@80071C90", 0x80071C90u, 0x80071C2Cu, { 0x00401821u, 0x34020002u }, 0x0u, 8, 9u, ra_dbody_menus_80071C2C_resume, ra_dres_686 },
+    { "MatchedMenus80071CDC@80071CEC", 0x80071CECu, 0x80071CDCu, { 0x8F841D14u, 0x0C00A6F9u }, 0x0u, 0, 3u, ra_dbody_menus_80071CDC_resume, ra_dres_687 },
+    { "MatchedMenus80071CDC@80071CF8", 0x80071CF8u, 0x80071CDCu, { 0x0C01C6A0u, 0x00000000u }, 0x0u, 1, 3u, ra_dbody_menus_80071CDC_resume, ra_dres_688 },
+    { "MatchedMenus80071CDC@80071D00", 0x80071D00u, 0x80071CDCu, { 0x00401821u, 0x34020002u }, 0x0u, 2, 3u, ra_dbody_menus_80071CDC_resume, ra_dres_689 },
+    { "MatchedMenus800727E4@800727FC", 0x800727FCu, 0x800727E4u, { 0x00402021u, 0xAF822104u }, 0x0u, 0, 2u, ra_dbody_menus_800727E4_resume, ra_dres_690 },
+    { "MatchedMenus800727E4@8007280C", 0x8007280Cu, 0x800727E4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_menus_800727E4_resume, ra_dres_691 },
+    { "MatchedMenus8007281C@80072830", 0x80072830u, 0x8007281Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_menus_8007281C_resume, ra_dres_692 },
+    { "MatchedMenus80073020@80073030", 0x80073030u, 0x80073020u, { 0x1040001Bu, 0x00001021u }, 0x0u, 0, 1u, ra_dbody_menus_80073020_resume, ra_dres_693 },
+    { "MatchedMenus800730E4@80073120", 0x80073120u, 0x800730E4u, { 0xAF802120u, 0x8FBF0010u }, 0x0u, 0, 1u, ra_dbody_menus_800730E4_resume, ra_dres_694 },
+    { "MatchedMenus8007328C@800732A4", 0x800732A4u, 0x8007328Cu, { 0x8F831D6Cu, 0x34100004u }, 0x1Cu, 0, 8u, ra_dbody_menus_8007328C_resume, ra_dres_695 },
+    { "MatchedMenus8007328C@800732C0", 0x800732C0u, 0x8007328Cu, { 0xAF801D74u, 0x0C01CC2Cu }, 0x1Cu, 1, 8u, ra_dbody_menus_8007328C_resume, ra_dres_696 },
+    { "MatchedMenus8007328C@800732CC", 0x800732CCu, 0x8007328Cu, { 0x0801CCDFu, 0x00000000u }, 0x1Cu, 2, 8u, ra_dbody_menus_8007328C_resume, ra_dres_697 },
+    { "MatchedMenus8007328C@800732F0", 0x800732F0u, 0x8007328Cu, { 0x3C048006u, 0x24848AA0u }, 0x1Cu, 3, 8u, ra_dbody_menus_8007328C_resume, ra_dres_698 },
+    { "MatchedMenus8007328C@8007332C", 0x8007332Cu, 0x8007328Cu, { 0x3C048006u, 0x24848CF8u }, 0x1Cu, 4, 8u, ra_dbody_menus_8007328C_resume, ra_dres_699 },
+    { "MatchedMenus8007328C@80073354", 0x80073354u, 0x8007328Cu, { 0x8F862174u, 0x00002021u }, 0x1Cu, 5, 8u, ra_dbody_menus_8007328C_resume, ra_dres_700 },
+    { "MatchedMenus8007328C@80073374", 0x80073374u, 0x8007328Cu, { 0x0C01D055u, 0x00000000u }, 0x1Cu, 6, 8u, ra_dbody_menus_8007328C_resume, ra_dres_701 },
+    { "MatchedMenus8007328C@8007337C", 0x8007337Cu, 0x8007328Cu, { 0x8FBF0028u, 0x8FB10024u }, 0x1Cu, 7, 8u, ra_dbody_menus_8007328C_resume, ra_dres_702 },
+    { "MatchedMenus800738AC@800738BC", 0x800738BCu, 0x800738ACu, { 0x8F841D6Cu, 0x34020004u }, 0x0u, 0, 7u, ra_dbody_menus_800738AC_resume, ra_dres_703 },
+    { "MatchedMenus800738AC@80073960", 0x80073960u, 0x800738ACu, { 0x304200FFu, 0x1040001Cu }, 0x0u, 1, 7u, ra_dbody_menus_800738AC_resume, ra_dres_704 },
+    { "MatchedMenus800738AC@80073974", 0x80073974u, 0x800738ACu, { 0x304200FFu, 0x10400017u }, 0x0u, 2, 7u, ra_dbody_menus_800738AC_resume, ra_dres_705 },
+    { "MatchedMenus800738AC@800739D0", 0x800739D0u, 0x800738ACu, { 0x0C01D055u, 0x00000000u }, 0x0u, 3, 7u, ra_dbody_menus_800738AC_resume, ra_dres_706 },
+    { "MatchedMenus800738AC@800739D8", 0x800739D8u, 0x800738ACu, { 0x0C017FE2u, 0x34040001u }, 0x0u, 4, 7u, ra_dbody_menus_800738AC_resume, ra_dres_707 },
+    { "MatchedMenus800738AC@800739E0", 0x800739E0u, 0x800738ACu, { 0x0C01D055u, 0x00000000u }, 0x0u, 5, 7u, ra_dbody_menus_800738AC_resume, ra_dres_708 },
+    { "MatchedMenus800738AC@800739E8", 0x800739E8u, 0x800738ACu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 6, 7u, ra_dbody_menus_800738AC_resume, ra_dres_709 },
+    { "MatchedMenus80075674@80075724", 0x80075724u, 0x80075674u, { 0xA6020016u, 0x2A420003u }, 0x0u, 0, 2u, ra_dbody_menus_80075674_resume, ra_dres_710 },
+    { "MatchedMenus80075674@80075830", 0x80075830u, 0x80075674u, { 0xA602000Eu, 0x26100028u }, 0x0u, 1, 2u, ra_dbody_menus_80075674_resume, ra_dres_711 },
+    { "MatchedMenus800763B0@800763D0", 0x800763D0u, 0x800763B0u, { 0x8F821D74u, 0x8FBF0010u }, 0x0u, 0, 1u, ra_dbody_menus_800763B0_resume, ra_dres_712 },
+    { "MatchedMenus800763E4@800763F4", 0x800763F4u, 0x800763E4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_menus_800763E4_resume, ra_dres_713 },
+    { "MatchedMenus80076404@80076424", 0x80076424u, 0x80076404u, { 0xAF82213Cu, 0x0C01C737u }, 0x1Cu, 0, 11u, ra_dbody_menus_80076404_resume, ra_dres_714 },
+    { "MatchedMenus80076404@80076430", 0x80076430u, 0x80076404u, { 0x8F84213Cu, 0x8F832140u }, 0x1Cu, 1, 11u, ra_dbody_menus_80076404_resume, ra_dres_715 },
+    { "MatchedMenus80076404@8007644C", 0x8007644Cu, 0x80076404u, { 0x34030006u, 0xAF82213Cu }, 0x1Cu, 2, 11u, ra_dbody_menus_80076404_resume, ra_dres_716 },
+    { "MatchedMenus80076404@8007646C", 0x8007646Cu, 0x80076404u, { 0x3C108006u, 0x26108AA0u }, 0x1Cu, 3, 11u, ra_dbody_menus_80076404_resume, ra_dres_717 },
+    { "MatchedMenus80076404@800764A4", 0x800764A4u, 0x80076404u, { 0x02002021u, 0x3405000Fu }, 0x1Cu, 4, 11u, ra_dbody_menus_80076404_resume, ra_dres_718 },
+    { "MatchedMenus80076404@800764B8", 0x800764B8u, 0x80076404u, { 0x8F832144u, 0x8F822148u }, 0x1Cu, 5, 11u, ra_dbody_menus_80076404_resume, ra_dres_719 },
+    { "MatchedMenus80076404@800764D4", 0x800764D4u, 0x80076404u, { 0x34030006u, 0xAF822144u }, 0x1Cu, 6, 11u, ra_dbody_menus_80076404_resume, ra_dres_720 },
+    { "MatchedMenus80076404@800764F4", 0x800764F4u, 0x80076404u, { 0x3C108006u, 0x26108CF8u }, 0x1Cu, 7, 11u, ra_dbody_menus_80076404_resume, ra_dres_721 },
+    { "MatchedMenus80076404@8007652C", 0x8007652Cu, 0x80076404u, { 0x02002021u, 0x3405000Fu }, 0x1Cu, 8, 11u, ra_dbody_menus_80076404_resume, ra_dres_722 },
+    { "MatchedMenus80076404@80076540", 0x80076540u, 0x80076404u, { 0x322200FFu, 0x10400005u }, 0x1Cu, 9, 11u, ra_dbody_menus_80076404_resume, ra_dres_723 },
+    { "MatchedMenus80076404@8007655C", 0x8007655Cu, 0x80076404u, { 0x8F82213Cu, 0x00000000u }, 0x1Cu, 10, 11u, ra_dbody_menus_80076404_resume, ra_dres_724 },
+    { "MatchedRace8005E8D4@8005E8FC", 0x8005E8FCu, 0x8005E8D4u, { 0x0C017EAEu, 0x00000000u }, 0x0u, 0, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_725 },
+    { "MatchedRace8005E8D4@8005E904", 0x8005E904u, 0x8005E8D4u, { 0x3C048005u, 0x2484628Cu }, 0x0u, 1, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_726 },
+    { "MatchedRace8005E8D4@8005E914", 0x8005E914u, 0x8005E8D4u, { 0x8E040000u, 0x0C006824u }, 0x0u, 2, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_727 },
+    { "MatchedRace8005E8D4@8005E920", 0x8005E920u, 0x8005E8D4u, { 0x8E040000u, 0x0C004A53u }, 0x0u, 3, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_728 },
+    { "MatchedRace8005E8D4@8005E92C", 0x8005E92Cu, 0x8005E8D4u, { 0x2A420004u, 0x1440FFF8u }, 0x0u, 4, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_729 },
+    { "MatchedRace8005E8D4@8005E94C", 0x8005E94Cu, 0x8005E8D4u, { 0x8E020000u, 0x00000000u }, 0x0u, 5, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_730 },
+    { "MatchedRace8005E8D4@8005E964", 0x8005E964u, 0x8005E8D4u, { 0x2A420005u, 0x1440FFF8u }, 0x0u, 6, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_731 },
+    { "MatchedRace8005E8D4@8005E980", 0x8005E980u, 0x8005E8D4u, { 0x8F841F08u, 0x3C108005u }, 0x0u, 7, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_732 },
+    { "MatchedRace8005E8D4@8005E994", 0x8005E994u, 0x8005E8D4u, { 0x02002021u, 0x0C0066F9u }, 0x0u, 8, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_733 },
+    { "MatchedRace8005E8D4@8005E9A0", 0x8005E9A0u, 0x8005E8D4u, { 0x8E240000u, 0x0C006824u }, 0x0u, 9, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_734 },
+    { "MatchedRace8005E8D4@8005E9AC", 0x8005E9ACu, 0x8005E8D4u, { 0x8E240000u, 0x0C004A53u }, 0x0u, 10, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_735 },
+    { "MatchedRace8005E8D4@8005E9B8", 0x8005E9B8u, 0x8005E8D4u, { 0x2A42000Cu, 0x1440FFF8u }, 0x0u, 11, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_736 },
+    { "MatchedRace8005E8D4@8005E9D8", 0x8005E9D8u, 0x8005E8D4u, { 0x3C048005u, 0x248462A8u }, 0x0u, 12, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_737 },
+    { "MatchedRace8005E8D4@8005E9E8", 0x8005E9E8u, 0x8005E8D4u, { 0x8E040000u, 0x0C006824u }, 0x0u, 13, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_738 },
+    { "MatchedRace8005E8D4@8005E9F4", 0x8005E9F4u, 0x8005E8D4u, { 0x8E040000u, 0x0C004A53u }, 0x0u, 14, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_739 },
+    { "MatchedRace8005E8D4@8005EA00", 0x8005EA00u, 0x8005E8D4u, { 0x2A420003u, 0x1440FFF8u }, 0x0u, 15, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_740 },
+    { "MatchedRace8005E8D4@8005EA18", 0x8005EA18u, 0x8005E8D4u, { 0x8FBF001Cu, 0x8FB20018u }, 0x0u, 16, 17u, ra_dbody_race_8005E8D4_resume, ra_dres_741 },
+    { "MatchedRace8005EA34@8005EA50", 0x8005EA50u, 0x8005EA34u, { 0x8F840724u, 0x3C118005u }, 0x0u, 0, 4u, ra_dbody_race_8005EA34_resume, ra_dres_742 },
+    { "MatchedRace8005EA34@8005EA64", 0x8005EA64u, 0x8005EA34u, { 0x8F840724u, 0x02202821u }, 0x0u, 1, 4u, ra_dbody_race_8005EA34_resume, ra_dres_743 },
+    { "MatchedRace8005EA34@8005EA88", 0x8005EA88u, 0x8005EA34u, { 0x2A020400u, 0x1440FFF5u }, 0x0u, 2, 4u, ra_dbody_race_8005EA34_resume, ra_dres_744 },
+    { "MatchedRace8005EA34@8005EABC", 0x8005EABCu, 0x8005EA34u, { 0x26310038u, 0x26520001u }, 0x0u, 3, 4u, ra_dbody_race_8005EA34_resume, ra_dres_745 },
+    { "MatchedRace8005EB14@8005EB7C", 0x8005EB7Cu, 0x8005EB14u, { 0xAE020000u, 0x8FBF0014u }, 0x0u, 0, 1u, ra_dbody_race_8005EB14_resume, ra_dres_746 },
+    { "MatchedRace8005F8FC@8005F944", 0x8005F944u, 0x8005F8FCu, { 0x08017E64u, 0x00000000u }, 0x14u, 0, 2u, ra_dbody_race_8005F8FC_resume, ra_dres_747 },
+    { "MatchedRace8005F8FC@8005F984", 0x8005F984u, 0x8005F8FCu, { 0x0213102Au, 0x1440FFF6u }, 0x14u, 1, 2u, ra_dbody_race_8005F8FC_resume, ra_dres_748 },
+    { "MatchedRace8005FA2C@8005FA84", 0x8005FA84u, 0x8005FA2Cu, { 0x87821EE8u, 0x26100010u }, 0x0u, 0, 1u, ra_dbody_race_8005FA2C_resume, ra_dres_749 },
+    { "MatchedRace8005FAB8@8005FAF8", 0x8005FAF8u, 0x8005FAB8u, { 0x87821EE8u, 0x26310001u }, 0x0u, 0, 1u, ra_dbody_race_8005FAB8_resume, ra_dres_750 },
+    { "MatchedRace8005FF74@8005FF84", 0x8005FF84u, 0x8005FF74u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8005FF74_resume, ra_dres_751 },
+    { "MatchedRace800611B0@800611DC", 0x800611DCu, 0x800611B0u, { 0x8604000Cu, 0x2405FFFFu }, 0x18u, 0, 2u, ra_dbody_race_800611B0_resume, ra_dres_752 },
+    { "MatchedRace800611B0@800611FC", 0x800611FCu, 0x800611B0u, { 0x8FBF001Cu, 0x8FB00018u }, 0x18u, 1, 2u, ra_dbody_race_800611B0_resume, ra_dres_753 },
+    { "MatchedRace800614A8@8006150C", 0x8006150Cu, 0x800614A8u, { 0x8F840724u, 0x02002821u }, 0x0u, 0, 2u, ra_dbody_race_800614A8_resume, ra_dres_754 },
+    { "MatchedRace800614A8@8006151C", 0x8006151Cu, 0x800614A8u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_800614A8_resume, ra_dres_755 },
+    { "MatchedRace800625D4@8006260C", 0x8006260Cu, 0x800625D4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_800625D4_resume, ra_dres_756 },
+    { "MatchedRace8006261C@80062674", 0x80062674u, 0x8006261Cu, { 0x02C0A021u, 0x3C03800Au }, 0x0u, 0, 4u, ra_dbody_race_8006261C_resume, ra_dres_757 },
+    { "MatchedRace8006261C@800626C4", 0x800626C4u, 0x8006261Cu, { 0x2A020004u, 0x1440FFF8u }, 0x0u, 1, 4u, ra_dbody_race_8006261C_resume, ra_dres_758 },
+    { "MatchedRace8006261C@800626DC", 0x800626DCu, 0x8006261Cu, { 0x26B50001u, 0x2AA20004u }, 0x0u, 2, 4u, ra_dbody_race_8006261C_resume, ra_dres_759 },
+    { "MatchedRace8006261C@80062710", 0x80062710u, 0x8006261Cu, { 0x96620012u, 0x86630010u }, 0x0u, 3, 4u, ra_dbody_race_8006261C_resume, ra_dres_760 },
+    { "MatchedRace8006275C@800627A0", 0x800627A0u, 0x8006275Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8006275C_resume, ra_dres_761 },
+    { "MatchedRace80062838@80062884", 0x80062884u, 0x80062838u, { 0x08018A35u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80062838_resume, ra_dres_762 },
+    { "MatchedRace80062CB0@80062CE4", 0x80062CE4u, 0x80062CB0u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80062CB0_resume, ra_dres_763 },
+    { "MatchedRace80062CF4@80062D24", 0x80062D24u, 0x80062CF4u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80062CF4_resume, ra_dres_764 },
+    { "MatchedRace80063548@800635A8", 0x800635A8u, 0x80063548u, { 0x00021343u, 0x10400003u }, 0x0u, 0, 3u, ra_dbody_race_80063548_resume, ra_dres_765 },
+    { "MatchedRace80063548@800635C8", 0x800635C8u, 0x80063548u, { 0x02201021u, 0x8FBF0018u }, 0x0u, 1, 3u, ra_dbody_race_80063548_resume, ra_dres_766 },
+    { "MatchedRace800638C4@800638E4", 0x800638E4u, 0x800638C4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_800638C4_resume, ra_dres_767 },
+    { "MatchedRace80063A7C@80063B1C", 0x80063B1Cu, 0x80063A7Cu, { 0x28420029u, 0x10400005u }, 0x0u, 0, 1u, ra_dbody_race_80063A7C_resume, ra_dres_768 },
+    { "MatchedRace80063FAC@80064014", 0x80064014u, 0x80063FACu, { 0x93821EF0u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80063FAC_resume, ra_dres_769 },
+    { "MatchedRace80063FAC@80064040", 0x80064040u, 0x80063FACu, { 0x34020014u, 0xA602000Cu }, 0x0u, 1, 2u, ra_dbody_race_80063FAC_resume, ra_dres_770 },
+    { "MatchedRace800647D4@80064834", 0x80064834u, 0x800647D4u, { 0x93821EF0u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_800647D4_resume, ra_dres_771 },
+    { "MatchedRace800647D4@80064860", 0x80064860u, 0x800647D4u, { 0x8FBF0020u, 0x8FB3001Cu }, 0x0u, 1, 2u, ra_dbody_race_800647D4_resume, ra_dres_772 },
+    { "MatchedRace80064880@80064938", 0x80064938u, 0x80064880u, { 0x08019288u, 0x34020001u }, 0x14u, 0, 3u, ra_dbody_race_80064880_resume, ra_dres_773 },
+    { "MatchedRace80064880@80064A00", 0x80064A00u, 0x80064880u, { 0x08019288u, 0x00001021u }, 0x14u, 1, 3u, ra_dbody_race_80064880_resume, ra_dres_774 },
+    { "MatchedRace80064880@80064A1C", 0x80064A1Cu, 0x80064880u, { 0x00001021u, 0x8FBF0018u }, 0x14u, 2, 3u, ra_dbody_race_80064880_resume, ra_dres_775 },
+    { "MatchedRace80064B7C@80064BE8", 0x80064BE8u, 0x80064B7Cu, { 0x34020232u, 0xA782071Cu }, 0x10u, 0, 1u, ra_dbody_race_80064B7C_resume, ra_dres_776 },
+    { "MatchedRace80065744@80065778", 0x80065778u, 0x80065744u, { 0x02202021u, 0x0C01A94Eu }, 0x0u, 0, 5u, ra_dbody_race_80065744_resume, ra_dres_777 },
+    { "MatchedRace80065744@80065784", 0x80065784u, 0x80065744u, { 0xA220002Cu, 0x8E040028u }, 0x0u, 1, 5u, ra_dbody_race_80065744_resume, ra_dres_778 },
+    { "MatchedRace80065744@80065794", 0x80065794u, 0x80065744u, { 0x8E04002Cu, 0x0C020826u }, 0x0u, 2, 5u, ra_dbody_race_80065744_resume, ra_dres_779 },
+    { "MatchedRace80065744@800657A0", 0x800657A0u, 0x80065744u, { 0x0C00801Au, 0x00000000u }, 0x0u, 3, 5u, ra_dbody_race_80065744_resume, ra_dres_780 },
+    { "MatchedRace80065744@800657A8", 0x800657A8u, 0x80065744u, { 0x8FBF0018u, 0x8FB10014u }, 0x0u, 4, 5u, ra_dbody_race_80065744_resume, ra_dres_781 },
+    { "MatchedRace80066A38@80066B00", 0x80066B00u, 0x80066A38u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80066A38_resume, ra_dres_782 },
+    { "MatchedRace80067480@8006752C", 0x8006752Cu, 0x80067480u, { 0x02802021u, 0x02202821u }, 0x0u, 0, 3u, ra_dbody_race_80067480_resume, ra_dres_783 },
+    { "MatchedRace80067480@80067540", 0x80067540u, 0x80067480u, { 0x8E440000u, 0x02602821u }, 0x0u, 1, 3u, ra_dbody_race_80067480_resume, ra_dres_784 },
+    { "MatchedRace80067480@80067550", 0x80067550u, 0x80067480u, { 0x26310001u, 0x2A220007u }, 0x0u, 2, 3u, ra_dbody_race_80067480_resume, ra_dres_785 },
+    { "MatchedRace80068330@8006834C", 0x8006834Cu, 0x80068330u, { 0x304200FFu, 0x14400006u }, 0x0u, 0, 2u, ra_dbody_race_80068330_resume, ra_dres_786 },
+    { "MatchedRace80068330@80068360", 0x80068360u, 0x80068330u, { 0x304200FFu, 0x10400005u }, 0x0u, 1, 2u, ra_dbody_race_80068330_resume, ra_dres_787 },
+    { "MatchedRace800683A8@800683D0", 0x800683D0u, 0x800683A8u, { 0x321000FFu, 0x12000003u }, 0x0u, 0, 2u, ra_dbody_race_800683A8_resume, ra_dres_788 },
+    { "MatchedRace800683A8@800683E4", 0x800683E4u, 0x800683A8u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_800683A8_resume, ra_dres_789 },
+    { "MatchedRace80068848@80068894", 0x80068894u, 0x80068848u, { 0x321000FFu, 0x12000003u }, 0x0u, 0, 2u, ra_dbody_race_80068848_resume, ra_dres_790 },
+    { "MatchedRace80068848@800688A8", 0x800688A8u, 0x80068848u, { 0x8E230054u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_80068848_resume, ra_dres_791 },
+    { "MatchedRace80068A50@80068A74", 0x80068A74u, 0x80068A50u, { 0x96020000u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80068A50_resume, ra_dres_792 },
+    { "MatchedRace80068A50@80068A90", 0x80068A90u, 0x80068A50u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_80068A50_resume, ra_dres_793 },
+    { "MatchedRace8006B094@8006B2B8", 0x8006B2B8u, 0x8006B094u, { 0x96430000u, 0x96020010u }, 0x0u, 0, 2u, ra_dbody_race_8006B094_resume, ra_dres_794 },
+    { "MatchedRace8006B094@8006B314", 0x8006B314u, 0x8006B094u, { 0x96420000u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_8006B094_resume, ra_dres_795 },
+    { "MatchedRace8006BCE4@8006BD88", 0x8006BD88u, 0x8006BCE4u, { 0x10400011u, 0x02A02821u }, 0x14u, 0, 2u, ra_dbody_race_8006BCE4_resume, ra_dres_796 },
+    { "MatchedRace8006BCE4@8006BDA8", 0x8006BDA8u, 0x8006BCE4u, { 0x00401821u, 0x18600008u }, 0x14u, 1, 2u, ra_dbody_race_8006BCE4_resume, ra_dres_797 },
+    { "MatchedRace8006C16C@8006C1B8", 0x8006C1B8u, 0x8006C16Cu, { 0x1040000Eu, 0x26040028u }, 0x1Cu, 0, 2u, ra_dbody_race_8006C16C_resume, ra_dres_798 },
+    { "MatchedRace8006C16C@8006C1E0", 0x8006C1E0u, 0x8006C16Cu, { 0x10400002u, 0x2403FFFFu }, 0x1Cu, 1, 2u, ra_dbody_race_8006C16C_resume, ra_dres_799 },
+    { "MatchedRace8006C358@8006C38C", 0x8006C38Cu, 0x8006C358u, { 0x10400044u, 0x2612007Cu }, 0x0u, 0, 4u, ra_dbody_race_8006C358_resume, ra_dres_800 },
+    { "MatchedRace8006C358@8006C3A4", 0x8006C3A4u, 0x8006C358u, { 0x8F832328u, 0x00402021u }, 0x0u, 1, 4u, ra_dbody_race_8006C358_resume, ra_dres_801 },
+    { "MatchedRace8006C358@8006C4B0", 0x8006C4B0u, 0x8006C358u, { 0x10400048u, 0x261200B4u }, 0x0u, 2, 4u, ra_dbody_race_8006C358_resume, ra_dres_802 },
+    { "MatchedRace8006C358@8006C4C8", 0x8006C4C8u, 0x8006C358u, { 0x8F832328u, 0x00402021u }, 0x0u, 3, 4u, ra_dbody_race_8006C358_resume, ra_dres_803 },
+    { "MatchedRace8006EAD8@8006EB58", 0x8006EB58u, 0x8006EAD8u, { 0x02202021u, 0x8E430000u }, 0x0u, 0, 3u, ra_dbody_race_8006EAD8_resume, ra_dres_804 },
+    { "MatchedRace8006EAD8@8006EB78", 0x8006EB78u, 0x8006EAD8u, { 0x8E430004u, 0x02202021u }, 0x0u, 1, 3u, ra_dbody_race_8006EAD8_resume, ra_dres_805 },
+    { "MatchedRace8006EAD8@8006EB90", 0x8006EB90u, 0x8006EAD8u, { 0x8E430008u, 0x02028023u }, 0x0u, 2, 3u, ra_dbody_race_8006EAD8_resume, ra_dres_806 },
+    { "MatchedRace8006F1DC@8006F288", 0x8006F288u, 0x8006F1DCu, { 0x00101100u, 0x00501023u }, 0x0u, 0, 1u, ra_dbody_race_8006F1DC_resume, ra_dres_807 },
+    { "MatchedRace8006FA0C@8006FA20", 0x8006FA20u, 0x8006FA0Cu, { 0x8F842054u, 0x0C008713u }, 0x0u, 0, 2u, ra_dbody_race_8006FA0C_resume, ra_dres_808 },
+    { "MatchedRace8006FA0C@8006FA2C", 0x8006FA2Cu, 0x8006FA0Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_race_8006FA0C_resume, ra_dres_809 },
+    { "MatchedRace8006FC98@8006FCAC", 0x8006FCACu, 0x8006FC98u, { 0x8F842054u, 0x0C008814u }, 0x0u, 0, 2u, ra_dbody_race_8006FC98_resume, ra_dres_810 },
+    { "MatchedRace8006FC98@8006FCB8", 0x8006FCB8u, 0x8006FC98u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_race_8006FC98_resume, ra_dres_811 },
+    { "MatchedRace8006FCC8@8006FD04", 0x8006FD04u, 0x8006FCC8u, { 0x02002021u, 0x34020010u }, 0x18u, 0, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_812 },
+    { "MatchedRace8006FCC8@8006FDC8", 0x8006FDC8u, 0x8006FCC8u, { 0x3C048006u, 0x248492ECu }, 0x18u, 1, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_813 },
+    { "MatchedRace8006FCC8@8006FDF0", 0x8006FDF0u, 0x8006FCC8u, { 0x3C048006u, 0x2484933Cu }, 0x18u, 2, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_814 },
+    { "MatchedRace8006FCC8@8006FEC8", 0x8006FEC8u, 0x8006FCC8u, { 0x00004821u, 0x340B0005u }, 0x18u, 3, 4u, ra_dbody_race_8006FCC8_resume, ra_dres_815 },
+    { "MatchedRace8007140C@8007145C", 0x8007145Cu, 0x8007140Cu, { 0x34040140u, 0x3C018006u }, 0x0u, 0, 2u, ra_dbody_race_8007140C_resume, ra_dres_816 },
+    { "MatchedRace8007140C@80071470", 0x80071470u, 0x8007140Cu, { 0x340400F0u, 0x3C018006u }, 0x0u, 1, 2u, ra_dbody_race_8007140C_resume, ra_dres_817 },
+    { "MatchedRace800715A4@8007195C", 0x8007195Cu, 0x800715A4u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_800715A4_resume, ra_dres_818 },
+    { "MatchedRace8007196C@80071998", 0x80071998u, 0x8007196Cu, { 0x8F82083Cu, 0x340600AFu }, 0x18u, 0, 1u, ra_dbody_race_8007196C_resume, ra_dres_819 },
+    { "MatchedRace80072550@800725CC", 0x800725CCu, 0x80072550u, { 0xAFA00010u, 0x3C048005u }, 0x1Cu, 0, 2u, ra_dbody_race_80072550_resume, ra_dres_820 },
+    { "MatchedRace80072550@800725E8", 0x800725E8u, 0x80072550u, { 0x8FBF0018u, 0x27BD0020u }, 0x1Cu, 1, 2u, ra_dbody_race_80072550_resume, ra_dres_821 },
+    { "MatchedRace80072C78@80072CA8", 0x80072CA8u, 0x80072C78u, { 0x34040034u, 0x3402008Eu }, 0x18u, 0, 1u, ra_dbody_race_80072C78_resume, ra_dres_822 },
+    { "MatchedRace80072EC0@80072F00", 0x80072F00u, 0x80072EC0u, { 0x00009021u, 0x34130080u }, 0x18u, 0, 3u, ra_dbody_race_80072EC0_resume, ra_dres_823 },
+    { "MatchedRace80072EC0@80072F94", 0x80072F94u, 0x80072EC0u, { 0x34040140u, 0x3C018006u }, 0x18u, 1, 3u, ra_dbody_race_80072EC0_resume, ra_dres_824 },
+    { "MatchedRace80072EC0@80072FAC", 0x80072FACu, 0x80072EC0u, { 0x26100028u, 0x3C018006u }, 0x18u, 2, 3u, ra_dbody_race_80072EC0_resume, ra_dres_825 },
+    { "MatchedRace80073250@80073298", 0x80073298u, 0x80073250u, { 0x8F82084Cu, 0x34140078u }, 0x18u, 0, 2u, ra_dbody_race_80073250_resume, ra_dres_826 },
+    { "MatchedRace80073250@8007333C", 0x8007333Cu, 0x80073250u, { 0x8F85084Cu, 0x340200D7u }, 0x18u, 1, 2u, ra_dbody_race_80073250_resume, ra_dres_827 },
+    { "MatchedRace800735C4@8007360C", 0x8007360Cu, 0x800735C4u, { 0x8F820868u, 0x34030030u }, 0x18u, 0, 3u, ra_dbody_race_800735C4_resume, ra_dres_828 },
+    { "MatchedRace800735C4@80073864", 0x80073864u, 0x800735C4u, { 0x8F820884u, 0x34100030u }, 0x18u, 1, 3u, ra_dbody_race_800735C4_resume, ra_dres_829 },
+    { "MatchedRace800735C4@80073934", 0x80073934u, 0x800735C4u, { 0x8F820888u, 0x00000000u }, 0x18u, 2, 3u, ra_dbody_race_800735C4_resume, ra_dres_830 },
+    { "MatchedRace800749A4@800749B4", 0x800749B4u, 0x800749A4u, { 0x9384206Cu, 0x9383206Du }, 0x0u, 0, 1u, ra_dbody_race_800749A4_resume, ra_dres_831 },
+    { "MatchedRace80074FD0@80074FFC", 0x80074FFCu, 0x80074FD0u, { 0x93842079u, 0x26050003u }, 0x0u, 0, 3u, ra_dbody_race_80074FD0_resume, ra_dres_832 },
+    { "MatchedRace80074FD0@80075018", 0x80075018u, 0x80074FD0u, { 0x93822079u, 0x00000000u }, 0x0u, 1, 3u, ra_dbody_race_80074FD0_resume, ra_dres_833 },
+    { "MatchedRace80074FD0@8007504C", 0x8007504Cu, 0x80074FD0u, { 0x2A22000Au, 0x10400002u }, 0x0u, 2, 3u, ra_dbody_race_80074FD0_resume, ra_dres_834 },
+    { "MatchedRace80075EB8@80075F18", 0x80075F18u, 0x80075EB8u, { 0xA6020016u, 0x00118C00u }, 0x0u, 0, 2u, ra_dbody_race_80075EB8_resume, ra_dres_835 },
+    { "MatchedRace80075EB8@80075F30", 0x80075F30u, 0x80075EB8u, { 0xA602000Eu, 0x8FBF001Cu }, 0x0u, 1, 2u, ra_dbody_race_80075EB8_resume, ra_dres_836 },
+    { "MatchedRace80076BE4@80076C04", 0x80076C04u, 0x80076BE4u, { 0x00408021u, 0x06010005u }, 0x0u, 0, 3u, ra_dbody_race_80076BE4_resume, ra_dres_837 },
+    { "MatchedRace80076BE4@80076C18", 0x80076C18u, 0x80076BE4u, { 0x00408021u, 0x02002021u }, 0x0u, 1, 3u, ra_dbody_race_80076BE4_resume, ra_dres_838 },
+    { "MatchedRace80076BE4@80076C2C", 0x80076C2Cu, 0x80076BE4u, { 0x02001021u, 0x8FBF001Cu }, 0x0u, 2, 3u, ra_dbody_race_80076BE4_resume, ra_dres_839 },
+    { "MatchedRace8007795C@80077974", 0x80077974u, 0x8007795Cu, { 0x00021303u, 0x0050102Au }, 0x0u, 0, 2u, ra_dbody_race_8007795C_resume, ra_dres_840 },
+    { "MatchedRace8007795C@80077998", 0x80077998u, 0x8007795Cu, { 0x8F832134u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_8007795C_resume, ra_dres_841 },
+    { "MatchedRace80077F44@80077FE4", 0x80077FE4u, 0x80077F44u, { 0x82230005u, 0x00021243u }, 0x0u, 0, 1u, ra_dbody_race_80077F44_resume, ra_dres_842 },
+    { "MatchedRace80078228@80078254", 0x80078254u, 0x80078228u, { 0x978309A4u, 0x02022007u }, 0x14u, 0, 2u, ra_dbody_race_80078228_resume, ra_dres_843 },
+    { "MatchedRace80078228@80078328", 0x80078328u, 0x80078228u, { 0x34020096u, 0xAF8209C0u }, 0x14u, 1, 2u, ra_dbody_race_80078228_resume, ra_dres_844 },
+    { "MatchedRace800789C8@800789F4", 0x800789F4u, 0x800789C8u, { 0x8F822134u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_800789C8_resume, ra_dres_845 },
+    { "MatchedRace800789C8@80078A20", 0x80078A20u, 0x800789C8u, { 0x8E020004u, 0x00000000u }, 0x0u, 1, 2u, ra_dbody_race_800789C8_resume, ra_dres_846 },
+    { "MatchedRace80078A44@80078AA0", 0x80078AA0u, 0x80078A44u, { 0x8F832134u, 0x34020001u }, 0x0u, 0, 2u, ra_dbody_race_80078A44_resume, ra_dres_847 },
+    { "MatchedRace80078A44@80078AEC", 0x80078AECu, 0x80078A44u, { 0x8E030004u, 0x34020002u }, 0x0u, 1, 2u, ra_dbody_race_80078A44_resume, ra_dres_848 },
+    { "MatchedRace80078DD4@80078E08", 0x80078E08u, 0x80078DD4u, { 0x8E030004u, 0x34020002u }, 0x0u, 0, 1u, ra_dbody_race_80078DD4_resume, ra_dres_849 },
+    { "MatchedRace80078E50@80078E7C", 0x80078E7Cu, 0x80078E50u, { 0x8F832134u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80078E50_resume, ra_dres_850 },
+    { "MatchedRace80078EC0@80078ED8", 0x80078ED8u, 0x80078EC0u, { 0x8E020004u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80078EC0_resume, ra_dres_851 },
+    { "MatchedRace80078F3C@80078F64", 0x80078F64u, 0x80078F3Cu, { 0x8E02000Cu, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80078F3C_resume, ra_dres_852 },
+    { "MatchedRace80078F3C@80078F84", 0x80078F84u, 0x80078F3Cu, { 0x8E030004u, 0x34020002u }, 0x0u, 1, 2u, ra_dbody_race_80078F3C_resume, ra_dres_853 },
+    { "MatchedRace80079FBC@8007A050", 0x8007A050u, 0x80079FBCu, { 0x8E04000Cu, 0x00000000u }, 0x0u, 0, 5u, ra_dbody_race_80079FBC_resume, ra_dres_854 },
+    { "MatchedRace80079FBC@8007A068", 0x8007A068u, 0x80079FBCu, { 0x8E040008u, 0x00000000u }, 0x0u, 1, 5u, ra_dbody_race_80079FBC_resume, ra_dres_855 },
+    { "MatchedRace80079FBC@8007A080", 0x8007A080u, 0x80079FBCu, { 0x8E040034u, 0x00000000u }, 0x0u, 2, 5u, ra_dbody_race_80079FBC_resume, ra_dres_856 },
+    { "MatchedRace80079FBC@8007A098", 0x8007A098u, 0x80079FBCu, { 0x8E040034u, 0x0C004A53u }, 0x0u, 3, 5u, ra_dbody_race_80079FBC_resume, ra_dres_857 },
+    { "MatchedRace80079FBC@8007A0A4", 0x8007A0A4u, 0x80079FBCu, { 0x26310001u, 0x2A220007u }, 0x0u, 4, 5u, ra_dbody_race_80079FBC_resume, ra_dres_858 },
+    { "MatchedRace8007A0D0@8007A150", 0x8007A150u, 0x8007A0D0u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8007A0D0_resume, ra_dres_859 },
+    { "MatchedRace8007A4A4@8007A4C0", 0x8007A4C0u, 0x8007A4A4u, { 0x8E040000u, 0x3C128005u }, 0x14u, 0, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_860 },
+    { "MatchedRace8007A4A4@8007A500", 0x8007A500u, 0x8007A4A4u, { 0x0801E954u, 0x24450004u }, 0x14u, 1, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_861 },
+    { "MatchedRace8007A4A4@8007A518", 0x8007A518u, 0x8007A4A4u, { 0x8E040000u, 0x3C038005u }, 0x14u, 2, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_862 },
+    { "MatchedRace8007A4A4@8007A54C", 0x8007A54Cu, 0x8007A4A4u, { 0x24450006u, 0x8E040000u }, 0x14u, 3, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_863 },
+    { "MatchedRace8007A4A4@8007A5EC", 0x8007A5ECu, 0x8007A4A4u, { 0x8FBF0024u, 0x8FB20020u }, 0x14u, 4, 5u, ra_dbody_race_8007A4A4_resume, ra_dres_864 },
+    { "MatchedRace8007A608@8007A61C", 0x8007A61Cu, 0x8007A608u, { 0x8FBF0010u, 0x34020001u }, 0x0u, 0, 1u, ra_dbody_race_8007A608_resume, ra_dres_865 },
+    { "MatchedRace8007CB6C@8007CB90", 0x8007CB90u, 0x8007CB6Cu, { 0x0C017F25u, 0x00408021u }, 0x0u, 0, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_866 },
+    { "MatchedRace8007CB6C@8007CB98", 0x8007CB98u, 0x8007CB6Cu, { 0x8F82218Cu, 0x00000000u }, 0x0u, 1, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_867 },
+    { "MatchedRace8007CB6C@8007CBB8", 0x8007CBB8u, 0x8007CB6Cu, { 0x1040000Cu, 0x00000000u }, 0x0u, 2, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_868 },
+    { "MatchedRace8007CB6C@8007CBDC", 0x8007CBDCu, 0x8007CB6Cu, { 0x0801F2FBu, 0x00000000u }, 0x0u, 3, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_869 },
+    { "MatchedRace8007CB6C@8007CBEC", 0x8007CBECu, 0x8007CB6Cu, { 0x0C017E8Bu, 0x02002021u }, 0x0u, 4, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_870 },
+    { "MatchedRace8007CB6C@8007CBF4", 0x8007CBF4u, 0x8007CB6Cu, { 0x8F84219Cu, 0x00000000u }, 0x0u, 5, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_871 },
+    { "MatchedRace8007CB6C@8007CC0C", 0x8007CC0Cu, 0x8007CB6Cu, { 0x0C017EC9u, 0x02002021u }, 0x0u, 6, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_872 },
+    { "MatchedRace8007CB6C@8007CC14", 0x8007CC14u, 0x8007CB6Cu, { 0x02202021u, 0x0C01FC4Fu }, 0x0u, 7, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_873 },
+    { "MatchedRace8007CB6C@8007CC20", 0x8007CC20u, 0x8007CB6Cu, { 0x8F8421ACu, 0x0C008814u }, 0x0u, 8, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_874 },
+    { "MatchedRace8007CB6C@8007CC2C", 0x8007CC2Cu, 0x8007CB6Cu, { 0x8F84236Cu, 0x0C008814u }, 0x0u, 9, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_875 },
+    { "MatchedRace8007CB6C@8007CC38", 0x8007CC38u, 0x8007CB6Cu, { 0x8F842304u, 0x0C008814u }, 0x0u, 10, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_876 },
+    { "MatchedRace8007CB6C@8007CC44", 0x8007CC44u, 0x8007CB6Cu, { 0x324200FFu, 0x10400003u }, 0x0u, 11, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_877 },
+    { "MatchedRace8007CB6C@8007CC58", 0x8007CC58u, 0x8007CB6Cu, { 0x0C0088A8u, 0x00000000u }, 0x0u, 12, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_878 },
+    { "MatchedRace8007CB6C@8007CC60", 0x8007CC60u, 0x8007CB6Cu, { 0x8FBF001Cu, 0x8FB20018u }, 0x0u, 13, 14u, ra_dbody_race_8007CB6C_resume, ra_dres_879 },
+    { "MatchedRace8007CC7C@8007CC90", 0x8007CC90u, 0x8007CC7Cu, { 0x8F82218Cu, 0x00000000u }, 0x0u, 0, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_880 },
+    { "MatchedRace8007CC7C@8007CCB0", 0x8007CCB0u, 0x8007CC7Cu, { 0x1040000Fu, 0x00000000u }, 0x0u, 1, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_881 },
+    { "MatchedRace8007CC7C@8007CCD4", 0x8007CCD4u, 0x8007CC7Cu, { 0x8F8421A8u, 0x0C008814u }, 0x0u, 2, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_882 },
+    { "MatchedRace8007CC7C@8007CCE0", 0x8007CCE0u, 0x8007CC7Cu, { 0x0801F33Cu, 0x00000000u }, 0x0u, 3, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_883 },
+    { "MatchedRace8007CC7C@8007CCF0", 0x8007CCF0u, 0x8007CC7Cu, { 0x8F84236Cu, 0x0C008820u }, 0x0u, 4, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_884 },
+    { "MatchedRace8007CC7C@8007CCFC", 0x8007CCFCu, 0x8007CC7Cu, { 0x8F84236Cu, 0x0C008814u }, 0x0u, 5, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_885 },
+    { "MatchedRace8007CC7C@8007CD08", 0x8007CD08u, 0x8007CC7Cu, { 0x8F842304u, 0x0C008820u }, 0x0u, 6, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_886 },
+    { "MatchedRace8007CC7C@8007CD14", 0x8007CD14u, 0x8007CC7Cu, { 0x8F842304u, 0x0C008814u }, 0x0u, 7, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_887 },
+    { "MatchedRace8007CC7C@8007CD20", 0x8007CD20u, 0x8007CC7Cu, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 8, 9u, ra_dbody_race_8007CC7C_resume, ra_dres_888 },
+    { "MatchedRace8007D764@8007D7F4", 0x8007D7F4u, 0x8007D764u, { 0x1611FFF5u, 0x00000000u }, 0x0u, 0, 3u, ra_dbody_race_8007D764_resume, ra_dres_889 },
+    { "MatchedRace8007D764@8007D864", 0x8007D864u, 0x8007D764u, { 0x3C048005u, 0x8C8449F0u }, 0x0u, 1, 3u, ra_dbody_race_8007D764_resume, ra_dres_890 },
+    { "MatchedRace8007D764@8007D8EC", 0x8007D8ECu, 0x8007D764u, { 0x8662FFFEu, 0x26520008u }, 0x0u, 2, 3u, ra_dbody_race_8007D764_resume, ra_dres_891 },
+    { "MatchedRace8007F83C@8007F85C", 0x8007F85Cu, 0x8007F83Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 2u, ra_dbody_race_8007F83C_resume, ra_dres_892 },
+    { "MatchedRace8007F86C@8007F890", 0x8007F890u, 0x8007F86Cu, { 0x3C02800Au, 0x8C428EC8u }, 0x0u, 0, 3u, ra_dbody_race_8007F86C_resume, ra_dres_893 },
+    { "MatchedRace8007F86C@8007F8B8", 0x8007F8B8u, 0x8007F86Cu, { 0x3C02800Au, 0x8C428EC8u }, 0x0u, 1, 3u, ra_dbody_race_8007F86C_resume, ra_dres_894 },
+    { "MatchedRace8007F86C@8007F8E0", 0x8007F8E0u, 0x8007F86Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 2, 3u, ra_dbody_race_8007F86C_resume, ra_dres_895 },
+    { "MatchedRace8007FEB8@8007FED8", 0x8007FED8u, 0x8007FEB8u, { 0x0C01FFDDu, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_8007FEB8_resume, ra_dres_896 },
+    { "MatchedRace8007FEB8@8007FEE0", 0x8007FEE0u, 0x8007FEB8u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 1, 2u, ra_dbody_race_8007FEB8_resume, ra_dres_897 },
+    { "MatchedRace8007FEF0@8007FF30", 0x8007FF30u, 0x8007FEF0u, { 0x16400004u, 0xAE020020u }, 0x0u, 0, 2u, ra_dbody_race_8007FEF0_resume, ra_dres_898 },
+    { "MatchedRace8007FEF0@8007FF44", 0x8007FF44u, 0x8007FEF0u, { 0x8F82226Cu, 0x26310001u }, 0x0u, 1, 2u, ra_dbody_race_8007FEF0_resume, ra_dres_899 },
+    { "MatchedRace80080014@80080048", 0x80080048u, 0x80080014u, { 0x8E020024u, 0x00000000u }, 0x0u, 0, 3u, ra_dbody_race_80080014_resume, ra_dres_900 },
+    { "MatchedRace80080014@8008005C", 0x8008005Cu, 0x80080014u, { 0x8E040024u, 0x0C004A53u }, 0x0u, 1, 3u, ra_dbody_race_80080014_resume, ra_dres_901 },
+    { "MatchedRace80080014@80080068", 0x80080068u, 0x80080014u, { 0x8F82226Cu, 0x00000000u }, 0x0u, 2, 3u, ra_dbody_race_80080014_resume, ra_dres_902 },
+    { "MatchedRace80080094@800800FC", 0x800800FCu, 0x80080094u, { 0x08020046u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80080094_resume, ra_dres_903 },
+    { "MatchedRace80080378@8008042C", 0x8008042Cu, 0x80080378u, { 0x08020124u, 0x00000000u }, 0x0u, 0, 2u, ra_dbody_race_80080378_resume, ra_dres_904 },
+    { "MatchedRace80080378@80080490", 0x80080490u, 0x80080378u, { 0x8EC20000u, 0x26940001u }, 0x0u, 1, 2u, ra_dbody_race_80080378_resume, ra_dres_905 },
+    { "MatchedRace800804D4@80080568", 0x80080568u, 0x800804D4u, { 0x8E620000u, 0x26520001u }, 0x0u, 0, 1u, ra_dbody_race_800804D4_resume, ra_dres_906 },
+    { "MatchedRace80080C4C@80080C68", 0x80080C68u, 0x80080C4Cu, { 0x8F82227Cu, 0x00000000u }, 0x0u, 0, 9u, ra_dbody_race_80080C4C_resume, ra_dres_907 },
+    { "MatchedRace80080C4C@80080C9C", 0x80080C9Cu, 0x80080C4Cu, { 0x8C450004u, 0x8F862344u }, 0x0u, 1, 9u, ra_dbody_race_80080C4C_resume, ra_dres_908 },
+    { "MatchedRace80080C4C@80080CAC", 0x80080CACu, 0x80080C4Cu, { 0x8F82227Cu, 0x26100001u }, 0x0u, 2, 9u, ra_dbody_race_80080C4C_resume, ra_dres_909 },
+    { "MatchedRace80080C4C@80080CF0", 0x80080CF0u, 0x80080C4Cu, { 0x8F82230Cu, 0x00000000u }, 0x0u, 3, 9u, ra_dbody_race_80080C4C_resume, ra_dres_910 },
+    { "MatchedRace80080C4C@80080D20", 0x80080D20u, 0x80080C4Cu, { 0x8F842344u, 0x0C004A53u }, 0x0u, 4, 9u, ra_dbody_race_80080C4C_resume, ra_dres_911 },
+    { "MatchedRace80080C4C@80080D2C", 0x80080D2Cu, 0x80080C4Cu, { 0x8F842308u, 0x0C004A53u }, 0x0u, 5, 9u, ra_dbody_race_80080C4C_resume, ra_dres_912 },
+    { "MatchedRace80080C4C@80080D38", 0x80080D38u, 0x80080C4Cu, { 0x00002021u, 0x00002821u }, 0x0u, 6, 9u, ra_dbody_race_80080C4C_resume, ra_dres_913 },
+    { "MatchedRace80080C4C@80080D4C", 0x80080D4Cu, 0x80080C4Cu, { 0x34040800u, 0x34050800u }, 0x0u, 7, 9u, ra_dbody_race_80080C4C_resume, ra_dres_914 },
+    { "MatchedRace80080C4C@80080D5C", 0x80080D5Cu, 0x80080C4Cu, { 0x8FBF002Cu, 0x8FB20028u }, 0x0u, 8, 9u, ra_dbody_race_80080C4C_resume, ra_dres_915 },
+    { "MatchedRace80080D78@80080DCC", 0x80080DCCu, 0x80080D78u, { 0x2404FFFFu, 0x3C038006u }, 0x0u, 0, 2u, ra_dbody_race_80080D78_resume, ra_dres_916 },
+    { "MatchedRace80080D78@80080E50", 0x80080E50u, 0x80080D78u, { 0x26310014u, 0x26520001u }, 0x0u, 1, 2u, ra_dbody_race_80080D78_resume, ra_dres_917 },
+    { "MatchedRace8008224C@800822E4", 0x800822E4u, 0x8008224Cu, { 0x92020024u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_8008224C_resume, ra_dres_918 },
+    { "MatchedRace80082328@80082354", 0x80082354u, 0x80082328u, { 0x304200FFu, 0x10400013u }, 0x0u, 0, 3u, ra_dbody_race_80082328_resume, ra_dres_919 },
+    { "MatchedRace80082328@80082368", 0x80082368u, 0x80082328u, { 0x1040000Fu, 0x02002021u }, 0x0u, 1, 3u, ra_dbody_race_80082328_resume, ra_dres_920 },
+    { "MatchedRace80082328@800823A0", 0x800823A0u, 0x80082328u, { 0x080208EBu, 0x34020001u }, 0x0u, 2, 3u, ra_dbody_race_80082328_resume, ra_dres_921 },
+    { "MatchedRace800823C4@800824A4", 0x800824A4u, 0x800823C4u, { 0x8FBF0018u, 0x27BD0020u }, 0x14u, 0, 1u, ra_dbody_race_800823C4_resume, ra_dres_922 },
+    { "MatchedRace80082858@80082874", 0x80082874u, 0x80082858u, { 0x8F840AC0u, 0x02002821u }, 0x0u, 0, 2u, ra_dbody_race_80082858_resume, ra_dres_923 },
+    { "MatchedRace80082858@80082884", 0x80082884u, 0x80082858u, { 0x8FBF0014u, 0x8FB00010u }, 0x0u, 1, 2u, ra_dbody_race_80082858_resume, ra_dres_924 },
+    { "MatchedRace8008356C@80083580", 0x80083580u, 0x8008356Cu, { 0x00408021u, 0x1200000Eu }, 0x0u, 0, 3u, ra_dbody_race_8008356C_resume, ra_dres_925 },
+    { "MatchedRace8008356C@800835AC", 0x800835ACu, 0x8008356Cu, { 0x0C009C7Au, 0x02002021u }, 0x0u, 1, 3u, ra_dbody_race_8008356C_resume, ra_dres_926 },
+    { "MatchedRace8008356C@800835B4", 0x800835B4u, 0x8008356Cu, { 0x00408021u, 0x1600FFF4u }, 0x0u, 2, 3u, ra_dbody_race_8008356C_resume, ra_dres_927 },
+    { "MatchedRace80083758@80083788", 0x80083788u, 0x80083758u, { 0xAF822358u, 0x0C020DFDu }, 0x0u, 0, 2u, ra_dbody_race_80083758_resume, ra_dres_928 },
+    { "MatchedRace80083758@80083794", 0x80083794u, 0x80083758u, { 0x00003021u, 0x3C088006u }, 0x0u, 1, 2u, ra_dbody_race_80083758_resume, ra_dres_929 },
+    { "MatchedRace800837F4@8008382C", 0x8008382Cu, 0x800837F4u, { 0x0212102Au, 0x1440FFF9u }, 0x0u, 0, 1u, ra_dbody_race_800837F4_resume, ra_dres_930 },
+    { "MatchedRace80083854@80083868", 0x80083868u, 0x80083854u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80083854_resume, ra_dres_931 },
+    { "MatchedRace800843D8@800843F4", 0x800843F4u, 0x800843D8u, { 0x00408821u, 0x12200024u }, 0x0u, 0, 5u, ra_dbody_race_800843D8_resume, ra_dres_932 },
+    { "MatchedRace800843D8@80084408", 0x80084408u, 0x800843D8u, { 0x00408021u, 0x12000018u }, 0x0u, 1, 5u, ra_dbody_race_800843D8_resume, ra_dres_933 },
+    { "MatchedRace800843D8@80084454", 0x80084454u, 0x800843D8u, { 0x12000006u, 0x00000000u }, 0x0u, 2, 5u, ra_dbody_race_800843D8_resume, ra_dres_934 },
+    { "MatchedRace800843D8@80084464", 0x80084464u, 0x800843D8u, { 0x00408021u, 0x1600FFEAu }, 0x0u, 3, 5u, ra_dbody_race_800843D8_resume, ra_dres_935 },
+    { "MatchedRace800843D8@80084480", 0x80084480u, 0x800843D8u, { 0x00408821u, 0x1620FFDEu }, 0x0u, 4, 5u, ra_dbody_race_800843D8_resume, ra_dres_936 },
+    { "MatchedRace80084578@800845E4", 0x800845E4u, 0x80084578u, { 0x8E020000u, 0x3C03FFEFu }, 0x0u, 0, 1u, ra_dbody_race_80084578_resume, ra_dres_937 },
+    { "MatchedRace8008460C@80084648", 0x80084648u, 0x8008460Cu, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_8008460C_resume, ra_dres_938 },
+    { "MatchedRace80084658@8008467C", 0x8008467Cu, 0x80084658u, { 0x8FBF0010u, 0x27BD0018u }, 0x0u, 0, 1u, ra_dbody_race_80084658_resume, ra_dres_939 },
+    { "MatchedRace8008468C@800846A4", 0x800846A4u, 0x8008468Cu, { 0x8F840AC0u, 0x0C009C19u }, 0x0u, 0, 6u, ra_dbody_race_8008468C_resume, ra_dres_940 },
+    { "MatchedRace8008468C@800846B0", 0x800846B0u, 0x8008468Cu, { 0x8F840AC4u, 0x0C009C19u }, 0x0u, 1, 6u, ra_dbody_race_8008468C_resume, ra_dres_941 },
+    { "MatchedRace8008468C@800846BC", 0x800846BCu, 0x8008468Cu, { 0x8F840AC8u, 0x3C118006u }, 0x0u, 2, 6u, ra_dbody_race_8008468C_resume, ra_dres_942 },
+    { "MatchedRace8008468C@800846D0", 0x800846D0u, 0x8008468Cu, { 0x8F840AC0u, 0x02202821u }, 0x0u, 3, 6u, ra_dbody_race_8008468C_resume, ra_dres_943 },
+    { "MatchedRace8008468C@800846E8", 0x800846E8u, 0x8008468Cu, { 0x2A020020u, 0x1440FFF8u }, 0x0u, 4, 6u, ra_dbody_race_8008468C_resume, ra_dres_944 },
+    { "MatchedRace8008468C@80084718", 0x80084718u, 0x8008468Cu, { 0x2A020028u, 0x1440FFF8u }, 0x0u, 5, 6u, ra_dbody_race_8008468C_resume, ra_dres_945 },
+    { "MatchedRace80084854@80084888", 0x80084888u, 0x80084854u, { 0x8E020000u, 0x8E230014u }, 0x0u, 0, 1u, ra_dbody_race_80084854_resume, ra_dres_946 },
+    { "MatchedRace80084D0C@80084D34", 0x80084D34u, 0x80084D0Cu, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80084D0C_resume, ra_dres_947 },
+    { "MatchedRace80084F30@80084F40", 0x80084F40u, 0x80084F30u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80084F30_resume, ra_dres_948 },
+    { "MatchedRace80084F50@80084F68", 0x80084F68u, 0x80084F50u, { 0x82020030u, 0x00000000u }, 0x0u, 0, 1u, ra_dbody_race_80084F50_resume, ra_dres_949 },
+    { "MatchedRace80084FD4@80084FE4", 0x80084FE4u, 0x80084FD4u, { 0x8FBF0010u, 0x304200FFu }, 0x0u, 0, 1u, ra_dbody_race_80084FD4_resume, ra_dres_950 },
 #endif
 };
 #ifdef RA_DECOMP_MATCHED
-const unsigned g_ra_dresume_count = 950u;
+const unsigned g_ra_dresume_count = 951u;
 #else
 const unsigned g_ra_dresume_count = 308u;
 #endif

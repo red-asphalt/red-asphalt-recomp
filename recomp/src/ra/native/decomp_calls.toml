@@ -1650,8 +1650,8 @@ accepted = "0E0855296DF7783C"
 # modeled bodies); reached in the coverage runs, not replaced by a port;
 # credits from the checks. Those with resume points or C call tags are
 # transformed at build time from the translation. Accepted (RA80) but 11
-# that stay opt-in: menus 0x8006BF48 (its callee stays switched out past the
-# checker's limit) and ten whose calls no route reaches, so no resume was
+# that stay opt-in: menus 0x8006BF48 (it plays a movie: checked since RA84,
+# not accepted yet) and ten whose calls no route reaches, so no resume was
 # seen (rule 4): main 0x80025FB4, 0x8002609C, 0x80026130, 0x80026170,
 # 0x800261F0, 0x8002635C, 0x800264CC, 0x80027064, race 0x8007F86C,
 # 0x80080378.
@@ -1660,8 +1660,11 @@ accepted = "0E0855296DF7783C"
 # Not here: main 0x80018828 (void; its $v0 at the return is D_80054818 as
 # loaded before the function may clear it, which the thunk cannot replay
 # after the store; the check found it).
-# Not here: main 0x80024D3C and menus 0x8006BF6C (one-line wrappers whose
-# callee stays switched out past the checker's limit: no check completes).
+# Menus 0x8006BF6C came with RA84 (as 0x8006BF48 it plays a movie, so its
+# callee stays switched out past the checker's default limit: check both
+# with RA_NATIVE_CHECK_WAIT=0).
+# Not here: main 0x80024D3C (the boot code's start of the thread scheduler:
+# called once, it never returns, so no check can complete).
 # Not here: menus 0x80060E40 and 0x80071A80 (wait loops: one call makes more
 # calls than a check can record, and a native wait gains nothing).
 # Not here: main 0x8001FA80, 0x80023E54, 0x800247FC and 0x80024CDC (once
@@ -2502,6 +2505,11 @@ accepted = "3C0CA884FD693C3E"
 [[matched]]
 file = "menus/menus_8006BF48.c"
 name = "MatchedMenus8006BF48"
+credit = 11
+
+[[matched]]
+file = "menus/menus_8006BF6C.c"
+name = "MatchedMenus8006BF6C"
 credit = 11
 
 [[matched]]
