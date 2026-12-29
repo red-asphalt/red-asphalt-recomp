@@ -3209,7 +3209,7 @@ accepted = "BED10BAA7E9D9273"
 # (decomp/src_nonmatching/, `plain`: progress.py counts them as port bodies).
 # c_port.py translates them as the matched C, though their text is only
 # defined C with the original's effects. Reached in the coverage runs;
-# checked on every call, credits from those checks; opt-in.
+# checked on every call, credits from those checks; accepted 2026-12-29.
 # Not here: race 0x800860F4 (it passes a local record to its callee) and
 # those no route reaches: main 0x800132C8, 0x80014FE4, 0x8001507C,
 # 0x80020C2C, 0x800218F0.
@@ -3219,33 +3219,39 @@ file = "main/main_80012640.c"
 name = "PlainMain80012640"
 plain = true
 credit = 40
+accepted = "0866AC9D74364BEE"
 
 [[matched]]
 file = "main/main_80014184.c"
 name = "PlainMain80014184"
 plain = true
 credit = 33
+accepted = "CA9ED82C98BB1051"
 
 [[matched]]
 file = "main/main_80014E80.c"
 name = "PlainMain80014E80"
 plain = true
 credit = 59
+accepted = "C65AAD948F8A4B67"
 
 [[matched]]
 file = "main/main_8001AB24.c"
 name = "PlainMain8001AB24"
 plain = true
 credit = 59
+accepted = "F94D735ED2BC500E"
 
 [[matched]]
 file = "race/race_8005F1E4.c"
 name = "PlainRace8005F1E4"
 plain = true
 credit = 84
+accepted = "9EDFB2C0EFAD49FB"
 
 [[matched]]
 file = "race/race_8006A2A8.c"
 name = "PlainRace8006A2A8"
 plain = true
 credit = 39
+accepted = "06B69447F6D0EB11"

@@ -3718,7 +3718,7 @@ quit, as in the checks.
 
 ## RA85 - Plain C port bodies (RA82 follow-up)
 
-Status: Review (2026-12-29).
+Status: Done (2026-12-29). User accepted.
 
 Of the decomp's port bodies 19 had no port here; the coverage routes reach
 ten of them. `thunk_gen.py` refused seven of the ten because they are plain
@@ -3768,10 +3768,19 @@ call (1,591 in all) and all came back.
 
 ### Open
 
-- Proposed for acceptance: the six.
 - Menus `0x8006BF48` is on by default since RA84, so a check run of all
   ports at the default wait limit abandons its check once for each run;
   in RA83 and RA84 the abandoned one was main `0x80025D00`.
+
+### Accepted (2026-12-29)
+
+All six pinned with `thunk_gen.py accept`. On by default in Modernized:
+501 decomp bodies, 510 ports with the nine hand-written ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| 15 routes | DEMO0..2 in their recorded digests; all finished; 1,012,544,206 calls, 225,211 of them of the six; 681,872 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 329,656,709 forced resumes, all came back, and 680,563 real ones |
 
 ## RA14 - Impure port validation
 
