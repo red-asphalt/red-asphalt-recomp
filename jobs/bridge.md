@@ -3659,7 +3659,7 @@ the route passed with the same setting afterwards.
 
 ## RA84 - Checks across long waits (RA80 follow-up)
 
-Status: Review (2026-12-29).
+Status: Done (2026-12-29). User accepted.
 
 RA80 left three one-line wrappers unchecked: their callee stays switched
 out past the checker's 256 scheduler escapes.
@@ -3699,8 +3699,22 @@ rows).
 
 ### Open
 
-- Proposed for acceptance: both. Then of RA80's bodies only the ten whose
-  calls no route reaches stay opt-in.
+- Of RA80's bodies only the ten whose calls no route reaches stay opt-in.
+
+### Accepted (2026-12-29)
+
+Both pinned with `thunk_gen.py accept`. On by default in Modernized: 495
+decomp bodies, 504 ports with the nine hand-written ones. (RA80 and RA82
+give 487 and 495 decomp bodies; counted this way they were 485 and 493.
+Their port totals, 494 and 502, are right.)
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| 15 routes | DEMO0..2 in their recorded digests; all finished; 1,010,630,990 calls, 36 of them of the two; 684,623 real resumes, 34 in the two; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 328,820,252 forced resumes, all came back, and 679,115 real ones, 34 in the two |
+
+The other two calls, of `0x8006BF48`, were still waiting when their route
+quit, as in the checks.
 
 ## RA14 - Impure port validation
 
