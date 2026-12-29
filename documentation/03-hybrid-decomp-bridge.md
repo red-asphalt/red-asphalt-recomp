@@ -603,15 +603,34 @@ flowchart LR
 
 Refused: calls through a pointer or to variadic functions, floating
 point, inline assembly, string literals, bitfields, struct values (copies,
-by-value parameters), local arrays or structs, static locals, the address
-of a local, function pointers as values, 64-bit integers and a global with
-no known address (`c_port.py report` lists every file with its reason). `decomp_calls.toml`
+by-value parameters), local structs, local arrays (but see RA85), static
+locals, the address of a local, function pointers as values, 64-bit
+integers and a global with no known address (`c_port.py report` lists every file with its reason). `decomp_calls.toml`
 lists such bodies as `[[matched]]` (`file` under `decomp/src/`); their pin
 is the hash of the translation, so a change of the source or of the tool
 leaves an accepted one opt-in. CMake runs `c_port.py` at configure time
 (it needs pycparser: `pip install pycparser`); if any translation fails,
 only these bodies are left out (`RA_DECOMP_MATCHED` guards their thunks and
 `ports.def` lines). `RA_NATIVE=Matched*` names them all.
+
+Plain C port bodies (RA85). Some of the decomp's NON_MATCHING bodies
+(`decomp/src_nonmatching/`) are plain C, not written on `psx_mem.h`, so
+`thunk_gen.py` refuses them as they are. `c_port.py` translates them as it
+does matched C, with `NON_MATCHING` defined; they are `[[matched]]` entries
+marked `plain = true` (`progress.py` counts them as port bodies), named
+`Plain*`. Two forms were added for them:
+
+- `__builtin_memcpy` between a guest address and a local is one `psx_r*` /
+  `psx_w*` for each element, of the local's type. All reads come before
+  the local changes; the writes go in address order.
+- A local array of up to 16 scalars that is used only that way or with
+  constant subscripts becomes one host variable for each element.
+
+Matched C has the original's bytes behind it; a plain body has only the
+decomp's statement that it does the same, so its evidence here is the
+in-game checks. A file is looked for under `decomp/src/` first: when the
+decomp matches such a function its text moves there, the translation
+changes, and the pin leaves the port opt-in until it is checked again.
 
 ## 4. The decomp as test oracle
 

@@ -16,9 +16,12 @@ class Progress(unittest.TestCase):
         toml = ('[[body]]\nfile = "models/main_8001476C.c"\nname = "A"\naccepted = "AB"\n'
                 '[[body]]\nfile = "main/main_8001476C.c"\nname = "B"\naccepted = "CD"\n'
                 '[[body]]\nfile = "race/race_8007E610.c"\nname = "C"\n'
-                '[[leaf]]\nfile = "models/main_800288F0.c"\nname = "D"\naccepted = "EF"\n')
+                '[[leaf]]\nfile = "models/main_800288F0.c"\nname = "D"\naccepted = "EF"\n'
+                # RA85: a plain C port body counts, the decomp's matched C does not
+                '[[matched]]\nfile = "main/main_80014184.c"\nname = "E"\nplain = true\naccepted = "01"\n'
+                '[[matched]]\nfile = "main/main_80011FD8.c"\nname = "F"\naccepted = "02"\n')
         # the same function in two folders counts once; unpinned bodies are wired, not accepted
-        self.assertEqual(pg.accepted_count(toml), (2, 3))
+        self.assertEqual(pg.accepted_count(toml), (3, 4))
 
     def test_native_by_address(self):
         ports = ('RA_PORT(a, 0x8001476Cu, "main", "Hand", "decomp/src/main/x.c", 0u, RA_PORT_PURE, 0x0u,\n'

@@ -1299,7 +1299,8 @@ def load_config():
 
 
 def load_matched():
-    """RA79: matched decomp C wired through c_port.py (file under decomp/src/)."""
+    """RA79: matched decomp C wired through c_port.py (file under decomp/src/;
+    RA85: or a plain C port body under decomp/src_nonmatching/)."""
     cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
     out = []
     for e in cfg.get("matched", []):
@@ -1319,7 +1320,7 @@ def entry_path(e) -> Path:
     if not e.get("matched"):
         return DECOMP / "src_nonmatching" / e["file"]
     import c_port
-    src = DECOMP / "src" / e["file"]
+    src = c_port.source(e["file"])
     out = MATCHED_DIR / Path(e["file"]).name
     text, why = c_port.translate(src) if src.exists() else (None, "not in the checkout")
     if text is None:
@@ -1331,7 +1332,10 @@ def entry_path(e) -> Path:
 
 
 def rel_source(e) -> str:
-    return f"decomp/src/{e['file']}" if e.get("matched") else f"decomp/src_nonmatching/{e['file']}"
+    if e.get("matched"):
+        import c_port
+        return "decomp/" + c_port.source(e["file"]).relative_to(DECOMP).as_posix()
+    return f"decomp/src_nonmatching/{e['file']}"
 
 
 def load_leaves():

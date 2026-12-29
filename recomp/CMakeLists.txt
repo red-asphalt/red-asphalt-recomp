@@ -179,6 +179,9 @@ if(RA_DECOMP_BODIES)
             endif()
             get_filename_component(_ra_m_name "${_ra_m}" NAME)
             set(_ra_m_src "${RA_DECOMP_ROOT}/decomp/src/${_ra_m}")
+            if(NOT EXISTS "${_ra_m_src}")     # RA85: a plain C port body
+                set(_ra_m_src "${RA_DECOMP_ROOT}/decomp/src_nonmatching/${_ra_m}")
+            endif()
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ra_m_src}")
             execute_process(
                 COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}" "RA_CPP=${CMAKE_C_COMPILER}"

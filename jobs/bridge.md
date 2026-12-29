@@ -3716,6 +3716,63 @@ Their port totals, 494 and 502, are right.)
 The other two calls, of `0x8006BF48`, were still waiting when their route
 quit, as in the checks.
 
+## RA85 - Plain C port bodies (RA82 follow-up)
+
+Status: Review (2026-12-29).
+
+Of the decomp's port bodies 19 had no port here; the coverage routes reach
+ten of them. `thunk_gen.py` refused seven of the ten because they are plain
+C, not written on `psx_mem.h`.
+
+### Change
+
+- `c_port.py` (RA79, matched C) also takes a plain C body of
+  `decomp/src_nonmatching/`: `NON_MATCHING` defined, `__builtin_memcpy`
+  between a guest address and a local, small local arrays with constant
+  subscripts ([bridge document](../documentation/03-hybrid-decomp-bridge.md)).
+  The translations of the 389 matched bodies are unchanged (no pin moved).
+- `decomp_calls.toml`: six `[[matched]]` entries marked `plain`, opt-in.
+  509 bodies are wired, 957 resume sites. `progress.py` counts them with
+  the port bodies.
+
+| Function | What it does | Credit |
+| --- | --- | --- |
+| main `0x80012640` | sets up the heap, once at start-up | 40 |
+| main `0x80014184` | ground distance of two positions, with a limit | 33 |
+| main `0x80014E80` | is a point inside a widened box and ellipse | 59 |
+| main `0x8001AB24` | puts a coordinate node between a node and its parent | 59 |
+| race `0x8005F1E4` | palette and texture page words of a sprite | 84 |
+| race `0x8006A2A8` (`Race_CarNodeMatrix`) | rotation and position of a car part | 39 |
+
+Not wired: race `0x800860F4` (it passes a local record to its callee) and
+the plain bodies no route reaches (main `0x800132C8`, `0x80014FE4`,
+`0x8001507C`, `0x80020C2C`, `0x800218F0`). Reached, and refused for other
+reasons: main `0x800271FC` ($v0 at the return), main `0x80043CA4` (a call
+the C does not have) and race `0x800841C4` (an indirect call).
+
+### Checks
+
+"15 routes" as in RA81.
+
+| Run | Result |
+| --- | --- |
+| the six, every call checked, 15 routes (before the credits were set) | DEMO0..2 in their digests; 211,450 calls, all matched, 0 abandoned |
+| fault 1 (DEMO0, race, menus) | caught all 71,594 calls; each of the six at least 3 times |
+| final build: the six, every call checked (DEMO0, race) | 59,624 calls, all matched |
+| final build: all 510 ports, every call checked (DEMO0, race) | 244,255 calls, all matched; 2 checks abandoned (menus `0x8006BF48`, below) |
+| defaults and the six, 15 routes | digests kept; 1,019,909,622 calls; 681,479 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 330,346,052 forced resumes, all came back, and 682,631 real ones |
+
+Rule 4: all six call sites of the three that call were forced on every
+call (1,591 in all) and all came back.
+
+### Open
+
+- Proposed for acceptance: the six.
+- Menus `0x8006BF48` is on by default since RA84, so a check run of all
+  ports at the default wait limit abandons its check once for each run;
+  in RA83 and RA84 the abandoned one was main `0x80025D00`.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

@@ -3203,3 +3203,49 @@ accepted = "91CAEE60563FA3CB"
 file = "models/main_80039FE0.c"
 name = "DecompMatScale"
 accepted = "BED10BAA7E9D9273"
+
+# ---- RA85: plain C port bodies (c_port.py) ------------------------------------
+# NON_MATCHING bodies the decomp wrote in plain C, not on its modeled memory
+# (decomp/src_nonmatching/, `plain`: progress.py counts them as port bodies).
+# c_port.py translates them as the matched C, though their text is only
+# defined C with the original's effects. Reached in the coverage runs;
+# checked on every call, credits from those checks; opt-in.
+# Not here: race 0x800860F4 (it passes a local record to its callee) and
+# those no route reaches: main 0x800132C8, 0x80014FE4, 0x8001507C,
+# 0x80020C2C, 0x800218F0.
+
+[[matched]]
+file = "main/main_80012640.c"
+name = "PlainMain80012640"
+plain = true
+credit = 40
+
+[[matched]]
+file = "main/main_80014184.c"
+name = "PlainMain80014184"
+plain = true
+credit = 33
+
+[[matched]]
+file = "main/main_80014E80.c"
+name = "PlainMain80014E80"
+plain = true
+credit = 59
+
+[[matched]]
+file = "main/main_8001AB24.c"
+name = "PlainMain8001AB24"
+plain = true
+credit = 59
+
+[[matched]]
+file = "race/race_8005F1E4.c"
+name = "PlainRace8005F1E4"
+plain = true
+credit = 84
+
+[[matched]]
+file = "race/race_8006A2A8.c"
+name = "PlainRace8006A2A8"
+plain = true
+credit = 39

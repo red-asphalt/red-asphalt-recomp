@@ -86,7 +86,8 @@ def body_key(file: str):
 def accepted_count(toml_text: str) -> tuple[int, int]:
     """(accepted, wired) bodies of decomp_calls.toml, by function."""
     t = tomllib.loads(toml_text)
-    ents = list(t.get("body", [])) + list(t.get("leaf", []))
+    # RA85: a port body in plain C is a matched entry (c_port.py) marked `plain`
+    ents = list(t.get("body", [])) + list(t.get("leaf", [])) + [e for e in t.get("matched", []) if e.get("plain")]
     acc = {body_key(e["file"]) for e in ents if e.get("accepted")}
     return len(acc - {None}), len({body_key(e["file"]) for e in ents} - {None})
 

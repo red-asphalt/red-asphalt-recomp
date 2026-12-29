@@ -45,9 +45,9 @@ psx_u32 psx_remu_u32(psx_u32 s, psx_u32 n, psx_u32 d) { (void)s; if (!d) _Exit(4
 """
 
 
-def translate(src, name="race_80010000.c"):
-    d = Path(tempfile.mkdtemp())
-    (d / "race").mkdir()
+def translate(src, name="race_80010000.c", tree="src"):
+    d = Path(tempfile.mkdtemp()) / tree
+    (d / "race").mkdir(parents=True)
     p = d / "race" / name
     p.write_text(src, encoding="utf-8")
     return c_port.translate(p)
@@ -100,7 +100,13 @@ int func_80010000(int a, int b, unsigned u) { return a / b + a / 4 + (a << b) + 
             "a call in a conditional operator and a guest access around it":
                 "extern int D_80012000; int func_80020000(void);"
                 " int func_80010000(int a) { return D_80012000 + (a && func_80020000()); }",
-            "local array": "int func_80010000(void) { int a[2]; a[0] = 1; return a[0]; }",
+            "local array or record": "int func_80010000(void) { struct { int a; } s; s.a = 1; return s.a; }",
+            "local array with a variable subscript": "int func_80010000(int i) { int a[2]; a[i] = 1; return a[0]; }",
+            "local array subscript out of range": "int func_80010000(void) { int a[2]; a[2] = 1; return 0; }",
+            "local array": "int func_80020000(int *); int func_80010000(void) { int a[2]; return func_80020000(a); }",
+            "memcpy not between": "void func_80010000(char *a, char *b) { __builtin_memcpy(a, b, 4); }",
+            "memcpy of 2 bytes": "int func_80010000(char *a) { int x; __builtin_memcpy(&x, a, 2); return x; }",
+            "memcpy of 8 bytes": "int func_80010000(char *a) { int x; __builtin_memcpy(&x, a, 8); return x; }",
             "address of a local": "int func_80010000(void) { int x = 1; int *p = &x; return *p; }",
             "floating point": "float func_80010000(float f) { return f; }",
             "string literal": "char *func_80010000(void) { return \"x\"; }",
@@ -116,8 +122,8 @@ int func_80010000(int a, int b, unsigned u) { return a / b + a / 4 + (a << b) + 
 class Run(unittest.TestCase):
     """Compiled with a guest memory and run (needs a C compiler)."""
 
-    def run_c(self, body_src, driver):
-        text, why = translate(body_src)
+    def run_c(self, body_src, driver, tree="src"):
+        text, why = translate(body_src, tree=tree)
         self.assertIsNone(why)
         cc = c_port.compiler()
         d = Path(tempfile.mkdtemp())
@@ -233,6 +239,76 @@ int main(void) {
         # x = (5 + 2) + 20 = 27; the store goes where the second call left
         # the pointer (0x80012108); D_80012000 = 8, not > 100: no third call
         self.assertEqual(out.stdout.split(), ["27", "2", "8", "10"])
+
+    PLAIN = """
+#ifdef NON_MATCHING
+void func_80020000(int k);
+int func_80010000(void *p, void *q, int n)
+{
+    char *c = p;
+    char *link;
+    short h;
+    int v[3], zero = 0;
+    long t[2];
+    __builtin_memcpy(&link, c + 4, 4);
+    __builtin_memcpy(&h, c + 2, sizeof h);
+    __builtin_memcpy(v, p, 12);
+    __builtin_memcpy(c + 4, v, sizeof v);
+    func_80020000(v[2]);
+    __builtin_memcpy(t, q, sizeof t);
+    v[1] += t[1];
+    if (n) {
+        int v[2];
+        v[0] = 9;
+        __builtin_memcpy(link, &zero, 4);
+        n = v[0];
+    }
+    return h + v[1] + n;
+}
+#endif
+"""
+
+    def test_plain_c_body(self):
+        # RA85: memcpy between guest memory and locals; the overlapping copy
+        # p -> v -> p + 4 reads all three words first; NON_MATCHING is
+        # defined only for a file of src_nonmatching/
+        self.assertEqual(translate(self.PLAIN)[0], None)
+        drv = r"""
+void func_80020000(int k) { printf("call %d\n", k); psx_w32(0, 0x80010204u, 1000); }
+psx_u32 func_80010000(psx_u32, psx_u32, psx_u32);
+int main(void) {
+    psx_w32(0, 0x80010100u, 0xFFFE0005u); psx_w32(0, 0x80010104u, 0x80010300u); psx_w32(0, 0x80010108u, 7);
+    psx_w32(0, 0x80010204u, 1); psx_w32(0, 0x80010300u, 77);
+    unsigned r = func_80010000(0x80010100u, 0x80010200u, 1);
+    printf("%u %08X %08X %u %u\n", r - 0x80010300u, psx_r32(0, 0x80010104u), psx_r32(0, 0x80010108u),
+           psx_r32(0, 0x8001010Cu), psx_r32(0, 0x80010300u));
+    return 0;
+}
+"""
+        out = self.run_c(self.PLAIN, drv, tree="src_nonmatching")
+        # h = -2, v[1] = the link + 1000 (read after the call), n = 9
+        self.assertEqual(out.stdout.split("\n")[:2], ["call 7", "1007 FFFE0005 80010300 7 0"])
+
+    def test_plain_c_link_walk(self):
+        # the local read is the one the address comes from: read, then set
+        src = ("int func_80010000(char *p) { __builtin_memcpy(&p, p + 4, 4);"
+               " __builtin_memcpy(&p, p + 4, 4); return p[0]; }")
+        drv = r"""
+psx_u32 func_80010000(psx_u32);
+int main(void) { psx_w32(0, 0x80010104u, 0x80010200u); psx_w32(0, 0x80010204u, 0x80010300u);
+    psx_w8(0, 0x80010300u, 42); printf("%d\n", (int)func_80010000(0x80010100u)); return 0; }
+"""
+        self.assertEqual(self.run_c(src, drv, tree="src_nonmatching").stdout.split(), ["42"])
+
+    def test_plain_c_body_without_calls(self):
+        # the locals stay where they are declared
+        src = "int func_80010000(int *p) { int a[2]; __builtin_memcpy(a, p, 8); return a[0] - a[1]; }"
+        drv = r"""
+psx_u32 func_80010000(psx_u32);
+int main(void) { psx_w32(0, 0x80010100u, 5); psx_w32(0, 0x80010104u, 9);
+    printf("%d\n", (int)func_80010000(0x80010100u)); return 0; }
+"""
+        self.assertEqual(self.run_c(src, drv, tree="src_nonmatching").stdout.split(), ["-4"])
 
 
 if __name__ == "__main__":

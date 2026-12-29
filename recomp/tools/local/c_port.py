@@ -40,11 +40,21 @@ the callee wrote, as in the original. && || ?: and the comma keep their
 order; such an operator whose operands call may have no guest access
 around it in the same expression (the order would be the host compiler's).
 
+Plain C port bodies (RA85). A NON_MATCHING body the decomp wrote in plain C
+(decomp/src_nonmatching/, no psx_mem.h) is translated the same way, with
+NON_MATCHING defined; its text is only defined C with the original's
+effects, not the original's bytes, so the in-game checks weigh more. Such
+bodies move words with __builtin_memcpy between a guest address and a local:
+that is one psx_r* / psx_w* of each element's width (all reads before the
+local changes, each write in address order), as the original's lw / lh / sw
+/ sh. A local array of scalars that is used only that way or with constant
+subscripts becomes one host variable for each element.
+
 Refused: calls through a pointer and to variadic functions, floating
 point, inline assembly, string literals, bitfields, struct or union values
-(copies, by-value parameters), local arrays or structs, static locals, the
-address of a local, function pointers as values, 64-bit integers, a
-global without a known address.
+(copies, by-value parameters), local structs and other local arrays, static
+locals, the address of a local (but for memcpy), function pointers as
+values, 64-bit integers, a global without a known address.
 
 Needs pycparser (pip install pycparser) and a C preprocessor (gcc, as the
 build's).
@@ -182,11 +192,24 @@ def compiler():
     return "gcc"
 
 
+def source(file) -> Path:
+    """The decomp source of unit/unit_addr.c: the matched C, else the
+    NON_MATCHING body (RA85; it moves to src/ when the decomp matches it)."""
+    p = DECOMP / "src" / file
+    q = DECOMP / "src_nonmatching" / file
+    return q if not p.exists() and q.exists() else p
+
+
+def nonmatching(path: Path) -> bool:
+    return path.parent.parent.name == "src_nonmatching"
+
+
 def preprocess(path: Path) -> str:
     cc = compiler()
     cmd = [cc, "-E", "-P", "-nostdinc", f"-I{DECOMP / 'include'}",
            f"-I{DECOMP / 'third_party' / 'psyq-4.0' / 'include'}",
-           "-D__attribute__(x)=", "-D__extension__=", str(path)]
+           "-D__attribute__(x)=", "-D__extension__="] + \
+        (["-DNON_MATCHING"] if nonmatching(path) else []) + [str(path)]
     env = dict(os.environ)
     d = os.path.dirname(os.path.abspath(cc)) if os.path.dirname(cc) else ""
     if d:                                    # MinGW's cc1 needs its own DLLs on PATH
@@ -361,6 +384,7 @@ def char_value(text):
 # ---- expressions -----------------------------------------------------------------------
 READ = {1: "psx_r8", 2: "psx_r16", 4: "psx_r32"}
 WRITE = {1: "psx_w8", 2: "psx_w16", 4: "psx_w32"}
+MEMCPY = "__builtin_memcpy"
 ACCESS = re.compile(r"\bpsx_[rw](?:8|16|32)\(")
 
 
@@ -422,7 +446,64 @@ class Fn:
         code, t, calls = self.region(lambda: self.rv(n))
         return code, t, calls
 
+    # -- RA85: __builtin_memcpy between a guest address and a local
+    def local_words(self, n):
+        """The host variables of a memcpy operand that is a local (&x, or an
+        array's name) with their type, or None for anything else."""
+        while isinstance(n, c_ast.Cast):
+            n = n.expr
+        amp = isinstance(n, c_ast.UnaryOp) and n.op == "&"
+        e = n.expr if amp else n
+        if not isinstance(e, c_ast.ID):
+            return None
+        t = self.lookup(e.name)
+        if t is None:
+            return None
+        h = self.hostname(e.name)
+        if t.kind == "arr":
+            return [f"{h}_{i}" for i in range(t.n)], t.to
+        return ([h], t) if amp else None
+
+    def memcpy(self, n):
+        args = n.args.exprs if n.args is not None else []
+        if len(args) != 3:
+            raise Refuse("memcpy: not three arguments")
+        size = self.size_const(args[2])
+        dst, src = self.local_words(args[0]), self.local_words(args[1])
+        if (dst is None) == (src is None):
+            raise Refuse("memcpy not between a guest address and a local")
+        names, t = dst or src
+        if size % t.size or not 0 < size <= t.size * len(names):
+            raise Refuse(f"memcpy of {size} bytes and a local of {t!r}")
+        names = names[:size // t.size]
+        code, pt = self.rv(args[1] if dst else args[0])
+        if not pt.is_ptr:
+            raise Refuse("memcpy with a non-pointer")
+        if dst and self.pre is not None and not re.search(rf"\b(?:{'|'.join(names)})\b", code):
+            # plain assignments (resume_xform.py then sees that the locals'
+            # old values are dead); the address does not depend on them
+            for i, h in enumerate(names):
+                self.pre.append(f"{h} = {self.load(f'({code} + {i * t.size}u)' if i else code, t)};")
+            return "((void)0)", VOID
+        x = self.t("m")
+        at = [x if i == 0 else f"({x} + {i * t.size}u)" for i in range(len(names))]
+        if dst:                              # every read before the local changes
+            vs = [self.t("v") for _ in names]
+            ops = [f"{host(t)} {v} = {self.load(a, t)};" for v, a in zip(vs, at)] + \
+                [f"{h} = {v};" for h, v in zip(names, vs)]
+        else:
+            ops = [f"{self.store(a, t, h)};" for h, a in zip(names, at)]
+        return f"({{ psx_u32 {x} = {self.conv(code, pt, pt)}; {' '.join(ops)} }})", VOID
+
+    def size_const(self, n):
+        if isinstance(n, c_ast.UnaryOp) and n.op == "sizeof":
+            e = n.expr
+            return (self.u.type_of(e) if isinstance(e, c_ast.Typename) else self.type_only(e)).size
+        return self.u.const(n)
+
     def call(self, n):
+        if isinstance(n.name, c_ast.ID) and n.name.name == MEMCPY:
+            return self.memcpy(n)
         if not isinstance(n.name, c_ast.ID) or self.lookup(n.name.name) is not None or \
                 n.name.name in self.u.globals:
             raise Refuse("call through a pointer")
@@ -511,10 +592,27 @@ class Fn:
                 h = f"{name}_{k}"
                 k += 1
             self.used.add(h)
-            self.decls.append((host(t), h))
+            self.decls += [(host(e), v) for v, e in self.elements(h, t)]
         self.scopes[-1][name] = t
         self.hnames[-1][name] = h
         return h
+
+    @staticmethod
+    def elements(h, t):
+        """The host variables of a local: itself, or one for each element
+        of an array (RA85)."""
+        return [(f"{h}_{i}", t.to) for i in range(t.n)] if t.kind == "arr" else [(h, t)]
+
+    def local_type(self, d):
+        t = self.u.type_of(d.type)
+        if t.is_scalar:
+            return t
+        # RA85: a small array of scalars, one host variable for each element
+        if t.kind == "arr" and t.to.is_scalar and 0 < t.n <= 16 and d.init is None:
+            used = {x.name for x in walk(self.fdef) if isinstance(x, (c_ast.ID, c_ast.Decl))}
+            if not used & {f"{d.name}_{i}" for i in range(t.n)}:
+                return t
+        raise Refuse("local array or record")
 
     def t(self, prefix="t"):
         self.tmp += 1
@@ -558,6 +656,14 @@ class Fn:
                 raise Refuse("dereference of a function or void pointer")
             return ("mem", code, t.to)
         if isinstance(n, c_ast.ArrayRef):
+            if isinstance(n.name, c_ast.ID) and (at := self.lookup(n.name.name)) is not None and at.kind == "arr":
+                try:                         # RA85: an element of a local array
+                    k = self.u.const(n.subscript)
+                except Refuse:
+                    raise Refuse("local array with a variable subscript") from None
+                if not 0 <= k < at.n:
+                    raise Refuse("local array subscript out of range")
+                return ("var", f"{self.hostname(n.name.name)}_{k}", at.to)
             b, bt = self.rv(n.name)
             i, it = self.rv(n.subscript)
             if it.is_ptr and bt.is_int:
@@ -727,6 +833,8 @@ class Fn:
     def type_only(self, e):
         """The type of an expression without translating it (sizeof)."""
         save = self.tmp
+        if isinstance(e, c_ast.ID) and self.lookup(e.name) is not None:
+            return self.lookup(e.name)       # RA85: a local array does not decay here
         try:
             return self.rv(e)[1] if not isinstance(e, (c_ast.ID, c_ast.ArrayRef, c_ast.StructRef)) or \
                 (isinstance(e, c_ast.ID) and self.lookup(e.name) is not None) else self.lv(e)[2]
@@ -929,9 +1037,7 @@ class Fn:
             raise Refuse("static or extern local")
         if isinstance(d.type, c_ast.FuncDecl):
             raise Refuse("local function declaration")
-        t = self.u.type_of(d.type)
-        if not t.is_scalar:
-            raise Refuse("local array or record")
+        t = self.local_type(d)
         h = self.declare(d.name, t)
         if isinstance(d.init, c_ast.InitList):
             raise Refuse("initializer list")
@@ -942,7 +1048,7 @@ class Fn:
             v, vt, pre = self.stmt_expr(d.init)
             return [p + x for x in pre] + [p + f"{h} = {self.conv(v, vt, t)};"]
         if d.init is None:
-            return [p + f"{host(t)} {d.name};"]
+            return [p + f"{host(e)} {v};" for v, e in self.elements(d.name, t)]
         v, vt = self.full(d.init)
         return [p + f"{host(t)} {d.name} = {self.conv(v, vt, t)};"]
 
@@ -968,7 +1074,8 @@ class Fn:
             self.hnames[0][pdecl.name] = pdecl.name
             self.used.add(pdecl.name)
             params.append(f"{host(pt)} {pdecl.name}")
-        self.flat = any(isinstance(x, c_ast.FuncCall) for x in walk(self.fdef.body))
+        self.flat = any(isinstance(x, c_ast.FuncCall) and not (isinstance(x.name, c_ast.ID) and x.name.name == MEMCPY)
+                        for x in walk(self.fdef.body))
         body = self.stmt(self.fdef.body, 0)
         if self.decls:
             body = body[:1] + [f"    {t} {n};" for t, n in self.decls] + body[1:]
@@ -1016,7 +1123,7 @@ def main(argv):
     if len(argv) >= 1 and argv[0] == "write" and len(argv) == 3:
         src = Path(argv[1])
         if not src.is_absolute():
-            src = DECOMP / "src" / src
+            src = source(src)
         text, why = translate(src)
         if text is None:
             print(f"c_port: {src.name}: {why}", file=sys.stderr)
@@ -1026,7 +1133,7 @@ def main(argv):
         out.write_text(text, encoding="utf-8", newline="\n")
         return 0
     if len(argv) >= 1 and argv[0] == "report":
-        files = [Path(f) if Path(f).is_absolute() else DECOMP / "src" / f for f in argv[1:]] or \
+        files = [Path(f) if Path(f).is_absolute() else source(f) for f in argv[1:]] or \
             sorted(p for u in UNITS for p in (DECOMP / "src" / u).glob(f"{u}_*.c"))
         n, why = 0, {}
         for f in files:
