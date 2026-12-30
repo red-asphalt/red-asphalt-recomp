@@ -3784,7 +3784,7 @@ All six pinned with `thunk_gen.py accept`. On by default in Modernized:
 
 ## RA86 - The refused port bodies (RA85 follow-up)
 
-Status: Review (2026-12-30).
+Status: Done (2026-12-30). User accepted.
 
 RA85 left four functions the coverage routes reach and `thunk_gen.py`
 refused, each for a reason of its own.
@@ -3842,7 +3842,6 @@ build left it opt-in, and the final build's runs above had 513 ports on, not
 
 ### Open
 
-- Proposed for acceptance: the four, and `DecompWheelSpinSteer` again.
 - The routes reach five of the 17 handlers `0x800841C4` can call (race
   `0x800852D4`, `0x800854EC`, `0x8008577C`, `0x80086308`, `0x8008649C`). The
   thunk calls whatever address the table holds, so the other twelve take the
@@ -3851,6 +3850,17 @@ build left it opt-in, and the final build's runs above had 513 ports on, not
   over the 15 routes.
 - Ports the routes reach and the tool refuses: none left. Of the decomp's port
   bodies the unwired ones are those no route reaches.
+
+### Accepted (2026-12-30)
+
+The four pinned with `thunk_gen.py accept`, and `DecompWheelSpinSteer` pinned
+again to its new source. On by default in Modernized: 505 decomp bodies, 514
+ports with the nine hand-written ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| 15 routes | DEMO0..2 in their recorded digests; all finished; 1,016,901,590 calls, 21,869 of them of the four and 23,620 of `DecompWheelSpinSteer`; 684,637 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 329,679,051 forced resumes, all came back, and 679,897 real ones |
 
 ## RA14 - Impure port validation
 

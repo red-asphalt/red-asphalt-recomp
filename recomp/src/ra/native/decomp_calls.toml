@@ -499,7 +499,7 @@ accepted = "DD7FDFA14DC84519"
 file = "race/race_8006A348.c"
 name = "DecompWheelSpinSteer"
 credit = 200
-accepted = "906A94D8C549CE0F"
+accepted = "8288C20D5E7BFA8D"
 
 [[body]]
 file = "race/race_8006CF70.c"
@@ -824,17 +824,19 @@ accepted = "13640B26AAAF7705"
 # ---- RA86: bodies thunk_gen.py refused before -------------------------------
 # race 0x800841C4 calls the handler of a weapon record through a pointer
 # (17 functions in a table of 20 records, decomp_asm.py TABLE_TARGETS); the
-# listing of main 0x80043CA4 also holds a routine nothing names. Opt-in.
+# listing of main 0x80043CA4 also holds a routine nothing names. Accepted.
 
 [[body]]
 file = "models/main_80043CA4.c"
 name = "DecompMain80043CA4"
 credit = 43
+accepted = "8C3698F80074D426"
 
 [[body]]
 file = "race/race_800841C4.c"
 name = "DecompRace800841C4"
 credit = 622
+accepted = "723BC8B482EFDD49"
 
 # ---- RA79: matched decomp C (decomp/src/), translated by c_port.py ----------
 # Leaves (no call) that the coverage runs reach and no port replaces yet.
@@ -3274,13 +3276,14 @@ accepted = "06B69447F6D0EB11"
 # ---- RA86: options of c_port.py (see there) -----------------------------------
 # main 0x800271FC leaves the list's new count in $v0, and three menus functions
 # called through a table may pass it on; race 0x800860F4 gives its callee a
-# record in its own frame. Opt-in.
+# record in its own frame. Accepted.
 
 [[matched]]
 file = "main/main_800271FC.c"
 name = "MatchedMain800271FC"
 credit = 88
 v0 = "stored"
+accepted = "1A69F1D65E82FFA5"
 
 [[matched]]
 file = "race/race_800860F4.c"
@@ -3288,3 +3291,4 @@ name = "PlainRace800860F4"
 credit = 68
 plain = true
 frame = { spec = 0x800861AC, rgb = 0x80086174 }
+accepted = "92DAAEDB8E314D57"
