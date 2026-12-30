@@ -151,7 +151,7 @@ static int         s_fail_call = -1;
 static const char *s_fail_what;
 static uint32_t    s_fail_addr;
 
-#define RA_CALLREC_MAX_CALLEES 256u
+#define RA_CALLREC_MAX_CALLEES 1024u
 static uint64_t s_recorded_by_callee[RA_CALLREC_MAX_CALLEES]; /* per callees.def entry */
 static int callee_index(uint32_t target);
 
@@ -582,6 +582,8 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
                 fail(k, "saved register at call", (uint32_t)k_callee_saved[i]);
         s_pending_regs = 0;
     }
+    /* RA86: a wrong byte in the first frame span the port names. */
+    if (s_fault == 6 && s_npending) g_psx_ram[s_pending[0].addr & (RA_RAM_SIZE - 1u)] ^= 4u;
     /* RA52: device writes of the stretch before this call (s_cur is the
        original's RAM at its start). */
     apply_dma(r->dma_off, r->dma_len, s_cur);

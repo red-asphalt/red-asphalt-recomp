@@ -50,6 +50,16 @@ local changes, each write in address order), as the original's lw / lh / sw
 / sh. A local array of scalars that is used only that way or with constant
 subscripts becomes one host variable for each element.
 
+Options of an entry in native/decomp_calls.toml (RA86), for what the C alone
+does not say; the listing checks them (thunk_gen.py):
+
+  frame = { spec = 0x800861AC }   a local record or array whose address the
+      function gives away: it lives in the original's stack frame, at the
+      offset the `addiu rt, $sp, offset` at that address forms
+      (psx_frame_record), so its members are guest memory like any other;
+  v0 = "stored"                   a void function that leaves the word its
+      last statement stores in $v0, where a caller may read it.
+
 Refused: calls through a pointer and to variadic functions, floating
 point, inline assembly, string literals, bitfields, struct or union values
 (copies, by-value parameters), local structs and other local arrays, static
@@ -72,12 +82,26 @@ import sys
 from pathlib import Path
 
 try:
+    import tomllib
+except ImportError:                      # pragma: no cover
+    tomllib = None
+try:
     from pycparser import c_ast, c_parser
 except ImportError:                      # pragma: no cover
     c_ast = c_parser = None
 
 DECOMP = Path(os.environ.get("RA_DECOMP_ROOT", "D:/Projects/RED-ASPHALT-PSX-decomp")) / "decomp"
 UNITS = ("main", "menus", "race")
+CONFIG = Path(__file__).resolve().parents[2] / "src" / "ra" / "native" / "decomp_calls.toml"
+_options = {}
+
+
+def options(path: Path) -> dict:
+    """RA86: the `frame` and `v0` options of the [[matched]] entry of a source."""
+    if CONFIG not in _options:
+        cfg = tomllib.loads(CONFIG.read_text(encoding="utf-8")) if tomllib and CONFIG.exists() else {}
+        _options[CONFIG] = {e["file"]: {k: e[k] for k in ("frame", "v0") if k in e} for e in cfg.get("matched", [])}
+    return _options[CONFIG].get(f"{path.parent.name}/{path.name}", {})
 
 
 class Refuse(Exception):
@@ -389,7 +413,11 @@ ACCESS = re.compile(r"\bpsx_[rw](?:8|16|32)\(")
 
 
 class Fn:
-    def __init__(self, unit: Unit, fdef, addr):
+    def __init__(self, unit: Unit, fdef, addr, opts=None):
+        opts = opts or {}
+        self.frame, self.v0 = dict(opts.get("frame", {})), opts.get("v0")
+        self.framed = {}           # RA86: local -> (host name of its address, type)
+        self.records = []          # RA86: the statements that place them
         self.u, self.fdef, self.site = unit, fdef, f"0x{addr:08X}u"
         self.scopes = [{}]
         self.tmp = 0
@@ -452,6 +480,8 @@ class Fn:
         array's name) with their type, or None for anything else."""
         while isinstance(n, c_ast.Cast):
             n = n.expr
+        if isinstance(n, c_ast.ID) and n.name in self.framed:
+            return None                      # RA86: guest memory
         amp = isinstance(n, c_ast.UnaryOp) and n.op == "&"
         e = n.expr if amp else n
         if not isinstance(e, c_ast.ID):
@@ -642,6 +672,8 @@ class Fn:
     def lv(self, n):
         if isinstance(n, c_ast.ID):
             v = self.lookup(n.name)
+            if v is not None and n.name in self.framed:
+                return ("mem", *self.framed[n.name])
             if v is not None:
                 return ("var", self.hostname(n.name), v)
             g = self.u.globals.get(n.name)
@@ -656,7 +688,8 @@ class Fn:
                 raise Refuse("dereference of a function or void pointer")
             return ("mem", code, t.to)
         if isinstance(n, c_ast.ArrayRef):
-            if isinstance(n.name, c_ast.ID) and (at := self.lookup(n.name.name)) is not None and at.kind == "arr":
+            if isinstance(n.name, c_ast.ID) and (at := self.lookup(n.name.name)) is not None and \
+                    at.kind == "arr" and n.name.name not in self.framed:
                 try:                         # RA85: an element of a local array
                     k = self.u.const(n.subscript)
                 except Refuse:
@@ -791,7 +824,8 @@ class Fn:
             t = self.u.type_of(e) if isinstance(e, c_ast.Typename) else self.type_only(e)
             return f"{t.size}u", U32
         if op == "&":
-            if isinstance(n.expr, c_ast.ID) and self.lookup(n.expr.name) is not None:
+            if isinstance(n.expr, c_ast.ID) and self.lookup(n.expr.name) is not None and \
+                    n.expr.name not in self.framed:
                 raise Refuse("address of a local")
             k, a, t = self.lv(n.expr)
             if k != "mem":
@@ -937,6 +971,8 @@ class Fn:
             out = [p + "{"]
             for it in s.block_items or []:
                 out += self.stmt(it, ind + 1)
+            if self.v0 and s is self.fdef.body:
+                out += self.stored_v0(s.block_items[-1])
             out.append(p + "}")
             self.pop()
             return out
@@ -1037,6 +1073,8 @@ class Fn:
             raise Refuse("static or extern local")
         if isinstance(d.type, c_ast.FuncDecl):
             raise Refuse("local function declaration")
+        if d.name in self.frame:
+            return self.framed_local(d)
         t = self.local_type(d)
         h = self.declare(d.name, t)
         if isinstance(d.init, c_ast.InitList):
@@ -1051,6 +1089,36 @@ class Fn:
             return [p + f"{host(e)} {v};" for v, e in self.elements(d.name, t)]
         v, vt = self.full(d.init)
         return [p + f"{host(t)} {d.name} = {self.conv(v, vt, t)};"]
+
+    def framed_local(self, d):
+        """RA86: a local the original keeps in its frame: a host variable
+        with its guest address, set once at the top of the function."""
+        t = self.u.type_of(d.type)
+        if d.init is not None or not t.size or t.kind == "func":
+            raise Refuse(f"frame local {d.name}: an initializer or no size")
+        if len(self.scopes) != 2 or d.name in self.framed:
+            raise Refuse(f"frame local {d.name}: not declared once at the top")
+        self.scopes[-1][d.name] = t
+        self.framed[d.name] = (d.name, t)
+        self.used.add(d.name)
+        self.decls.append(("psx_u32", d.name))
+        self.records += [f"    {d.name} = psx_frame_record(0x{self.frame[d.name]:08X}u, {t.size}u, {t.align}u);",
+                         f"    ra_dbody_frame({d.name}, {t.size}u);"]
+        return []
+
+    def stored_v0(self, s):
+        """RA86: the statement after the function's last one that gives $v0
+        the word it stored: the same place read again."""
+        if isinstance(s, c_ast.UnaryOp) and s.op in ("++", "--", "p++", "p--"):
+            target = s.expr
+        elif isinstance(s, c_ast.Assignment):
+            target = s.lvalue
+        else:
+            raise Refuse('v0 = "stored": the last statement is not a store')
+        k, a, t = self.lv(target)
+        if k != "mem" or t.size != 4 or not t.is_scalar or ACCESS.search(a):
+            raise Refuse('v0 = "stored": not a word at a plain address')
+        return [f"    ra_dbody_v0((psx_u32){self.load(a, t)});"]
 
     def run(self):
         fd = self.fdef.decl.type
@@ -1076,7 +1144,14 @@ class Fn:
             params.append(f"{host(pt)} {pdecl.name}")
         self.flat = any(isinstance(x, c_ast.FuncCall) and not (isinstance(x.name, c_ast.ID) and x.name.name == MEMCPY)
                         for x in walk(self.fdef.body))
+        if self.v0 is not None:
+            if self.v0 != "stored" or self.ret.kind != "void" or not self.fdef.body.block_items:
+                raise Refuse(f"v0 = {self.v0!r}: not a void function's stored word")
         body = self.stmt(self.fdef.body, 0)
+        if set(self.frame) != set(self.framed):
+            raise Refuse("frame: no local " + ", ".join(sorted(set(self.frame) - set(self.framed))))
+        if self.records:
+            body = body[:1] + self.records + body[1:]
         if self.decls:
             body = body[:1] + [f"    {t} {n};" for t, n in self.decls] + body[1:]
         rh = host(self.ret)
@@ -1105,13 +1180,17 @@ def translate(path: Path):
     if others:
         return None, "other functions defined in the file: " + ", ".join(sorted(others))
     try:
-        fn = Fn(u, u.defs[name], addr)
+        fn = Fn(u, u.defs[name], addr, options(path))
         lines = fn.run()
     except Refuse as e:
         return None, str(e)
     # RA80: the callees, pointers as guest addresses (thunk_gen.py reads
     # these declarations; its thunks take the words as they are)
     protos = [fn.callees[k] for k in sorted(fn.callees) if k != name]
+    if fn.framed:
+        protos.append("void ra_dbody_frame(unsigned int addr, unsigned int len);   /* RA86 */")
+    if fn.v0:
+        protos.append("void ra_dbody_v0(unsigned int v);   /* RA86 */")
     rel = path.relative_to(DECOMP.parent).as_posix() if DECOMP.parent in path.parents else path.name
     head = [f"/* {name}: generated by c_port.py (RA79) from {rel}; not a decomp artifact, not",
             " * committed: every guest access through psx_mem.h (site = the function's address). */",

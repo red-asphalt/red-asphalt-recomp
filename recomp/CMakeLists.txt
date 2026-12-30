@@ -172,7 +172,9 @@ if(RA_DECOMP_BODIES)
             set(_ra_m_ok OFF)
         endif()
         set(_ra_c_port "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_port.py")
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ra_c_port}")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ra_c_port}"
+            # RA86: the frame and v0 options of its entries
+            "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_calls.toml")
         foreach(_ra_m ${RA_DECOMP_MATCHED})
             if(NOT _ra_m_ok)
                 break()

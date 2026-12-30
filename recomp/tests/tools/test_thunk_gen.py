@@ -898,6 +898,65 @@ class CSide(unittest.TestCase):
         self.assertTrue(tg.CType("float").float)
 
 
+class Indirect(unittest.TestCase):
+    """RA86: a call through a pointer, and a listing that holds more than
+    its function."""
+    F, G, H, B = Synthetic.F, Synthetic.G, Synthetic.H, Synthetic.B
+    program = Synthetic.program
+    data = Pointers.data
+    TAB = 0x80010810
+
+    def test_call_text(self):
+        src = ('#include "race.h"\ntypedef unsigned int (*handler_t)(unsigned int o);\n#include "psx_mem.h"\n'
+               "void func_80010000(void)\n{\n    ((handler_t)psx_indirect(0x800100A0u, f(h, 1)))(s0 + g(2));\n}\n")
+        out = tg.indirect_calls(src)
+        self.assertIn("unsigned int func_800100A0_indirect(unsigned int target, unsigned int o);", out)
+        self.assertIn("    func_800100A0_indirect(f(h, 1), s0 + g(2));", out)
+        self.assertNotIn("psx_indirect", out)
+        self.assertNotIn("race.h", out)
+        self.assertEqual(tg.indirect_calls("int a;"), "int a;")
+        p = tg.Proto("unsigned int", "func_800100A0_indirect", tg.parse_params("unsigned int target, int o"))
+        self.assertEqual(len(p.args), 1)
+
+    def column(self, store=False, third=None):
+        """B calls D_TAB[i * 2]: records of 8 bytes, the handler first."""
+        t = f"D_{self.TAB:08X}"
+        body = [(lui(1, 0x8001), "lui", f"$at, %hi({t})"), addu(1, 1, V0),
+                lw(V0, 1, self.TAB & 0xFFFF, f"$v0, %lo({t})($at)"), NOP, jalr(V0), NOP, JR_RA, NOP]
+        if store:
+            body[6:6] = [sw(ZERO, 1, self.TAB & 0xFFFF, f"$zero, %lo({t})($at)")]
+        P = self.program({self.F: [addu(V0, A1, ZERO), JR_RA, NOP], self.G: [addu(V0, A2, ZERO), JR_RA, NOP],
+                          self.B: body})
+        self.data(P, {self.TAB: (t, f"func_{self.F:08X}"), self.TAB + 4: (None, "0x5"),
+                      self.TAB + 8: (None, f"func_{self.G:08X}"), self.TAB + 12: (None, "0x6"),
+                      self.TAB + 16: (None, third or f"func_{self.F:08X}")})
+        old = dict(da.TABLE_TARGETS)
+        self.addCleanup(lambda: (da.TABLE_TARGETS.clear(), da.TABLE_TARGETS.update(old)))
+        da.TABLE_TARGETS[self.B + 16] = (self.TAB, 8, 3)
+        return P
+
+    def test_table_column(self):
+        P = self.column()
+        self.assertEqual(P.jalr_targets(P.flow(self.B), 4), {self.F, self.G})
+        self.assertEqual(P.jalr_reads(P.flow(self.B), 4), {A1, A2})
+        P = self.column(store=True)                       # the table is written
+        self.assertIsNone(P.jalr_targets(P.flow(self.B), 4))
+        P = self.column(third="0x0")                      # not all code
+        self.assertIsNone(P.jalr_targets(P.flow(self.B), 4))
+
+    def test_own_code(self):
+        # a routine nothing names after the return is not the function's
+        tail = [jal(self.G), NOP, JR_RA, NOP]
+        f = [(0x10800002, "beqz", "$a0"), NOP, addiu(V0, ZERO, 1), JR_RA, NOP]
+        P = self.program({self.F: f + tail, self.G: f, self.H: [JR_RA, NOP, NOP, NOP],
+                          self.B: [jal(self.F + 4 * len(f)), NOP, JR_RA, NOP]})
+        self.assertIs(tg.own_code(P, P.funcs[self.F]), P.funcs[self.F])       # B calls the tail
+        self.assertIs(tg.own_code(P, P.funcs[self.H]), P.funcs[self.H])       # only padding
+        P = self.program({self.F: f + tail, self.G: f})
+        self.assertEqual(len(tg.own_code(P, P.funcs[self.F])), len(f))
+        self.assertIs(tg.own_code(P, P.funcs[self.G]), P.funcs[self.G])
+
+
 class Capacity(unittest.TestCase):
     """RA65: lists that overflow a runtime table are refused, not truncated."""
 
@@ -1012,6 +1071,21 @@ class Decomp(unittest.TestCase):
         self.assertTrue(a.ok, a.errors)
         self.assertEqual((a.ins[0].addr, a.ins[-1].addr), (0x8003AD90, 0x8003AF24))
         self.assertEqual(a.sites, [])
+
+    def test_grid_effects_update(self):
+        # RA86: race 0x800841C4 calls one of 17 handlers through its table
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "race" / "race_800841C4.c"))
+        self.assertTrue(a.ok, a.errors)
+        s = {x.addr: x for x in a.sites}[0x800842A0]
+        self.assertEqual((s.ra, len(s.targets), 0x800860F4 in s.targets), (0x800842A8, 17, True))
+        self.assertEqual(s.regs[A0], ("carg", 0))
+        self.assertEqual(len(a.plan.points), 7)
+
+    def test_listing_with_a_second_routine(self):
+        # RA86: main 0x80043CA4's listing ends at 0x80043D57, the function at 0x80043D27
+        a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "models" / "main_80043CA4.c"))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual((a.ins[-1].addr, [s.addr for s in a.sites]), (0x80043D24, [0x80043CE8]))
 
     def test_c_call_tags_split_an_ambiguous_callee(self):
         # RA48: after the first call to 0x8007DDBC the next is one of two

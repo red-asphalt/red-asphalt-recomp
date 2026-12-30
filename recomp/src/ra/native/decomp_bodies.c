@@ -183,6 +183,9 @@ void ra_dbody_enter(RaDCtx *c, struct CPUState *cpu, const RaDBody *body, uint32
     c->rec = (body && body->resumable) ? c->sp - frame + body->rec_off : 0u;
     c->val = (body && body->resumable) ? c->sp - frame + body->val_off : 0u;
     c->force = NULL;
+    c->target = 0u;
+    c->v0_set = 0;
+    c->nframe = 0;
     s_ctx = c;
     cpu->gpr[29] = c->sp - frame;
 }
@@ -243,17 +246,49 @@ int ra_dbody_site_in(uint32_t target, uint64_t occ)
     return -1;
 }
 
+/* RA86: the callee of the call about to be made: the site's, or the one a
+ * call through a pointer named; its frame records are named to the checker,
+ * which otherwise ignores the frame. */
+static uint32_t call_target(RaDCtx *c, const RaDSite *s)
+{
+    const uint32_t t = c->target ? c->target : s->target;
+    c->target = 0u;
+    for (int i = 0; i < c->nframe; i++) ra_call_arg_span(c->cpu, c->frame[i].addr, c->frame[i].len);
+    return t;
+}
+
+void ra_dbody_target(uint32_t target)
+{
+    s_ctx->target = target;
+}
+
+void ra_dbody_v0(unsigned int v)
+{
+    s_ctx->v0 = v;
+    s_ctx->v0_set = 1;
+}
+
+void ra_dbody_frame(unsigned int addr, unsigned int len)
+{
+    RaDCtx *c = s_ctx;
+    if (c->nframe < RA_DBODY_FRAMES) {
+        c->frame[c->nframe].addr = addr;
+        c->frame[c->nframe++].len = len;
+    }
+}
+
 uint32_t ra_dbody_call(int site)
 {
     RaDCtx *c = s_ctx;
     const RaDSite *s = &c->body->sites[site];
+    const uint32_t target = call_target(c, s);
     ra_psx_journal_called();
     if (!s_open_calls++) {
-        s_open_target = s->target;
+        s_open_target = target;
         s_open_ra = s->ra;
         s_open_seq = g_sched_escape_seq;
     }
-    const uint32_t r = ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
+    const uint32_t r = ra_call_masked(c->cpu, target, s->ra, s->cmp);
     if (s_open_calls) s_open_calls--;
     return r;
 }
@@ -404,11 +439,12 @@ uint32_t ra_dbody_rcall(int site)
     RaDCtx *c = s_ctx;
     const RaDSite *s = &c->body->sites[site];
     const unsigned ri = s->resume - 1u;
+    const uint32_t target = call_target(c, s);
     ra_psx_journal_called();
     ra_sw(c->rec, RA_RESUME_TAG ^ c->rec ^ s->ra ^ (RA_RESUME_MIX * c->rpoint));
     if (ri < RA_RESUME_MAX) s_rstat[ri].calls++;
     s_open_resumable++;
-    const uint32_t r = ra_call_masked(c->cpu, s->target, s->ra, s->cmp);
+    const uint32_t r = ra_call_masked(c->cpu, target, s->ra, s->cmp);
     if (s_open_resumable) s_open_resumable--;
     if (s_force_every && c->force && !ra_callrec_replaying() && ++s_force_n % s_force_every == 0u) {
         if (ri < RA_RESUME_MAX) s_rstat[ri].forced++;

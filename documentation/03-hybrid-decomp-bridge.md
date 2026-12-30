@@ -603,8 +603,8 @@ flowchart LR
 
 Refused: calls through a pointer or to variadic functions, floating
 point, inline assembly, string literals, bitfields, struct values (copies,
-by-value parameters), local structs, local arrays (but see RA85), static
-locals, the address of a local, function pointers as values, 64-bit
+by-value parameters), local structs (but see RA86), local arrays (but see
+RA85 and RA86), static locals, the address of a local, function pointers as values, 64-bit
 integers and a global with no known address (`c_port.py report` lists every file with its reason). `decomp_calls.toml`
 lists such bodies as `[[matched]]` (`file` under `decomp/src/`); their pin
 is the hash of the translation, so a change of the source or of the tool
@@ -631,6 +631,33 @@ decomp's statement that it does the same, so its evidence here is the
 in-game checks. A file is looked for under `decomp/src/` first: when the
 decomp matches such a function its text moves there, the translation
 changes, and the pin leaves the port opt-in until it is checked again.
+
+Four forms the tools refused before (RA86):
+
+- **A call through a pointer.** The decomp writes one as
+  `((handler_t)psx_indirect(SITE, target))(args)`. `thunk_gen.py` turns it
+  into a call of a stand-in callee whose thunk calls the address `target`
+  holds, whatever it is, as the original's `jalr` does; it is a call site and
+  resume point like any other. The tool must know the possible callees all
+  the same: which argument registers they read, and which functions the
+  checker has to record. It takes them from the listing (`jalr_targets`, or
+  a table named in `decomp_asm.py` `TABLE_TARGETS`: the load must name the
+  table's column, no listed store may name an address in it, every word must
+  be listed code) and refuses the body otherwise.
+- **A listing that holds more than its function.** splat keeps a routine
+  nothing names in the listing of the function before it. What follows the
+  last return is left out when the entry cannot reach it and nothing names an
+  address in it.
+- **A local record given to a callee** (`c_port.py`, `frame = { name =
+  address }` in the entry). The address is that of the original's
+  `addiu rt, $sp, offset`; the local lives at that place in the guest frame
+  (`psx_frame_record`). The checker compares its bytes at each call
+  (`ra_dbody_frame`), as nothing else would show a wrong one.
+- **A void function whose $v0 a caller may read** (`c_port.py`,
+  `v0 = "stored"`): the body gives the runtime the word its last statement
+  stores (`ra_dbody_v0`). `thunk_gen.py` checks in the listing that the one
+  value of $v0 it could not replay is the one stored last; on every other path
+  $v0 is what the entry or the last call left.
 
 ## 4. The decomp as test oracle
 

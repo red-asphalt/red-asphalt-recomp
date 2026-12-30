@@ -47,6 +47,8 @@ typedef struct RaDBody {
                              or below them, in the callee's register argument area */
 } RaDBody;
 
+#define RA_DBODY_FRAMES 4
+
 typedef struct RaDCtx {
     struct CPUState *cpu;
     const RaDBody *body;
@@ -58,6 +60,11 @@ typedef struct RaDCtx {
     uint32_t val;         /* RA81: the record's variables */
     jmp_buf *force;       /* RA43: forced-resume exit (RA_RESUME_FORCE) */
     unsigned rpoint;      /* RA67: the resume point of the call being made */
+    uint32_t target;      /* RA86: the callee of the call through a pointer being made (0: the site's) */
+    int v0_set;           /* RA86: the body gave its $v0 (ra_dbody_v0) */
+    uint32_t v0;
+    int nframe;           /* RA86: frame records the checker compares at each call */
+    struct { uint32_t addr, len; } frame[RA_DBODY_FRAMES];
 } RaDCtx;
 
 /* RA43: a call site where a thread switch can drop the port (RA81: every
@@ -86,6 +93,12 @@ int ra_dbody_site(uint32_t target);
 /* RA48 */
 int ra_dbody_site_in(uint32_t target, uint64_t occ);
 uint32_t ra_dbody_call(int site);
+/* RA86: a call through a pointer: the address the next call goes to */
+void ra_dbody_target(uint32_t target);
+/* RA86: what c_port.py bodies call: the value the original leaves in $v0, and
+ * a local record in the original's frame, named for the checker */
+void ra_dbody_v0(unsigned int v);
+void ra_dbody_frame(unsigned int addr, unsigned int len);
 /* RA43 */
 uint32_t ra_dbody_rcall(int site);
 void ra_dbody_resumed(RaDCtx *c, int site, uint32_t entry_ra);

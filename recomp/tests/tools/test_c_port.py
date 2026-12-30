@@ -310,6 +310,66 @@ int main(void) { psx_w32(0, 0x80010100u, 5); psx_w32(0, 0x80010104u, 9);
 """
         self.assertEqual(self.run_c(src, drv, tree="src_nonmatching").stdout.split(), ["-4"])
 
+    def with_options(self, **opts):
+        c_port.options(Path("race/none.c"))          # the real entries read once
+        entries = c_port._options[c_port.CONFIG]
+        entries["race/race_80010000.c"] = opts
+        self.addCleanup(entries.pop, "race/race_80010000.c", None)
+
+    FRAME = """
+typedef struct { unsigned short w, h; unsigned char f4, pad[3]; unsigned char *rgb; int angle; } Spec;
+int func_80020000(void *o, Spec *s);
+int func_80010000(char *o) {
+    Spec spec;
+    unsigned char rgb[4];
+    int k = o[1];
+    rgb[0] = 0xFF; rgb[k] = 3;
+    spec.rgb = rgb;
+    spec.h = 43 * k + 180;
+    spec.w = spec.h;
+    spec.angle = -4 * k;
+    return func_80020000(o + 4, &spec) + spec.w;
+}
+"""
+
+    def test_frame_locals(self):
+        # RA86: a local record whose address goes to a callee lives in the
+        # guest frame: the callee reads it there and what it writes is seen
+        self.assertEqual(translate(self.FRAME)[0], None)
+        self.with_options(frame={"spec": 0x80010040, "rgb": 0x80010044})
+        drv = r"""
+psx_u32 psx_frame_record(psx_u32 site, psx_u32 n, psx_u32 al) {
+    printf("%X %u %u\n", site & 0xFF, n, al); return site == 0x80010040u ? 0x80010800u : 0x80010820u; }
+void ra_dbody_frame(unsigned a, unsigned n) { printf("%X+%u\n", a & 0xFFF, n); }
+int func_80020000(psx_u32 o, psx_u32 s) { psx_u32 c = psx_r32(0, s + 8);
+    printf("%X %u %u %d %X %X\n", o & 0xFFF, psx_r16(0, s), psx_r16(0, s + 2), (int)psx_r32(0, s + 12),
+           psx_r8(0, c), psx_r8(0, c + 2)); psx_w16(0, s, 7); return 100; }
+int func_80010000(psx_u32);
+int main(void) { psx_w8(0, 0x80010101u, 2); printf("%d\n", func_80010000(0x80010100u)); return 0; }
+"""
+        self.assertEqual(self.run_c(self.FRAME, drv).stdout.split("\n")[:6],
+                         ["40 16 4", "800+16", "44 4 1", "820+4", "104 266 266 -8 FF 3", "107"])
+
+    def test_frame_names_a_local(self):
+        self.with_options(frame={"spec": 0x80010040, "rgb": 0x80010044, "other": 0x80010048})
+        self.assertIn("no local other", translate(self.FRAME)[1])
+
+    def test_stored_v0(self):
+        # RA86: the word the last statement stores is $v0; an early return
+        # leaves it alone
+        src = "void func_80010000(int *l) { if (l[1]) return; l[0] = 3; l[2]--; }"
+        self.assertNotIn("ra_dbody_v0", translate(src)[0])
+        self.with_options(v0="stored")
+        drv = r"""
+void ra_dbody_v0(unsigned v) { printf("v0 %d\n", (int)v); }
+void func_80010000(psx_u32);
+int main(void) { func_80010000(0x80010100u); psx_w32(0, 0x80010104u, 1); func_80010000(0x80010100u); return 0; }
+"""
+        self.assertEqual(self.run_c(src, drv).stdout.split("\n"), ["v0 -1", ""])
+        for bad in ("void func_80010000(int *l) { l[2] = 1; l = 0; }", "void func_80010000(short *l) { l[2]--; }",
+                    "int func_80010000(int *l) { l[2]--; return 0; }"):
+            self.assertIn("v0 = ", translate(bad)[1], bad)
+
 
 if __name__ == "__main__":
     unittest.main()

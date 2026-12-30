@@ -64,7 +64,7 @@ DECOMP = Path(os.environ.get("RA_DECOMP_ROOT", "D:/Projects/RED-ASPHALT-PSX-deco
 UNITS = {"race": ["race", "main"], "menus": ["menus", "main"], "main": ["main", "race"]}
 
 # ---- C side -----------------------------------------------------------------
-FUNC = r"func_([0-9A-F]{8})(_guest)?"
+FUNC = r"func_([0-9A-F]{8})(_guest|_indirect)?"
 DECL = re.compile(r"(?:^|[;}\n])\s*(?:extern\s+)?([A-Za-z_][\w\s\*]*?)\b" + FUNC + r"\s*\(([^()]*)\)\s*;")
 DEFN = re.compile(r"(?:^|\n)\s*([A-Za-z_][\w\s\*]*?)\b" + FUNC + r"\s*\(([^()]*)\)\s*\{")
 CALL = re.compile(r"\b" + FUNC + r"\s*\(")
@@ -86,6 +86,56 @@ def nonmatching(text: str) -> str:
     t = strip_comments(text)
     i = t.find("#ifdef NON_MATCHING")
     return t[i:] if i >= 0 else t
+
+
+INDIRECT = "_indirect"
+_IND_CALL = re.compile(r"\(\s*\(\s*(\w+)\s*\)\s*psx_indirect\s*\(\s*0x([0-9A-Fa-f]{8})[uU]?\s*,")
+
+
+def indirect_calls(text):
+    """RA86: text with each call through a pointer the decomp declares,
+    `((handler_t)psx_indirect(SITE, target))(args)`, written as a call of
+    func_<SITE>_indirect(target, args): a callee like any other for the
+    analysis and the resume points, whose thunk calls the address `target`
+    holds. Its declaration (from the handler typedef) goes before the
+    definition. The decomp's own headers go: such a body includes one for the
+    old compiler's build (race.h does not compile on the host) and uses only
+    psx_mem.h. The text itself when it has no such call."""
+    text = strip_comments(text)
+    decls, pos = [], 0
+    while True:
+        m = _IND_CALL.search(text, pos)
+        if not m:
+            break
+
+        def close(i):
+            depth = 1
+            while depth and i < len(text):
+                depth += (text[i] == "(") - (text[i] == ")")
+                i += 1
+            return i
+        end = close(m.end())
+        target = text[m.end():end - 1].strip()
+        rest = re.match(r"\s*\)\s*\(", text[end:])
+        td = re.search(r"typedef\s+([\w\s\*]+?)\s*\(\s*\*\s*" + m.group(1) + r"\s*\)\s*\(([^()]*)\)\s*;", text)
+        if not rest or not td:
+            raise SystemExit(f"psx_indirect at 0x{m.group(2)}: not a call through a handler typedef")
+        a = end + rest.end()
+        b = close(a)
+        args = text[a:b - 1].strip()
+        name = f"func_{m.group(2).upper()}{INDIRECT}"
+        params = td.group(2).strip()
+        d = f"{td.group(1)} {name}(unsigned int target{'' if params in ('', 'void') else ', ' + params});\n"
+        if d not in decls:
+            decls.append(d)
+        call = f"{name}({target}{', ' if args else ''}{args})"
+        text = text[:m.start()] + call + text[b:]
+        pos = m.start() + len(name) + 1
+    if not decls:
+        return text
+    text = re.sub(r'(?m)^[ \t]*#[ \t]*include[ \t]+"(?!psx_mem\.h")[^"\n]*"[^\n]*$', "", text)
+    inc = re.search(r'#include "psx_mem.h"[^\n]*\n', text)
+    return text[:inc.end()] + "".join(decls) + text[inc.end():]
 
 
 class CType:
@@ -181,6 +231,8 @@ def parse_params(s: str):
 class Proto:
     def __init__(self, ret, name, params):
         self.ret, self.name, self.params = CType(ret), name, params
+        # RA86: the guest arguments (an indirect call's first parameter is its target)
+        self.args = params[1:] if params and name.endswith(INDIRECT) else params
 
 
 SELF = "__self"
@@ -236,6 +288,9 @@ class Body:
         self.addr = int(a, 16)
         text = path.read_text(encoding="utf-8", errors="replace")
         self.modeled = "psx_mem.h" in text
+        self.indirect = "psx_indirect" in strip_comments(text)
+        if self.indirect:
+            text = indirect_calls(text)
         nm = nonmatching(text)
         self.nm = nm
         full = strip_comments(text)
@@ -279,6 +334,8 @@ class Body:
     def source(self):
         """The body file, comments stripped, its self calls renamed (RA67)."""
         text = strip_comments(self.path.read_text(encoding="utf-8", errors="replace"))
+        if self.indirect:
+            text = indirect_calls(text)
         return rename_self_calls(text, self.self_name)[0] if self.self_calls else text
 
     def host_local_args(self):
@@ -738,7 +795,11 @@ class Site:
         self.k = k
         self.addr = ins[k].addr
         self.ra = ins[k].addr + 8
-        self.target = da.branch_target(ins[k])
+        # RA86: a jalr stands for itself (its own address, no function's), its
+        # possible callees in targets
+        self.indirect = not da.is_jal(ins[k])
+        self.target = ins[k].addr if self.indirect else da.branch_target(ins[k])
+        self.targets = () if self.indirect else (self.target,)
         self.regs = {}             # reg -> ('carg', j) | ('const', v) | ('lw', a) | ('keep',) | ('unres', why)
         self.live = frozenset()
         self.cmp = set()           # argument registers the checker compares
@@ -764,6 +825,9 @@ class Analysis:
         self.rec_off = 0           # RA43: the record's offset from the lowered $sp
         P = program(body.unit)
         ins = P.piece(body.addr)        # RA78: also a function inside another's glabel
+        whole = ins
+        if ins is not None:
+            ins = own_code(P, ins)      # RA86: without a function listed after it
         if not body.modeled:
             self.errors.append("not a modeled-memory body (no psx_mem.h)")
             return
@@ -780,15 +844,26 @@ class Analysis:
             return
         self.ins = ins
         self.guards = (ins[0].word, ins[1].word)
-        fl = P.flow(body.addr)
+        fl = P.flow(body.addr) if ins is whole else da.Flow(ins)
         self.fl = fl
         if fl.unknown:
             self.errors.append("jump through a register (table) in the body")
-        if any(i.op == 0 and i.funct == 9 for i in ins):
-            self.errors.append("indirect call (jalr) in the body")
         self.frame = da.frame_size(ins)
         ks = da.call_sites(ins)
+        named = {body.target_of(n) for n in body.callees if n.endswith(INDIRECT)}
+        ptrs = {}
+        for k, i in enumerate(ins):
+            if i.op == 0 and i.funct == 9:
+                ts = P.jalr_targets(fl, k) if i.addr in named else None
+                if not ts:
+                    self.errors.append("indirect call (jalr) in the body" if i.addr not in named else
+                                       f"the callees of the indirect call at 0x{i.addr:08X} are not known")
+                    return
+                ptrs[k] = tuple(sorted(ts))
+        ks = sorted(ks + list(ptrs))
         self.sites = [Site(k, ins) for k in ks]
+        for s in self.sites:
+            s.targets = ptrs.get(s.k, s.targets)
         by_k = {s.k: s for s in self.sites}
         graph = da.site_graph(fl, ks)
         self.graph = {(None if a is None else by_k[a]): [by_k[b] for b in sorted(v)] for a, v in graph.items()}
@@ -821,9 +896,12 @@ class Analysis:
             s.name = ns[0]
             # RA67: printf with a constant format reads only the words the
             # format consumes (decomp_asm.call_reads, RA46 / RA57)
-            s.live = P.call_reads(fl, s.k) & da.ALL_ARGS
-            if P.word_at(s.target) is None or P.word_at(s.target + 4) is None:
-                self.errors.append(f"callee 0x{s.target:08X} is in no listing (no residency guard)")
+            s.live = (P.jalr_reads(fl, s.k) if s.indirect else P.call_reads(fl, s.k)) & da.ALL_ARGS
+            lost = [t for t in s.targets if P.word_at(t) is None or P.word_at(t + 4) is None]
+            if lost:
+                self.errors.append(f"callee 0x{lost[0]:08X} is in no listing (no residency guard)")
+            elif s.indirect:
+                s.hazard = "a call through a pointer"
             elif body.unit == "main" and program_of("main").word_at(s.target) is None and \
                     P.piece(s.target) is None:
                 # RA80: a main body's call into the overlay range that starts
@@ -946,19 +1024,19 @@ class Analysis:
         self.rec_off = 0
         taken = set()               # callees that write the lowest 16 bytes of the frame
         for s in self.sites:
-            st = da_caller_area_stores(P, s.target)
-            if st or arg_slots(b.callees[s.name].params)[1] > 4:
+            st = [o for t in s.targets for o in da_caller_area_stores(P, t)]
+            if st or arg_slots(b.callees[s.name].args)[1] > 4:
                 taken.add(s.name)
             if st:
                 # RA81: also past its home area, into its own stack arguments
                 self.rec_off = max(self.rec_off, 16, (max(st) + 4 + 3) & ~3)
-            if any((u, s.target) in homes for u in (b.unit, "main") + (("race",) if b.unit == "main" else ())):
+            if any((u, t) in homes for t in s.targets for u in (b.unit, "main") + (("race",) if b.unit == "main" else ())):
                 self.rec_off = max(self.rec_off, 16)
                 taken.add(s.name)
         # RA55: a callee's arguments past $a3 go to the lowered $sp + 0x10 on;
         # the record starts above the largest such area
-        args = [0x10 + 4 * (arg_slots(b.callees[s.name].params)[1] - 4) for s in self.sites
-                if arg_slots(b.callees[s.name].params)[1] > 4]
+        args = [0x10 + 4 * (arg_slots(b.callees[s.name].args)[1] - 4) for s in self.sites
+                if arg_slots(b.callees[s.name].args)[1] > 4]
         self.rec_off = max([self.rec_off] + args + frecs)
         room = self.frame + (16 if self.home else 0) - self.rec_off
         need = RECORD_HEADER + 4 * pl.record_words
@@ -1006,7 +1084,7 @@ class Analysis:
         raw = {}                    # (site, reg) -> origins
         for s in self.sites:
             proto = b.callees[s.name]
-            nargs = arg_slots(proto.params)[1]
+            nargs = arg_slots(proto.args)[1]
             for r in da.TRACKED:
                 o = da.at_call(self.fl, s.k, r)
                 raw[(s, r)] = o
@@ -1039,6 +1117,8 @@ class Analysis:
                                        f"by the callee but not reproducible ({why})")
         if b.proto.ret.void:
             o = da.at_return(self.fl, 2)
+            if "ra_dbody_v0(" in b.nm:
+                o = self._stored_v0(o)
             v = self._resolve(o, self.fl.exits)
             # $v0 after a call is the callee's result when its prototype
             # returns one; after a void callee it is whatever came before
@@ -1049,7 +1129,7 @@ class Analysis:
                 v = ("unres", "carried from an unresolved call")
                 # RA67: unless each such callee writes $v0 on every path; the
                 # guest call then leaves the same value in the port
-                written = all(2 in P.callee_writes(s.target) for s in carried)
+                written = all(2 in P.callee_writes(t) for s in carried for t in s.targets)
             if v[0] == "unres":
                 if v0_dead(b):
                     v = ("dead",)
@@ -1059,6 +1139,23 @@ class Analysis:
                     self.errors.append(f"$v0 at the return is not reproducible ({v[1]}) and a caller "
                                        f"may read it")
             self.v0 = v
+
+    def _stored_v0(self, o):
+        """RA86: the origins of $v0 at the return without the one the body
+        gives itself (ra_dbody_v0, c_port.py `v0 = "stored"`): the value its
+        last statement stores. That is the case when one origin only is set
+        in the body and is not replayable, and the next store after it, in
+        the same straight run of code, writes $v0."""
+        own = [(kind, k) for kind, k in o if kind == "def"]
+        if len(own) != 1:
+            self.errors.append("$v0 at the return: not one value the body stores")
+            return o
+        k = own[0][1] + 1
+        while k < len(self.ins) and not da.is_cti(self.ins[k]) and self.ins[k].op not in da.STORES:
+            k += 1
+        if k >= len(self.ins) or self.ins[k].op != 0x2B or self.ins[k].rt != 2:
+            self.errors.append("$v0 at the return: its value is not the one the body stores last")
+        return [x for x in o if x != own[0]]
 
     def _frame_records(self, P, body):
         """RA56 / RA66: each psx_frame_record(site, size, align) of the body:
@@ -1207,6 +1304,28 @@ class Analysis:
     @property
     def ok(self):
         return not self.errors
+
+
+def own_code(P, ins):
+    """RA86: a listing's instructions without what follows the function in
+    it: splat keeps some library routines nothing names in the listing of the
+    one before (main 0x80043D28 after 0x80043CA4). The cut is after the slot of
+    a `jr $ra`, when nothing past it can be reached from the entry and nothing
+    names an address there; else, or when only padding follows, ins itself."""
+    fl = da.Flow(ins)
+    if fl.unknown:
+        return ins
+    seen, work = set(), [0]
+    while work:
+        k = work.pop()
+        if k not in seen:
+            seen.add(k)
+            work.extend(fl.succ[k])
+    end = max(seen) + 1
+    if end < 2 or not da.is_jr_ra(ins[end - 2]) or not any(i.word for i in ins[end:]) or \
+            any(P.referenced(i.addr) for i in ins[end:]):
+        return ins
+    return ins[:end]
 
 
 def fmt_reg(v):
@@ -1440,8 +1559,10 @@ def emit_body(a: Analysis, entry, resumes):
         tagged = {c.name for c in a.tags}
         for name in names:
             proto = b.callees[name]
-            ps = proto.params
-            plist = ", ".join(f"{p.c()} p{j}" for j, p in enumerate(ps)) or "void"
+            ps = proto.args
+            ind = name.endswith(INDIRECT)
+            plist = ", ".join((["unsigned int target"] if ind else []) +
+                              [f"{p.c()} p{j}" for j, p in enumerate(ps)]) or "void"
             if name in tagged:
                 # RA48: one thunk per C call, with the sites it can be
                 w(f"static {proto.ret.c()} {body_fn}_{name}_at(uint64_t occ{', ' if ps else ''}"
@@ -1454,6 +1575,8 @@ def emit_body(a: Analysis, entry, resumes):
                 w(f"    const int s = ra_dbody_site_in(0x{b.target_of(name):08X}u, occ);")
             else:
                 w(f"    const int s = ra_dbody_site(0x{b.target_of(name):08X}u);")
+            if ind:
+                w("    ra_dbody_target(target);          /* RA86: the call through a pointer */")
             slots = arg_slots(ps)[0]
             for j, p in enumerate(ps):
                 for i, v in enumerate(to_words(p, f"p{j}")):
@@ -1525,6 +1648,8 @@ def emit_body(a: Analysis, entry, resumes):
         w("    cpu->gpr[2] = v;")
     elif a.v0[0] in ("const", "lw"):
         w(f"    cpu->gpr[2] = {c_value(a.v0)};")
+    elif "ra_dbody_v0(" in b.nm:
+        w("    if (ctx.v0_set) cpu->gpr[2] = ctx.v0;   /* RA86 */")
     w("    return 1;")
     w("}")
     w("")
@@ -1574,6 +1699,8 @@ def emit_resumable_wrapper(a: Analysis, t, body_fn):
         w("    cpu->gpr[2] = v;")
     elif a.v0[0] in ("const", "lw"):
         w(f"    cpu->gpr[2] = {c_value(a.v0)};")
+    elif "ra_dbody_v0(" in b.nm:
+        w("    if (ctx.v0_set) cpu->gpr[2] = ctx.v0;   /* RA86 */")
     w("    return 1;")
     w("}")
     w("")
@@ -1915,14 +2042,14 @@ def generate(check):
     cl, seen = [], set()
     for e, a in results:
         P = program(a.body.unit)
-        for s in a.sites:
-            unit = P.unit_of.get(s.target, "main")
-            sym = f"{unit}_{s.target:08X}"
+        for t in (t for s in a.sites for t in s.targets):
+            unit = P.unit_of.get(t, "main")
+            sym = f"{unit}_{t:08X}"
             if sym in have or sym in seen:
                 continue
             seen.add(sym)
-            g0, g1 = P.word_at(s.target), P.word_at(s.target + 4)
-            cl.append(f"RA_CALLEE({sym}, 0x{s.target:08X}u, 0x{g0:08X}u, 0x{g1:08X}u)"
+            g0, g1 = P.word_at(t), P.word_at(t + 4)
+            cl.append(f"RA_CALLEE({sym}, 0x{t:08X}u, 0x{g0:08X}u, 0x{g1:08X}u)"
                       f"  /* called by {e['name']} */")
     new_callees = splice(callees_text, "\n".join(cl) + ("\n" if cl else ""), CALLEES)
     outputs = [(GEN_C, gen_c), (GEN_CMAKE, gen_cmake), (PORTS, new_ports), (CALLEES, new_callees)]

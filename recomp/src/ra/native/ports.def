@@ -446,6 +446,12 @@ RA_PORT(ra_dbody_race_80061644, 0x80061644u, "race", "DecompRace80061644",
 RA_PORT(ra_dbody_race_800844A8, 0x800844A8u, "race", "DecompRace800844A8",
         "decomp/src_nonmatching/models/race_800844A8.c", 53u, RA_PORT_CALLS, 0x28u,
         0x27BDFFD8u, 0xAFB10014u)
+RA_PORT(ra_dbody_main_80043CA4, 0x80043CA4u, "main", "DecompMain80043CA4",
+        "decomp/src_nonmatching/models/main_80043CA4.c", 43u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x18u,
+        0x27BDFFE8u, 0x3082FFFFu)
+RA_PORT(ra_dbody_race_800841C4, 0x800841C4u, "race", "DecompRace800841C4",
+        "decomp/src_nonmatching/race/race_800841C4.c", 622u, RA_PORT_CALLS | RA_PORT_OPT_IN | RA_PORT_V0_DEAD, 0x38u,
+        0x27BDFFC8u, 0xAFB20020u)
 #ifdef RA_DECOMP_MATCHED   /* RA79: matched decomp C (c_port.py) */
 RA_PORT(ra_dbody_main_80011F80, 0x80011F80u, "main", "MatchedMain80011F80",
         "decomp/src/main/main_80011F80.c", 22u, RA_PORT_PURE, 0x0u,
@@ -1632,6 +1638,12 @@ RA_PORT(ra_dbody_race_8005F1E4, 0x8005F1E4u, "race", "PlainRace8005F1E4",
 RA_PORT(ra_dbody_race_8006A2A8, 0x8006A2A8u, "race", "PlainRace8006A2A8",
         "decomp/src_nonmatching/race/race_8006A2A8.c", 39u, RA_PORT_CALLS | RA_PORT_V0_DEAD, 0x28u,
         0x27BDFFD8u, 0xAFBF0020u)
+RA_PORT(ra_dbody_main_800271FC, 0x800271FCu, "main", "MatchedMain800271FC",
+        "decomp/src/main/main_800271FC.c", 88u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x20u,
+        0x27BDFFE0u, 0xAFB10014u)
+RA_PORT(ra_dbody_race_800860F4, 0x800860F4u, "race", "PlainRace800860F4",
+        "decomp/src_nonmatching/race/race_800860F4.c", 68u, RA_PORT_CALLS | RA_PORT_OPT_IN, 0x40u,
+        0x27BDFFC0u, 0xAFB00038u)
 #endif /* RA_DECOMP_MATCHED */
 /* thunk_gen.py: end */
 #endif

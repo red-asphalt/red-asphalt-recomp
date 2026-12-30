@@ -3782,6 +3782,76 @@ All six pinned with `thunk_gen.py accept`. On by default in Modernized:
 | 15 routes | DEMO0..2 in their recorded digests; all finished; 1,012,544,206 calls, 225,211 of them of the six; 681,872 real resumes; 0 declined, 0 dropped, no body stops |
 | the same with `RA_RESUME_FORCE=1` | the same; 329,656,709 forced resumes, all came back, and 680,563 real ones |
 
+## RA86 - The refused port bodies (RA85 follow-up)
+
+Status: Review (2026-12-30).
+
+RA85 left four functions the coverage routes reach and `thunk_gen.py`
+refused, each for a reason of its own.
+
+### Change
+
+The four forms are described in the
+[bridge document](../documentation/03-hybrid-decomp-bridge.md) (RA86). All
+four are wired opt-in: 513 bodies, 968 resume sites. No pin of an accepted
+body moved by this.
+
+| Function | What it does | What was missing | Credit |
+| --- | --- | --- | --- |
+| race `0x800841C4` (`Race_GridEffectsUpdate`) | runs and retires the active effects | a call through a pointer (one of 17 handlers, from a table of 20 records) | 622 |
+| race `0x800860F4` | a pulsing sprite | a record in its own frame given to its callee | 68 |
+| main `0x800271FC` | takes a node out of a list | its $v0 (the new count), which three menus functions called through a table may pass on | 88 |
+| main `0x80043CA4` | closes a sound bank | the listing also holds a routine nothing names | 43 |
+
+- `RA_NATIVE_CHECK_FAULT=6` alters the first byte of a frame record at a
+  call: the control for the new record compare.
+- The report counted recorded calls for the first 256 entries of
+  `callees.def` only; now for all (404).
+
+### Checks
+
+"15 routes" as in RA81. A check of `0x800841C4` hides the calls inside it,
+so the other three were also checked without it.
+
+| Run | Result |
+| --- | --- |
+| the four, every call checked, 15 routes (before the credits were set) | DEMO0..2 in their digests; 20,952 calls, all matched, 0 abandoned |
+| the three without `0x800841C4` (DEMO0..2, race, menus) | 4,818 calls, all matched |
+| fault 1 (DEMO2; the four, then the three) | caught all 3,720 calls |
+| fault 6 (DEMO2, race `0x800860F4`) | caught all 478 calls |
+| final build: the four, every call checked (DEMO2, race) | 4,863 calls, all matched |
+| final build: all ports, every call checked (DEMO0, DEMO2, race) | 377,774 calls, all matched; 1 check abandoned in each run (menus `0x8006BF48`, see RA85) |
+| defaults and the four, 15 routes | digests kept; 1,013,593,748 calls, 21,675 of them of the four; 678,304 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 329,779,777 forced resumes, all came back, and 680,075 real ones |
+
+Rule 4: all 11 call sites of the four were forced on every call (459,835 in
+all) and all came back.
+
+### Found: an accepted body fell back to opt-in
+
+The decomp changed `race_8006A348.c` (`DecompWheelSpinSteer`, race
+`0x8006A348`) on 2026-12-30: its two calls now pass the raw guest address
+instead of a host pointer made from it. Its pin no longer matched, so the
+build left it opt-in, and the final build's runs above had 513 ports on, not
+514. It was checked again in the final build:
+
+| Run | Result |
+| --- | --- |
+| every call checked (DEMO0..2, race, menus, ending) | DEMO0..2 in their digests; 15,703 calls, all matched |
+| fault 1 (DEMO0) | caught all 2,596 calls |
+
+### Open
+
+- Proposed for acceptance: the four, and `DecompWheelSpinSteer` again.
+- The routes reach five of the 17 handlers `0x800841C4` can call (race
+  `0x800852D4`, `0x800854EC`, `0x8008577C`, `0x80086308`, `0x8008649C`). The
+  thunk calls whatever address the table holds, so the other twelve take the
+  same path, but no run has shown it.
+- Race `0x800860F4` is reached only in DEMO2, main `0x80043CA4` 58 times
+  over the 15 routes.
+- Ports the routes reach and the tool refuses: none left. Of the decomp's port
+  bodies the unwired ones are those no route reaches.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

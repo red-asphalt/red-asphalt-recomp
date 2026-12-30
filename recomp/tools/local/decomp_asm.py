@@ -92,6 +92,13 @@ QUEUES = {0x80099BD0: (0x60, 0x40, 0xC, 0x80035F84, 0x80036A70)}
 # at a zero key) and the one in $a3 (0x80072FC4); both pointers only advance by
 # a pair. Its callers give the tables (_key_targets).
 KEY_TABLES = {0x80072F0C: (0x80072E4C, 6, 8, 4), 0x80072FB0: (0x80072E4C, 7, 8, 4)}
+# RA86: a call through one column of a table of records: jalr -> (the
+# column's first word, record size, records). The grid effects update (race
+# 0x800841C4) calls the handler at +0x34 of weapon record D_80087870[type]
+# (20 records of 0x58 bytes, up to the next object D_80087F50). _column_targets
+# checks the load and the words; that the type is below 20 is the table's size,
+# not shown from the code.
+TABLE_TARGETS = {0x800842A0: (0x800878A4, 0x58, 20)}
 SAVED = frozenset({16, 17, 18, 19, 20, 21, 22, 23, 30})
 CALLER_SAVED = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25})
 STORES = (0x28, 0x29, 0x2A, 0x2B, 0x2E)
@@ -687,6 +694,8 @@ class Program:
         setter); a pointer variable (pointer_values); or an entry of a table
         a pointer variable points to (table_values)."""
         i = fl.ins[j]
+        if i.addr in TABLE_TARGETS:
+            return self._column_targets(fl, j, *TABLE_TARGETS[i.addr])
         if i.addr in KEY_TABLES:
             return self._key_targets(*KEY_TABLES[i.addr])
         if i.addr in FIELD_TARGETS:
@@ -715,6 +724,26 @@ class Program:
         if not vs or not all(self.known(t) for t in vs):
             return None
         return frozenset(vs)
+
+    def _column_targets(self, fl, j, first, size, n):
+        """RA86: the functions a TABLE_TARGETS jalr can call, or None: its
+        register comes from one load that names the column, no listed store
+        names an address of the table, and every word is listed code."""
+        o = origins(fl, j, fl.ins[j].rs)
+        if len(o) != 1:
+            return None
+        kind, k = next(iter(o))
+        m = SYM.search(fl.ins[k].ops) if kind == "def" and fl.ins[k].op == 0x23 else None
+        if not m or int(m.group(3), 16) + (int(m.group(4), 0) if m.group(4) else 0) != first:
+            return None
+        for i in self.insns().values():
+            m = SYM.search(i.ops) if i.op in STORES else None
+            if m and first <= int(m.group(3), 16) < first + size * n:
+                return None
+        ts = {self.word_at(first + size * r) for r in range(n)}
+        if None in ts or not all(self.known(t) for t in ts):
+            return None
+        return frozenset(ts)
 
     def _table_entry(self, fl, k):
         """The words the load at index k can read when it reads an entry of
