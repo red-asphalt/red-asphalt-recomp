@@ -463,7 +463,12 @@ def array_views(text, a):
 # ---- analysis -----------------------------------------------------------------
 def da_caller_area_stores(P, addr):
     """RA43: offsets above the function's own frame (from its entry $sp) that
-    it stores to: its argument home area (0..15) and the caller's frame."""
+    it stores to: its argument home area (0..15) and the caller's frame.
+    RA87: a BIOS call counts as storing to all of its home area. The stub's
+    code shows nothing of the kernel function, `open` stores there, and what
+    the others do depends on the BIOS."""
+    if P.bios_stub(addr):
+        return [0, 4, 8, 12]
     ins = P.piece(addr) or P._raw_body(addr)     # RA81: library code after a BIOS stub has no piece
     if not ins:
         return [0x7FFF]
@@ -815,6 +820,8 @@ class Analysis:
         self.notes = []            # RA71: wired, but some of its calls decline
         self.sites = []
         self.frame = 0
+        self.param_homes = set()   # RA87: parameters kept in their home words
+        self.locals_end = 0        # RA87: the end of the locals c_port.py placed in the frame
         self.v0 = None             # void body: ('keep',) | ('const', v) | ('lw', a)
         self.guards = None
         self.plan = None           # RA43: resume_xform.Plan of a resumable body
@@ -922,6 +929,7 @@ class Analysis:
         self._arrays(P, body)
         self._scalars(P, body)
         self._frame_records(P, body)
+        self._locals(body)
         if self.errors:
             return
         if amb:
@@ -996,6 +1004,8 @@ class Analysis:
                 self.errors.append(f"a frame record at $sp+{off:#x} (in the callees' home area)")
                 return
             frecs.append((off + size + 3) & ~3)
+        if self.locals_end:                                 # RA87
+            frecs.append(self.locals_end)
         for arr, typ, site, size, align in self.arrays:     # RA64: frame views
             if not self._view_dead_at_resume(arr, names):
                 w = P.word_at(site)
@@ -1008,8 +1018,8 @@ class Analysis:
             self.errors.append(f"not resumable: {e}")
             return
         own = da_caller_area_stores(P, b.addr)
-        self.home = bool(own) and all(o < 16 for o in own)
-        if own and not self.home:
+        self.home = bool(own) and all(o < 16 for o in own) and not self.param_homes
+        if own and not self.home and not (self.param_homes and all(o < 16 for o in own)):
             self.errors.append("the original writes above its argument home area")
             return
         homes = home_records()
@@ -1179,6 +1189,52 @@ class Analysis:
                 continue
             self.frame_records.append((site, off, size))
 
+    def _locals(self, body):
+        """RA87: the places c_port.py gave the locals (its `frame:` line) against
+        the listing: they lie between the area for the calls' arguments and
+        the first saved register, and every other access or address the
+        original forms from $sp there is inside one of them or above them all
+        (the compiler's own temporaries come last)."""
+        text = body.path.read_text(encoding="utf-8", errors="replace")
+        self.param_homes = {int(k) for k in re.findall(r"\bra_dbody_home\((\d+)u\)", text)}
+        for k in self.param_homes:           # `&param`: the original keeps it in its home word
+            if not any(i.op == 0x2B and i.rs == 29 and i.rt == 4 + k and (i.word & 0xFFFF) == self.frame + 4 * k
+                       for i in self.ins):
+                self.errors.append(f"no store of $a{k} to its home at $sp+{self.frame + 4 * k:#x}")
+        m = re.search(r"/\* frame: ([^*]*) \*/", text)
+        if not m:
+            return
+        wins = [(int(o, 16), int(z)) for _, o, z in (w.split() for w in m.group(1).split(", "))]
+        lo, hi = min(o for o, _ in wins), max(o + z for o, z in wins)
+        uses, saves, saved = [], [], set()
+        for i in self.ins:
+            if i.rs != 29 or not (i.op == 9 and i.rt != 29 or 0x20 <= i.op <= 0x2E or i.op in (0x32, 0x3A)):
+                continue
+            off = (i.word & 0xFFFF) - ((i.word & 0x8000) << 1)
+            if i.op == 0x2B and (16 <= i.rt <= 23 or i.rt in (30, 31)) and i.rt not in saved:
+                saved.add(i.rt)              # its first store is the prologue's
+                saves.append(off)
+            uses.append((off, i.addr))
+        top = min(saves, default=self.frame)
+        if hi > top:
+            self.errors.append(f"its locals reach $sp+{hi:#x}, the saved registers start at $sp+{top:#x}")
+        for off, at in uses:
+            if lo <= off < min(hi, top) and not any(o <= off < o + z for o, z in wins):
+                self.errors.append(f"0x{at:08X} uses $sp+{off:#x}, where c_port.py puts no local")
+                return
+        # an array may be reached from the address of another local
+        known = {off for off, _ in uses} | {
+            off + (i.word & 0x7FFF) for off, at in uses if off >= 0 and is_addiu(self.ins, at)
+            for i in self.ins if i.rs != 29 and 0x20 <= i.op <= 0x2E and not i.word & 0x8000}
+        for o, z in wins:
+            if not any(o <= off < o + z for off in known):
+                self.errors.append(f"nothing in the listing uses the local at $sp+{o:#x}")
+                return
+        nargs = max((arg_slots(body.callees[s.name].args)[1] for s in self.sites), default=0)
+        if self.sites and lo < max(0x10, 4 * nargs):
+            self.errors.append(f"its locals start at $sp+{lo:#x}, in the area for its calls' arguments")
+        self.locals_end = (hi + 3) & ~3
+
     def _arrays(self, P, body):
         """RA64: a local array passed to a callee becomes a view of the
         original's own-frame bytes when every site of that callee sets the
@@ -1306,6 +1362,11 @@ class Analysis:
         return not self.errors
 
 
+def is_addiu(ins, at):
+    """The instruction at an address of a listing forms an address (addiu)."""
+    return ins[(at - ins[0].addr) // 4].op == 9
+
+
 def own_code(P, ins):
     """RA86: a listing's instructions without what follows the function in
     it: splat keeps some library routines nothing names in the listing of the
@@ -1388,6 +1449,10 @@ def main(argv=None):
     if args.cmd == "accept":
         return accept(args.files)
     if args.cmd == "transform":
+        if len(args.files) == 1 and args.files[0].startswith("@"):
+            # RA87: a list of "source|output" lines, so that the listings are read once
+            jobs = Path(args.files[0][1:]).read_text(encoding="utf-8").split("\n")
+            return max([transform(*j.split("|")) for j in jobs if j.strip()], default=0)
         if len(args.files) != 2:
             print("transform: SRC OUT (SRC under decomp/src_nonmatching/)")
             return 2
@@ -1800,6 +1865,9 @@ def transform(src: str, out: str) -> int:
     decomp code."""
     # RA80: or a matched body's translation (c_port.py, RA_MATCHED_DIR)
     path = Path(src) if Path(src).is_absolute() else DECOMP / "src_nonmatching" / src
+    tree = DECOMP / "src_nonmatching"
+    if path.is_absolute() and tree in path.parents:
+        src = path.relative_to(tree).as_posix()
     a = Analysis(Body(path))
     if not a.ok or not transformed(a):
         print(f"transform {src}: not a resumable, tagged or frame-view body:", *a.errors, sep="\n    ")

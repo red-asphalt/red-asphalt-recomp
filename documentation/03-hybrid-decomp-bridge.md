@@ -306,7 +306,8 @@ afterwards is on the host stack. For a body whose callee can switch,
   for frames with little room. It may extend into the 16-byte
   argument home area above the entry `$sp` when the original writes there
   itself (`RA_PORT_HOME`; the checks treat it as frame), and moves up 16
-  bytes when a switching callee writes its own home area. It starts above
+  bytes when a callee writes its own home area (RA87: a BIOS call always
+  counts as one; `open` does, and its stub does not show it). It starts above
   the outgoing stack arguments (`$sp` + 0x10 on) of any callee with more
   than four (RA55): the thunk writes them after the record; and above the
   body's caller-frame records (RA56), whose offsets the tool reads from the
@@ -602,10 +603,11 @@ flowchart LR
   on the translation).
 
 Refused: calls through a pointer or to variadic functions, floating
-point, inline assembly, string literals, bitfields, struct values (copies,
-by-value parameters), local structs (but see RA86), local arrays (but see
-RA85 and RA86), static locals, the address of a local, function pointers as values, 64-bit
-integers and a global with no known address (`c_port.py report` lists every file with its reason). `decomp_calls.toml`
+point, inline assembly, string literals, records passed or returned by value,
+static locals, 64-bit integers and a global with no known address (`c_port.py
+report` lists every file with its reason). Local records and arrays, the
+address of a local, record copies, bitfields and functions as values came with
+RA85 to RA87, below. `decomp_calls.toml`
 lists such bodies as `[[matched]]` (`file` under `decomp/src/`); their pin
 is the hash of the translation, so a change of the source or of the tool
 leaves an accepted one opt-in. CMake runs `c_port.py` at configure time
@@ -658,6 +660,39 @@ Four forms the tools refused before (RA86):
   stores (`ra_dbody_v0`). `thunk_gen.py` checks in the listing that the one
   value of $v0 it could not replay is the one stored last; on every other path
   $v0 is what the entry or the last call left.
+
+Locals in the original's frame (RA87). Matched C compiles to the original's
+bytes, so the compiler's rules give the place of each of its locals, and
+`c_port.py` needs no option for them:
+
+- gcc 2.x expands a function while it parses it, so slots are given out in
+  source order, from above the area for the calls' arguments (none in a
+  function that calls nothing). A record or array takes one at its
+  declaration, a multiple of 8 bytes, a scalar at the first `&` of it; the end
+  of a block gives none back. A brace list with a value that is not constant is
+  built in a slot of its own and copied; that one is free again after it. A
+  parameter whose address is taken stays in its word of the caller's
+  argument area (`ra_dbody_home`).
+- Every such local is guest memory at `ra_dbody_local(offset)`, the lowered
+  $sp plus its offset. A callee gets its address and reads and writes it like
+  the original's; a resume record needs no word for it and starts above it.
+- `thunk_gen.py` holds the places against the listing: below the saved
+  registers, above the argument area, each one used, and no other use of $sp
+  between them.
+  A body that fails this is refused. The checker compares their bytes at every
+  call (`ra_dbody_frame`), and `RA_NATIVE_CHECK_FAULT=6` is the control.
+- A function is translated this way only when the translation without it is
+  refused, so the bodies wired before keep their text and their pins.
+
+With it came record copies, brace lists, `memcpy` between two guest
+addresses, bitfields (little endian, never across a unit of the declared
+type) and functions as values (their guest addresses). Still refused: calls
+through a pointer from matched C, variadic calls, records passed or returned by
+value, floating point, inline assembly and 64-bit integers.
+
+With this many bodies both steps run in batches: `c_port.py write-all LIST DIR`
+once at configure time, `thunk_gen.py transform @LIST` for 48 bodies per build
+command. A file is written only when its text changes.
 
 ## 4. The decomp as test oracle
 

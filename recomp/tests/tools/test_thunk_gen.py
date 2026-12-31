@@ -238,6 +238,9 @@ class Synthetic(unittest.TestCase):
         self.assertEqual(P.callee_live(self.F), {A0})
         self.assertEqual(P.callee_live(self.G), {A0, A1, A2})
         self.assertEqual(P.callee_live(self.H) & da.ALL_ARGS, da.ALL_ARGS)
+        # RA87: and counts as writing its argument home area, so a caller's
+        # resume record starts above it
+        self.assertEqual(tg.da_caller_area_stores(P, self.G), [0, 4, 8, 12])
 
     def test_stub_contract_reads_its_arguments(self):
         # RA63: a reviewed stub contract (the decomp's stub-contracts.json)
@@ -1289,6 +1292,35 @@ class Decomp(unittest.TestCase):
         a = tg.Analysis(tg.Body(DECOMP / "src_nonmatching" / "race" / "race_8005F2B0.c"))
         self.assertTrue(a.ok, a.errors)
         self.assertEqual(sorted(a.frame_records), [(0x8005F39C, 0, 20), (0x8005F408, 0x14, 84)])
+
+    def test_locals_against_the_listing(self):
+        # RA87: race 0x8006856C keeps req at $sp+0x10, val at 0x20 and the slot
+        # of req's initializers at 0x28; the resume record starts above them.
+        # A place the listing contradicts refuses the body
+        e = {"file": "race/race_8006856C.c", "matched": True}
+        path = tg.entry_path(e)
+        a = tg.Analysis(tg.Body(path))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual((a.locals_end, a.rec_off), (0x34, 0x34))
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("/* frame: req 0x10 12, val 0x20 2, - 0x28 12 */", text)
+        out = Path(tempfile.mkdtemp()) / "race" / path.name
+        out.parent.mkdir()
+        for old, new, why in ((" - 0x28 12", " - 0x34 12", "where c_port.py puts no local"),
+                              (" - 0x28 12", " - 0x28 12, x 0x34 4", "nothing in the listing uses"),
+                              (" - 0x28 12", " - 0x28 40", "the saved registers start"),
+                              ("req 0x10 12", "req 0x8 20", "the area for its calls' arguments")):
+            out.write_text(text.replace(old, new), encoding="utf-8")
+            a = tg.Analysis(tg.Body(out))
+            self.assertIn(why, " ".join(a.errors))
+
+    def test_parameter_in_its_home_word(self):
+        # RA87: race 0x8006B35C gives `&pos` away: the original stores $a0 at
+        # $sp+0x20, its frame's size, and the record stays out of that area
+        path = tg.entry_path({"file": "race/race_8006B35C.c", "matched": True})
+        a = tg.Analysis(tg.Body(path))
+        self.assertTrue(a.ok, a.errors)
+        self.assertEqual((a.param_homes, a.home, a.locals_end), ({0}, False, 0x14))
 
     def test_vsync_callback(self):
         # RA52: main 0x800239EC is registered with VSyncCallback 0x80031A88,

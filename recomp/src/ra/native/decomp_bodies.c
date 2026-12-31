@@ -277,6 +277,20 @@ void ra_dbody_frame(unsigned int addr, unsigned int len)
     }
 }
 
+/* RA87: the guest address of a local the original keeps at that offset from
+ * its lowered $sp (c_port.py places it, thunk_gen.py checks the place). */
+unsigned int ra_dbody_local(unsigned int off)
+{
+    return s_ctx->cpu->gpr[29] + off;
+}
+
+/* RA87: the home word of a parameter, in the caller's argument area, where the
+ * original keeps one whose address it takes. */
+unsigned int ra_dbody_home(unsigned int arg)
+{
+    return s_ctx->sp + 4u * arg;
+}
+
 uint32_t ra_dbody_call(int site)
 {
     RaDCtx *c = s_ctx;

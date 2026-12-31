@@ -122,6 +122,42 @@ if(RA_DECOMP_BODIES)
             message(STATUS "red-asphalt: no Python 3.11+ for thunk_gen.py transform; thunk_gen bodies left out")
         endif()
     endif()
+    # RA87: thunk_gen.py reads the listings of a whole unit (about 20 seconds)
+    # for the first body and takes a second or two for each one after it, so a
+    # command transforms a group of them: jobs "source|output"
+    function(ra_transform_bodies name)
+        list(LENGTH ARGN _n)
+        set(_at 0)
+        while(_at LESS _n)
+            list(SUBLIST ARGN ${_at} 48 _group)
+            set(_in "")
+            set(_out "")
+            foreach(_job ${_group})
+                string(REPLACE "|" ";" _job "${_job}")
+                list(GET _job 0 _src)
+                list(GET _job 1 _dst)
+                list(APPEND _in "${_src}")
+                list(APPEND _out "${_dst}")
+            endforeach()
+            set(_list "${RA_RESUME_DIR}/${name}_${_at}.txt")
+            string(REPLACE ";" "\n" _text "${_group}")
+            file(GENERATE OUTPUT "${_list}" CONTENT "${_text}\n")
+            add_custom_command(
+                OUTPUT ${_out}
+                COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}"
+                        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
+                        transform "@${_list}"
+                DEPENDS ${_in} "${_list}"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_lower.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
+                COMMENT "thunk_gen.py transform ${name} from ${_at} (RA43 resume points, RA48 call tags)"
+                VERBATIM)
+            math(EXPR _at "${_at} + 48")
+        endwhile()
+    endfunction()
+    set(_ra_r_jobs "")
     foreach(_ra_r ${RA_DECOMP_RESUME})
         string(REPLACE "|" ";" _ra_r "${_ra_r}")
         list(GET _ra_r 0 _ra_r_file)
@@ -132,20 +168,10 @@ if(RA_DECOMP_BODIES)
             message(STATUS "red-asphalt: ${_ra_r_src} not found; thunk_gen bodies left out")
             continue()
         endif()
-        add_custom_command(
-            OUTPUT "${RA_RESUME_DIR}/${_ra_r_tag}.c"
-            COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}"
-                    "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
-                    transform "${_ra_r_file}" "${RA_RESUME_DIR}/${_ra_r_tag}.c"
-            DEPENDS "${_ra_r_src}"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_lower.py"
-                    "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
-            COMMENT "thunk_gen.py transform ${_ra_r_file} (RA43 resume points, RA48 call tags)"
-            VERBATIM)
+        list(APPEND _ra_r_jobs "${_ra_r_src}|${RA_RESUME_DIR}/${_ra_r_tag}.c")
     endforeach()
     if(_ra_dcalls_ok)
+        ra_transform_bodies(bodies ${_ra_r_jobs})
         set_source_files_properties(${RA_DECOMP_CALL_SRCS} PROPERTIES
             INCLUDE_DIRECTORIES "${RA_DECOMP_ROOT}/decomp/include_port;${RA_DECOMP_ROOT}/decomp/include;${RA_DECOMP_ROOT}/decomp/third_party/psyq-4.0/include"
             COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv;-funsigned-char;-fcommon;-w>")
@@ -176,45 +202,38 @@ if(RA_DECOMP_BODIES)
             # RA86: the frame and v0 options of its entries
             "${CMAKE_CURRENT_SOURCE_DIR}/src/ra/native/decomp_calls.toml")
         foreach(_ra_m ${RA_DECOMP_MATCHED})
-            if(NOT _ra_m_ok)
-                break()
-            endif()
-            get_filename_component(_ra_m_name "${_ra_m}" NAME)
             set(_ra_m_src "${RA_DECOMP_ROOT}/decomp/src/${_ra_m}")
             if(NOT EXISTS "${_ra_m_src}")     # RA85: a plain C port body
                 set(_ra_m_src "${RA_DECOMP_ROOT}/decomp/src_nonmatching/${_ra_m}")
             endif()
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_ra_m_src}")
+        endforeach()
+        if(_ra_m_ok)
+            # RA87: all of them in one run; a file whose text is the same is not
+            # written, so what depends on it does not run again
+            string(REPLACE ";" "\n" _ra_m_list "${RA_DECOMP_MATCHED}")
+            file(WRITE "${RA_MATCHED_DIR}/list.txt" "${_ra_m_list}\n")
             execute_process(
                 COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}" "RA_CPP=${CMAKE_C_COMPILER}"
-                        "${Python3_EXECUTABLE}" "${_ra_c_port}" write "${_ra_m}" "${RA_MATCHED_DIR}/${_ra_m_name}"
+                        "${Python3_EXECUTABLE}" "${_ra_c_port}" write-all "${RA_MATCHED_DIR}/list.txt" "${RA_MATCHED_DIR}"
                 RESULT_VARIABLE _ra_m_rc ERROR_VARIABLE _ra_m_err OUTPUT_QUIET)
             if(NOT _ra_m_rc EQUAL 0)
                 set(_ra_m_ok OFF)
                 string(STRIP "${_ra_m_err}" _ra_m_err)
-                message(STATUS "red-asphalt: c_port.py ${_ra_m}: ${_ra_m_err}; matched bodies left out (RA79)")
+                message(STATUS "red-asphalt: ${_ra_m_err}; matched bodies left out (RA79)")
             endif()
-        endforeach()
+        endif()
         if(_ra_m_ok)
             # RA80: a matched body with resume points or C call tags is
             # compiled from its translation, transformed at build time
+            set(_ra_m_jobs "")
             foreach(_ra_r ${RA_DECOMP_MATCHED_RESUME})
                 string(REPLACE "|" ";" _ra_r "${_ra_r}")
                 list(GET _ra_r 0 _ra_r_file)
                 list(GET _ra_r 1 _ra_r_tag)
-                add_custom_command(
-                    OUTPUT "${RA_RESUME_DIR}/${_ra_r_tag}.c"
-                    COMMAND ${CMAKE_COMMAND} -E env "RA_DECOMP_ROOT=${RA_DECOMP_ROOT}"
-                            "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
-                            transform "${RA_MATCHED_DIR}/${_ra_r_file}" "${RA_RESUME_DIR}/${_ra_r_tag}.c"
-                    DEPENDS "${RA_MATCHED_DIR}/${_ra_r_file}"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_lower.py"
-                            "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
-                    COMMENT "thunk_gen.py transform ${_ra_r_file} (RA80, matched)"
-                    VERBATIM)
+                list(APPEND _ra_m_jobs "${RA_MATCHED_DIR}/${_ra_r_file}|${RA_RESUME_DIR}/${_ra_r_tag}.c")
             endforeach()
+            ra_transform_bodies(matched ${_ra_m_jobs})
             set_source_files_properties(${RA_DECOMP_MATCHED_SRCS} PROPERTIES
                 INCLUDE_DIRECTORIES "${RA_DECOMP_ROOT}/decomp/include_port"
                 COMPILE_OPTIONS "$<$<NOT:$<C_COMPILER_ID:MSVC>>:-fwrapv;-w>")

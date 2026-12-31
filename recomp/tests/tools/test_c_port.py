@@ -100,14 +100,16 @@ int func_80010000(int a, int b, unsigned u) { return a / b + a / 4 + (a << b) + 
             "a call in a conditional operator and a guest access around it":
                 "extern int D_80012000; int func_80020000(void);"
                 " int func_80010000(int a) { return D_80012000 + (a && func_80020000()); }",
-            "local array or record": "int func_80010000(void) { struct { int a; } s; s.a = 1; return s.a; }",
-            "local array with a variable subscript": "int func_80010000(int i) { int a[2]; a[i] = 1; return a[0]; }",
-            "local array subscript out of range": "int func_80010000(void) { int a[2]; a[2] = 1; return 0; }",
-            "local array": "int func_80020000(int *); int func_80010000(void) { int a[2]; return func_80020000(a); }",
-            "memcpy not between": "void func_80010000(char *a, char *b) { __builtin_memcpy(a, b, 4); }",
-            "memcpy of 2 bytes": "int func_80010000(char *a) { int x; __builtin_memcpy(&x, a, 2); return x; }",
+            "record or array in a register": "int func_80010000(void) { struct { int a; } s; s.a = 1; return s.a; }",
+            "initializer list without inner braces":
+                "int func_80010000(int a) { struct { int v[2]; int n; } s = { a, 2, 3 }; return s.n; }",
+            "compound assignment to a bitfield":
+                "typedef struct { int a : 4; } B; void func_80010000(B *b) { b->a <<= 1; }",
+            "call returning a record": "typedef struct { int a, b; } R; R func_80020000(void);"
+                " int func_80010000(void) { R r; r = func_80020000(); return r.a; }",
             "memcpy of 8 bytes": "int func_80010000(char *a) { int x; __builtin_memcpy(&x, a, 8); return x; }",
-            "address of a local": "int func_80010000(void) { int x = 1; int *p = &x; return *p; }",
+            "address of a parameter that is not a word":
+                "void func_80020000(short *); void func_80010000(short s) { func_80020000(&s); }",
             "floating point": "float func_80010000(float f) { return f; }",
             "string literal": "char *func_80010000(void) { return \"x\"; }",
             "no known address": "extern int Named; int func_80010000(void) { return Named; }",
@@ -335,7 +337,6 @@ int func_80010000(char *o) {
     def test_frame_locals(self):
         # RA86: a local record whose address goes to a callee lives in the
         # guest frame: the callee reads it there and what it writes is seen
-        self.assertEqual(translate(self.FRAME)[0], None)
         self.with_options(frame={"spec": 0x80010040, "rgb": 0x80010044})
         drv = r"""
 psx_u32 psx_frame_record(psx_u32 site, psx_u32 n, psx_u32 al) {
@@ -349,6 +350,96 @@ int main(void) { psx_w8(0, 0x80010101u, 2); printf("%d\n", func_80010000(0x80010
 """
         self.assertEqual(self.run_c(self.FRAME, drv).stdout.split("\n")[:6],
                          ["40 16 4", "800+16", "44 4 1", "820+4", "104 266 266 -8 FF 3", "107"])
+
+    # RA87: the places are the original compiler's (gcc 2.x)
+    def places(self, src):
+        text, why = translate(src)
+        self.assertIsNone(why)
+        return text.split("/* frame: ")[1].split(" */")[0]
+
+    def test_places_of_locals(self):
+        dcl = "typedef struct { int a, b, c; } R; void func_80020000(R *r, int *i); void func_80030000(int, int, int, int, int);\n"
+        # a scalar takes its slot at its first `&`, above the 8 byte units of r
+        self.assertEqual(self.places(dcl + "void func_80010000(void) { int i; R r; func_80020000(&r, &i); }"),
+                         "r 0x10 12, i 0x20 4")
+        # five arguments push the locals up; two scalars share a unit
+        self.assertEqual(self.places(dcl + "void func_80010000(R *r) { short s, t; int i; short *p = &s; p = &t;"
+                                     " func_80020000(r, &i); func_80030000(*p, 1, 2, 3, 4); }"),
+                         "s 0x18 2, t 0x1A 2, i 0x1C 4")
+        # a list with a value that is not constant is built in a slot of its
+        # own; a constant one is copied from rodata
+        self.assertEqual(self.places(dcl + "void func_80010000(int n) { R r = { 1, n, 0 }; R q; func_80020000(&r, &q.a); }"),
+                         "r 0x10 12, - 0x20 12, q 0x20 12")
+        self.assertEqual(self.places(dcl + "void func_80010000(int n) { R r = { 1, 2 }; R q; func_80020000(&r, &q.a); }"),
+                         "r 0x10 12, q 0x20 12")
+        # the end of a block gives no slot back, a list's own slot is free after
+        # it; a function that calls none starts at 0
+        self.assertEqual(self.places(dcl + "void func_80010000(int n) { if (n) { R r; func_80020000(&r, &r.a); }"
+                                     " if (!n) { int v[2]; func_80020000((R *)n, v); } }"),
+                         "r 0x10 12, v 0x20 8")
+        self.assertEqual(self.places(dcl + "void func_80010000(int n) { R r = { n, n, n }; int v[4]; func_80020000(&r, v); }"),
+                         "r 0x10 12, - 0x20 12, v 0x20 16")
+        # `&p[i]` of a pointer is no address of p; a local the C never names
+        # takes its room unseen
+        self.assertEqual(self.places(dcl + "void func_80010000(R *p, int n) { R s; int spare[2]; int k; p = &p[n];"
+                                     " func_80020000(&s, &k); }"), "s 0x10 12, k 0x28 4")
+        self.assertEqual(self.places("int func_80010000(int n) { int v[3]; v[n] = 1; return v[0]; }"), "v 0x0 12")
+
+    LOCAL = r"""
+unsigned ra_dbody_local(unsigned off) { return 0x80010800u + off; }
+unsigned ra_dbody_home(unsigned arg) { return 0x80010900u + 4 * arg; }
+void ra_dbody_frame(unsigned a, unsigned n) { printf("%X+%u ", a & 0xFFF, n); }
+"""
+
+    def test_locals_at_their_places(self):
+        # the callee reads the list and the record it names, and writes both
+        src = """
+typedef struct { short id; char k; int *p; int rest[2]; } M;
+extern M D_80010200;
+void func_80020000(M *m);
+int func_80010000(int n, int s) {
+    int v = n + 1;
+    M m = { 7, n, &v };
+    M c, *q = &m;
+    int *t = &s;
+    func_80020000(&m);
+    c = *q;
+    D_80010200 = c;
+    return v * 1000 + c.id + *t;
+}
+"""
+        drv = self.LOCAL + r"""
+void func_80020000(psx_u32 m) { psx_u32 p = psx_r32(0, m + 4);
+    printf("%d %d %d %d %d\n", (int)psx_r16(0, m), (int)psx_r8(0, m + 2), (int)psx_r32(0, p),
+           (int)psx_r32(0, m + 8), (int)psx_r32(0, m + 12)); psx_w32(0, p, 5); psx_w16(0, m, 9); }
+int func_80010000(int, int);
+int main(void) { memset(g + 0x800, 0xEE, 0x100); printf("%d ", func_80010000(40, -3));
+    printf("%d %d %d\n", (int)psx_r16(0, 0x80010200u), (int)psx_r8(0, 0x80010202u), (int)psx_r32(0, 0x8001020Cu)); return 0; }
+"""
+        self.assertEqual(self.run_c(src, drv).stdout.split("\n")[:2], ["810+40 7 40 41 0 0", "5006 9 40 0"])
+
+    def test_bitfields(self):
+        # little endian, a field never across a unit of its type; signed ones
+        # extend; the other bits stay
+        src = """
+typedef struct { unsigned a : 24, b : 8; int c : 5; unsigned d : 28; short e : 9; char f; } B;
+int func_80010000(B *p, int v) { p->b = v; p->c = v; p->d |= 1; p->e = -2;
+    return p->a * 10 + (p->c < 0) + sizeof(B) * 100000000; }
+"""
+        drv = r"""
+int func_80010000(psx_u32, int);
+int main(void) { psx_w32(0, 0x80010100u, 0x11000003u); psx_w32(0, 0x80010104u, 0xFFFFFFE0u);
+    psx_w16(0, 0x8001010Cu, 0xFE00u); printf("%d ", func_80010000(0x80010100u, 0x1F2));
+    printf("%X %X %X %X\n", psx_r32(0, 0x80010100u), psx_r32(0, 0x80010104u), psx_r32(0, 0x80010108u),
+           psx_r16(0, 0x8001010Cu)); return 0; }
+"""
+        self.assertEqual(self.run_c(src, drv).stdout.split(), ["1600000031", "F2000003", "FFFFFFF2", "1", "FFFE"])
+
+    def test_function_as_a_value(self):
+        text, why = translate("void func_80020000(int); void func_80030000(void (*f)(int));"
+                              " void func_80010000(void) { func_80030000(func_80020000); func_80030000(&func_80020000); }")
+        self.assertIsNone(why)
+        self.assertEqual(text.count("func_80030000((psx_u32)(0x80020000u))"), 2)
 
     def test_frame_names_a_local(self):
         self.with_options(frame={"spec": 0x80010040, "rgb": 0x80010044, "other": 0x80010048})

@@ -99,6 +99,8 @@ void ra_dbody_target(uint32_t target);
  * a local record in the original's frame, named for the checker */
 void ra_dbody_v0(unsigned int v);
 void ra_dbody_frame(unsigned int addr, unsigned int len);
+unsigned int ra_dbody_local(unsigned int off);          /* RA87 */
+unsigned int ra_dbody_home(unsigned int arg);
 /* RA43 */
 uint32_t ra_dbody_rcall(int site);
 void ra_dbody_resumed(RaDCtx *c, int site, uint32_t entry_ra);

@@ -90,7 +90,7 @@
 #include "psx_cycles.h"
 
 #define RA_CALLREC_MAX_CALLS 1024
-#define RA_CALLREC_MAX_SPANS 4
+#define RA_CALLREC_MAX_SPANS 16
 #define RA_CALLREC_POOL      (8u << 20)   /* bytes of recorded changes per check */
 #define RA_CALLREC_MAX_ESCAPES 256u       /* RA51: scheduler escapes a switched-out callee may take
                                              (default; RA_NATIVE_CHECK_WAIT) */

@@ -60,17 +60,25 @@ does not say; the listing checks them (thunk_gen.py):
   v0 = "stored"                   a void function that leaves the word its
       last statement stores in $v0, where a caller may read it.
 
+Locals in the original's frame (RA87). A function that is refused with its
+locals in host variables is translated once more with every local record and
+array, and every local or parameter whose address it takes, at its place in
+the original's stack frame (class Frame: the compiler's own rules, as the
+matched C compiles to the original's bytes). They are guest memory like any
+other, and a callee may read and write them. thunk_gen.py checks the places
+against the listing. Record copies, brace lists, memcpy between two guest
+addresses, bitfields and functions as values are translated too.
+
 Refused: calls through a pointer and to variadic functions, floating
-point, inline assembly, string literals, bitfields, struct or union values
-(copies, by-value parameters), local structs and other local arrays, static
-locals, the address of a local (but for memcpy), function pointers as
-values, 64-bit integers, a global without a known address.
+point, inline assembly, string literals, records passed or returned by
+value, static locals, 64-bit integers, a global without a known address.
 
 Needs pycparser (pip install pycparser) and a C preprocessor (gcc, as the
 build's).
 
   python recomp/tools/local/c_port.py report [FILES]     what translates, and why not
   python recomp/tools/local/c_port.py write FILE OUT     translate one file (unit/unit_addr.c)
+  python recomp/tools/local/c_port.py write-all LIST DIR translate the files a list names (the build)
 """
 from __future__ import annotations
 
@@ -79,6 +87,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 try:
@@ -316,11 +325,25 @@ class Unit:
             return self.layouts[key]
         rec = T("struct", 0, 1, fields={}, name=node.name or "?")
         self.layouts[key] = rec
-        fields, off, size, align = rec.fields, 0, 0, 1
+        fields, off, size, align, bit = rec.fields, 0, 0, 1, 0
         for f in d.decls:
-            if f.bitsize is not None:
-                raise Refuse("bitfield")
             ft = self.type_of(f.type)
+            if f.bitsize is not None:            # RA87
+                bits = self.bitfield(ft, f, kind == "Struct", off, bit)
+                align = max(align, ft.align)
+                if bits is not None:
+                    field, at, bit = bits
+                    if f.name:
+                        fields[f.name] = field, at
+                    size = max(size, (bit + 7) // 8)
+                    off = size if kind == "Struct" else 0
+                elif kind == "Struct":           # `: 0` closes the unit
+                    bit = (max(bit, off * 8) + ft.size * 8 - 1) // (ft.size * 8) * (ft.size * 8)
+                    off = size = bit // 8
+                if kind != "Struct":
+                    bit = 0
+                continue
+            bit = 0
             if ft.kind == "func":
                 raise Refuse("function in a record")
             a = max(ft.align, 1)
@@ -341,6 +364,22 @@ class Unit:
         size = (size + align - 1) // align * align
         rec.size, rec.align = size, align
         return rec
+
+    def bitfield(self, ft, f, packed, off, bit):
+        """RA87: ((type, offset of its unit), next free bit) of a bitfield as
+        gcc lays it out for MIPS (little endian, PCC_BITFIELD_TYPE_MATTERS):
+        after the bits before it, but never across a unit of its declared
+        type. None for a zero width."""
+        w = self.const(f.bitsize)
+        unit = ft.size * 8
+        if not ft.is_int or not 0 <= w <= unit:
+            raise Refuse("bitfield")
+        if w == 0:
+            return None
+        at = max(bit, off * 8) if packed and not bit else bit if packed else 0
+        if at // unit != (at + w - 1) // unit:
+            at = (at + unit - 1) // unit * unit
+        return T("bits", ft.size, ft.align, ft.signed, to=ft, n=(at % unit, w)), at // unit * ft.size, at + w
 
     def const(self, node) -> int:
         """An integer constant expression."""
@@ -405,11 +444,167 @@ def char_value(text):
     return ord(s)
 
 
+# ---- the original's locals in its frame (RA87) -------------------------------------------
+def frame_mode(t: T) -> int:
+    """The size of the machine mode gcc gives a local: a scalar's, or that of
+    a record or array of 1, 2 or 4 bytes with that alignment; 0 (BLKmode) for
+    any other record or array, which is always in the frame."""
+    if t.is_scalar or (t.size in (1, 2, 4) and t.align >= t.size):
+        return t.size
+    return 0
+
+
+class Frame:
+    """The places of a function's locals in the original's frame, as gcc 2.x
+    gives them out. It expands a function while it parses it, so the order is
+    the source's: a record or array takes a slot at its declaration
+    (a multiple of 8 bytes) and a scalar at the first `&` of it, for good
+    (the end of a block gives none back); a list of initializers that is not
+    constant is built in a slot of its own and copied, and that one is free
+    again after it. A parameter whose address is taken goes to its word of the
+    caller's argument area. The slots start above the area for the arguments
+    of the function's own calls. thunk_gen.py checks the places against the
+    listing; a body whose places the listing contradicts is refused."""
+
+    def __init__(self, unit, fdef):
+        self.u = unit
+        self.at = {}               # id(Decl) -> offset
+        self.homes = {}            # a parameter whose address is taken -> its index
+        self.params = []
+        self.temps = {}            # id(Decl) -> offset of its initializers' slot
+        self.windows = []          # (name or "", offset, size) in the order given out
+        self.end = 0
+        self.free = []             # (offset, size, mode)
+        self.scopes = [{}]
+        nargs = [len(x.args.exprs) if x.args is not None else 0 for x in walk(fdef.body)
+                 if isinstance(x, c_ast.FuncCall) and
+                 not (isinstance(x.name, c_ast.ID) and x.name.name.startswith("__builtin_"))]
+        self.base = self.end = (max(16, 4 * max(nargs)) + 7) // 8 * 8 if nargs else 0
+        for pd in (fdef.decl.type.args.params if fdef.decl.type.args else []):
+            if getattr(pd, "name", None):
+                t = unit.type_of(pd.type)
+                self.scopes[0][pd.name] = [ptr(t.to) if t.kind == "arr" else t, pd.name]
+                self.params.append(pd.name)
+        self.visit(fdef.body)
+        # a local the C never names (the decomp keeps some for the frame's
+        # size) takes its room, but the listing cannot show it
+        named = {x.name for x in walk(fdef.body) if isinstance(x, c_ast.ID)}
+        self.windows = [w for w in self.windows if not w[0] or w[0] in named]
+
+    def new(self, mode, size):
+        a = mode or 8
+        off = (self.end + a - 1) // a * a
+        self.end = off + size
+        return off
+
+    def slot(self, mode, size):
+        if not mode:
+            size = (size + 7) // 8 * 8
+        fits = [s for s in self.free if s[2] == mode and s[1] >= size]
+        if not fits:
+            return self.new(mode, size), size, mode
+        s = min(fits, key=lambda x: x[1])
+        self.free.remove(s)
+        if not mode and s[1] - size >= 8:
+            self.free.append((s[0] + size, s[1] - size, 0))
+            s = (s[0], size, 0)
+        return s
+
+    def find(self, name):
+        for s in reversed(self.scopes):
+            if name in s:
+                return s[name]
+        return None
+
+    def take(self, name):
+        v = self.find(name)
+        if v is not None and v[1] in self.params:
+            self.homes[name] = self.params.index(name)
+        elif v is not None and v[1] not in self.at:
+            t = v[0]
+            self.at[v[1]] = self.new(frame_mode(t), t.size)
+            self.windows.append((name, self.at[v[1]], t.size))
+
+    def is_const(self, e):
+        """An initializer gcc writes to rodata: constants and addresses of
+        globals and functions."""
+        if isinstance(e, c_ast.InitList):
+            return all(self.is_const(x) for x in e.exprs)
+        if isinstance(e, c_ast.Cast):
+            return self.is_const(e.expr)
+        if isinstance(e, c_ast.ID) and self.find(e.name) is None and e.name not in self.u.enums:
+            g = self.u.globals.get(e.name)
+            return e.name in self.u.funcs if g is None else self.u.type_of(g.type).kind == "arr"
+        if isinstance(e, c_ast.UnaryOp) and e.op == "&":
+            x = e.expr
+            while isinstance(x, (c_ast.StructRef, c_ast.ArrayRef)):
+                if isinstance(x, c_ast.StructRef) and x.type == "->":
+                    return False
+                x = x.name
+            return isinstance(x, c_ast.ID) and self.find(x.name) is None
+        try:
+            self.u.const(e)
+            return True
+        except Refuse:
+            return False
+
+    def visit(self, n):
+        if isinstance(n, (c_ast.Compound, c_ast.For)):
+            self.scopes.append({})
+            for _, c in n.children():
+                self.visit(c)
+            self.scopes.pop()
+        elif isinstance(n, c_ast.Decl):
+            if n.name is None or isinstance(n.type, c_ast.FuncDecl) or {"static", "extern"} & set(n.storage or []):
+                return
+            t = self.u.type_of(n.type)
+            self.scopes[-1][n.name] = [t, id(n)]
+            mode = frame_mode(t)
+            if t.size and (not mode or "volatile" in (n.quals or [])):
+                self.at[id(n)] = off = self.slot(mode, t.size)[0]
+                self.windows.append((n.name, off, t.size))
+            if n.init is not None:
+                self.visit(n.init)
+                if isinstance(n.init, c_ast.InitList) and not mode and not self.is_const(n.init):
+                    s = self.slot(0, t.size)
+                    self.temps[id(n)] = s[0]
+                    self.windows.append(("", s[0], t.size))
+                    self.free.append(s)
+        elif isinstance(n, c_ast.UnaryOp) and n.op == "&":
+            self.visit(n.expr)
+            e = n.expr
+            through = False                  # `&p[i]` of a pointer p names no place of p
+            while isinstance(e, c_ast.ArrayRef) or (isinstance(e, c_ast.StructRef) and e.type == "."):
+                through = isinstance(e, c_ast.ArrayRef)
+                e = e.name
+            if isinstance(e, c_ast.ID) and not (through and (self.find(e.name) or [VOID])[0].is_ptr):
+                self.take(e.name)
+        elif isinstance(n, c_ast.ID):
+            v = self.find(n.name)
+            if v is not None and v[0].kind == "arr":
+                self.take(n.name)
+        elif isinstance(n, c_ast.StructRef):
+            self.visit(n.name)
+        else:
+            for _, c in n.children():
+                self.visit(c)
+
+
 # ---- expressions -----------------------------------------------------------------------
 READ = {1: "psx_r8", 2: "psx_r16", 4: "psx_r32"}
 WRITE = {1: "psx_w8", 2: "psx_w16", 4: "psx_w32"}
 MEMCPY = "__builtin_memcpy"
-ACCESS = re.compile(r"\bpsx_[rw](?:8|16|32)\(")
+ACCESS = re.compile(r"\b(?:psx_[rw](?:8|16|32)|ra_rp_(?:copy|zero))\(")
+# RA87: record copies and cleared records: words where both ends allow them, as
+# the original's block moves (lw / sw, or lwl / lwr / swl / swr pairs)
+HELPERS = {
+    "ra_rp_copy": ["static void ra_rp_copy(psx_u32 d, psx_u32 s, psx_u32 n)", "{", "    psx_u32 i = 0u;",
+                   "    if (!((d | s) & 3u))",
+                   "        for (; i + 4u <= n; i += 4u) psx_w32(SITE, d + i, psx_r32(SITE, s + i));",
+                   "    for (; i < n; i++) psx_w8(SITE, d + i, psx_r8(SITE, s + i));", "}"],
+    "ra_rp_zero": ["static void ra_rp_zero(psx_u32 d, psx_u32 n)", "{", "    psx_u32 i;",
+                   "    for (i = 0u; i < n; i++) psx_w8(SITE, d + i, 0u);", "}"],
+}
 
 
 class Fn:
@@ -418,6 +613,9 @@ class Fn:
         self.frame, self.v0 = dict(opts.get("frame", {})), opts.get("v0")
         self.framed = {}           # RA86: local -> (host name of its address, type)
         self.records = []          # RA86: the statements that place them
+        self.auto = Frame(unit, fdef) if opts.get("auto") else None      # RA87
+        self.places = [{}]         # RA87: per scope: local -> its guest address
+        self.helpers = set()       # RA87: of HELPERS
         self.u, self.fdef, self.site = unit, fdef, f"0x{addr:08X}u"
         self.scopes = [{}]
         self.tmp = 0
@@ -480,11 +678,11 @@ class Fn:
         array's name) with their type, or None for anything else."""
         while isinstance(n, c_ast.Cast):
             n = n.expr
-        if isinstance(n, c_ast.ID) and n.name in self.framed:
+        if isinstance(n, c_ast.ID) and self.place(n.name):
             return None                      # RA86: guest memory
         amp = isinstance(n, c_ast.UnaryOp) and n.op == "&"
         e = n.expr if amp else n
-        if not isinstance(e, c_ast.ID):
+        if not isinstance(e, c_ast.ID) or self.place(e.name):
             return None
         t = self.lookup(e.name)
         if t is None:
@@ -500,6 +698,17 @@ class Fn:
             raise Refuse("memcpy: not three arguments")
         size = self.size_const(args[2])
         dst, src = self.local_words(args[0]), self.local_words(args[1])
+        if dst is None and src is None and self.auto:            # RA87: guest memory on both sides
+            (d, dt), (s, st) = self.rv(args[0]), self.rv(args[1])
+            if not dt.is_ptr or not st.is_ptr:
+                raise Refuse("memcpy with a non-pointer")
+            for x in args[:2]:
+                while isinstance(x, c_ast.Cast):
+                    x = x.expr
+                x = x.expr if isinstance(x, c_ast.UnaryOp) and x.op == "&" else x
+                if isinstance(x, c_ast.ID) and self.place(x.name) and size > self.lookup(x.name).size:
+                    raise Refuse(f"memcpy of {size} bytes and a local of {self.lookup(x.name)!r}")
+            return self.copy(d, s, size), VOID
         if (dst is None) == (src is None):
             raise Refuse("memcpy not between a guest address and a local")
         names, t = dst or src
@@ -603,13 +812,27 @@ class Fn:
                 return s[name]
         return name
 
+    def place(self, name):
+        """RA86 / RA87: the guest address of a local that lives in the
+        original's frame, or None."""
+        for s, p in zip(reversed(self.scopes), reversed(self.places)):
+            if name in s:
+                return p.get(name)
+        return None
+
+    def copy(self, dst, src, size):
+        self.helpers.add("ra_rp_copy")
+        return f"ra_rp_copy({dst}, {src}, {size}u)"
+
     def push(self):
         self.scopes.append({})
+        self.places.append({})
         self.hnames.append({})
 
     def pop(self):
         self.scopes.pop()
         self.hnames.pop()
+        self.places.pop()
 
     def declare(self, name, t):
         """A local of the current scope; in a function that calls, a host
@@ -672,8 +895,8 @@ class Fn:
     def lv(self, n):
         if isinstance(n, c_ast.ID):
             v = self.lookup(n.name)
-            if v is not None and n.name in self.framed:
-                return ("mem", *self.framed[n.name])
+            if v is not None and self.place(n.name):
+                return ("mem", self.place(n.name), v)
             if v is not None:
                 return ("var", self.hostname(n.name), v)
             g = self.u.globals.get(n.name)
@@ -689,7 +912,7 @@ class Fn:
             return ("mem", code, t.to)
         if isinstance(n, c_ast.ArrayRef):
             if isinstance(n.name, c_ast.ID) and (at := self.lookup(n.name.name)) is not None and \
-                    at.kind == "arr" and n.name.name not in self.framed:
+                    at.kind == "arr" and not self.place(n.name.name):
                 try:                         # RA85: an element of a local array
                     k = self.u.const(n.subscript)
                 except Refuse:
@@ -717,7 +940,7 @@ class Fn:
             if n.field.name not in rt.fields:
                 raise Refuse(f"no field {n.field.name}")
             ft, off = rt.fields[n.field.name]
-            return ("mem", f"({b} + {off}u)" if off else b, ft)
+            return ("bits" if ft.kind == "bits" else "mem", f"({b} + {off}u)" if off else b, ft)
         raise Refuse(f"lvalue {type(n).__name__}")
 
     def value_of(self, lvalue):
@@ -730,13 +953,38 @@ class Fn:
             raise Refuse("function as a value")
         if k == "var":
             return a, t
+        if k == "bits":
+            return self.load_bits(a, t)
+        if t.kind == "struct" and t.size:        # RA87: a record is its address until it is stored
+            return a, t
         if not t.is_scalar:
             raise Refuse(f"record value {t!r}")
         return self.load(a, t), t
 
+    def load_bits(self, addr, t):
+        """RA87: a bitfield's value: int when int holds all its values."""
+        (sh, w), u = t.n, t.to
+        h = "int" if t.signed else "unsigned int"
+        code = f"(({h})({READ[u.size]}({self.site}, {addr}) << {32 - sh - w}) >> {32 - w})"
+        return (f"((int){code})", INT) if w < 32 else (code, u)
+
+    def store_bits(self, addr, t, val):
+        """RA87: the unit read, its bits replaced and written back."""
+        (sh, w), u = t.n, t.to
+        m = ((1 << w) - 1) << sh
+        return (f"{WRITE[u.size]}({self.site}, {addr}, ({READ[u.size]}({self.site}, {addr}) & 0x{~m & 0xFFFFFFFF:X}u)"
+                f" | (((psx_u32)({val}) << {sh}) & 0x{m:X}u))")
+
     def assign(self, lvalue, val, vt, t_expected=None):
         """Code of `lvalue = val` (the value of the expression is the stored value)."""
         k, a, t = lvalue
+        if t.kind == "struct" and vt.kind == "struct" and k == "mem" and t.size and t.size == vt.size:
+            x = self.t("a")                      # RA87
+            return f"({{ psx_u32 {x} = {a}; {self.copy(x, val, t.size)}; {x}; }})", t
+        if k == "bits":
+            x, y = self.t("a"), self.t("v")
+            return (f"({{ psx_u32 {x} = {a}; {host(t.to)} {y} = {self.conv(val, vt, t.to)}; "
+                    f"{self.store_bits(x, t, y)}; {self.load_bits(x, t)[0]}; }})"), self.load_bits(x, t)[1]
         if not t.is_scalar:
             raise Refuse("record assignment")
         v = self.conv(val, vt, t)
@@ -771,7 +1019,7 @@ class Fn:
             if self.lookup(n.name) is None and n.name in self.u.enums:
                 return f"({self.u.enums[n.name]})", INT
             if self.lookup(n.name) is None and n.name in self.u.funcs and n.name not in self.u.globals:
-                raise Refuse("function address")
+                return self.func_address(n.name)
             return self.value_of(self.lv(n))
         if isinstance(n, (c_ast.ArrayRef, c_ast.StructRef)):
             return self.value_of(self.lv(n))
@@ -817,6 +1065,13 @@ class Fn:
             return self.call(n)
         raise Refuse(f"expression {type(n).__name__}")
 
+    def func_address(self, name):
+        """RA87: a function as a value: its guest address."""
+        a = int(name[5:], 16) if re.fullmatch(r"func_[0-9A-F]{8}", name) else self.u.syms.get(name)
+        if a is None:
+            raise Refuse("function address")
+        return f"0x{a:08X}u", ptr(T("func", name="func"))
+
     def unary(self, n):
         op = n.op
         if op == "sizeof":
@@ -825,8 +1080,11 @@ class Fn:
             return f"{t.size}u", U32
         if op == "&":
             if isinstance(n.expr, c_ast.ID) and self.lookup(n.expr.name) is not None and \
-                    n.expr.name not in self.framed:
+                    not self.place(n.expr.name):
                 raise Refuse("address of a local")
+            if isinstance(n.expr, c_ast.ID) and self.lookup(n.expr.name) is None and \
+                    n.expr.name in self.u.funcs and n.expr.name not in self.u.globals:
+                return self.func_address(n.expr.name)
             k, a, t = self.lv(n.expr)
             if k != "mem":
                 raise Refuse("address of a local")
@@ -837,7 +1095,7 @@ class Fn:
             lvalue = self.lv(n.expr)
             k, a, t = lvalue
             if not t.is_scalar:
-                raise Refuse("increment of a record")
+                raise Refuse("increment of a record or bitfield")
             step = f"{t.to.size}u" if t.is_ptr else "1"
             sign = "+" if "+" in op else "-"
             post = op.startswith("p")
@@ -927,6 +1185,15 @@ class Fn:
             v, vt = self.rv(n.rvalue)
             return self.assign(lvalue, v, vt)
         op = n.op[:-1]
+        if k == "bits":                          # RA87: |=, &= and the like on a bitfield
+            r, rt = self.rv(n.rvalue)
+            if op not in ("+", "-", "|", "&", "^") or not rt.is_int:
+                raise Refuse("compound assignment to a bitfield")
+            x = self.t("a")
+            cur, ct = self.load_bits(x, t)
+            c2 = arith(ct, rt)
+            v, vt = self.assign((k, x, t), f"(({host(c2)})({cur}) {op} ({host(c2)})({r}))", c2)
+            return f"({{ psx_u32 {x} = {a}; {v}; }})", vt
         if not t.is_scalar:
             raise Refuse("compound assignment to a record")
         r, rt = self.rv(n.rvalue)
@@ -999,7 +1266,8 @@ class Fn:
                 inits = []
                 for d in s.init.decls:
                     t = self.u.type_of(d.type)
-                    if not t.is_scalar or isinstance(d.init, c_ast.InitList):
+                    if not t.is_scalar or isinstance(d.init, c_ast.InitList) or \
+                            (self.auto and id(d) in self.auto.at):
                         raise Refuse("local array or record")
                     h = self.declare(d.name, t)
                     if d.init is not None:
@@ -1075,6 +1343,12 @@ class Fn:
             raise Refuse("local function declaration")
         if d.name in self.frame:
             return self.framed_local(d)
+        if self.auto:
+            t = self.u.type_of(d.type)
+            if id(d) in self.auto.at:
+                return self.placed_local(d, t, p)
+            if not t.is_scalar:
+                raise Refuse("record or array in a register")
         t = self.local_type(d)
         h = self.declare(d.name, t)
         if isinstance(d.init, c_ast.InitList):
@@ -1090,6 +1364,60 @@ class Fn:
         v, vt = self.full(d.init)
         return [p + f"{host(t)} {d.name} = {self.conv(v, vt, t)};"]
 
+    def at(self, off):
+        return f"ra_dbody_local(0x{off:X}u)"
+
+    def placed_local(self, d, t, p):
+        """RA87: a local at its place in the original's frame."""
+        a = self.at(self.auto.at[id(d)])
+        self.scopes[-1][d.name] = t
+        self.places[-1][d.name] = a
+        if d.init is None:
+            return []
+        if not isinstance(d.init, c_ast.InitList):
+            v, vt, pre = self.stmt_expr(d.init)
+            return [p + x for x in pre] + [p + self.assign(("mem", a, t), v, vt)[0] + ";"]
+        # a list: the stores go to its own slot, then a copy; a constant one
+        # is a copy from rodata, whose unnamed bytes are zero
+        out, stores = [], []
+        tmp = self.auto.temps.get(id(d))
+        to = self.at(tmp) if tmp is not None else a
+        full = self.init_list(d.init, t, to, 0, stores)
+        if not full or tmp is None:
+            self.helpers.add("ra_rp_zero")
+            out.append(p + f"ra_rp_zero({to}, {t.size}u);")
+        out += [p + x for x in stores]
+        if tmp is not None:
+            out.append(p + self.copy(a, to, t.size) + ";")
+        return out
+
+    def init_list(self, n, t, base, off, out):
+        """The stores of a brace list for a t at base + off; whether it names
+        every member (gcc clears the rest otherwise)."""
+        if t.kind == "arr":
+            members = [(t.to, i * t.to.size) for i in range(t.n)]
+        elif t.fields is not None:
+            members = list(t.fields.values())
+            if len({o for _, o in members}) != len(members):
+                raise Refuse("initializer list of a union or bitfields")
+        else:
+            raise Refuse("initializer list of a scalar")
+        if len(n.exprs) > len(members):
+            raise Refuse("initializer list without inner braces")
+        full = len(n.exprs) == len(members)
+        for e, (mt, mo) in zip(n.exprs, members):
+            if isinstance(e, c_ast.NamedInitializer):
+                raise Refuse("designated initializer")
+            if isinstance(e, c_ast.InitList) and not mt.is_scalar:
+                full &= self.init_list(e, mt, base, off + mo, out)
+                continue
+            v, vt, pre = self.stmt_expr(e.exprs[0] if isinstance(e, c_ast.InitList) else e)
+            if not mt.is_scalar and vt.kind != mt.kind:
+                raise Refuse("initializer list without inner braces")
+            out += pre
+            out.append(self.assign(("mem", f"({base} + {off + mo}u)" if off + mo else base, mt), v, vt)[0] + ";")
+        return full
+
     def framed_local(self, d):
         """RA86: a local the original keeps in its frame: a host variable
         with its guest address, set once at the top of the function."""
@@ -1100,6 +1428,7 @@ class Fn:
             raise Refuse(f"frame local {d.name}: not declared once at the top")
         self.scopes[-1][d.name] = t
         self.framed[d.name] = (d.name, t)
+        self.places[-1][d.name] = d.name
         self.used.add(d.name)
         self.decls.append(("psx_u32", d.name))
         self.records += [f"    {d.name} = psx_frame_record(0x{self.frame[d.name]:08X}u, {t.size}u, {t.align}u);",
@@ -1142,6 +1471,16 @@ class Fn:
             self.hnames[0][pdecl.name] = pdecl.name
             self.used.add(pdecl.name)
             params.append(f"{host(pt)} {pdecl.name}")
+            if self.auto and pdecl.name in self.auto.homes:      # RA87: `&param`
+                k = self.auto.homes[pdecl.name]
+                if pt.size != 4 or k > 3:
+                    raise Refuse("address of a parameter that is not a word in a register")
+                self.places[0][pdecl.name] = a = f"ra_dbody_home({k}u)"
+                self.records.append(f"    {self.store(a, pt, pdecl.name)};")
+        if self.auto and self.auto.windows:
+            lo = min(w[1] for w in self.auto.windows)
+            hi = max(w[1] + w[2] for w in self.auto.windows)
+            self.records.append(f"    ra_dbody_frame({self.at(lo)}, {hi - lo}u);")
         self.flat = any(isinstance(x, c_ast.FuncCall) and not (isinstance(x.name, c_ast.ID) and x.name.name == MEMCPY)
                         for x in walk(self.fdef.body))
         if self.v0 is not None:
@@ -1179,11 +1518,18 @@ def translate(path: Path):
         return None, f"{name} not defined"
     if others:
         return None, "other functions defined in the file: " + ", ".join(sorted(others))
+    opts = options(path)
     try:
-        fn = Fn(u, u.defs[name], addr, options(path))
+        fn = Fn(u, u.defs[name], addr, opts)
         lines = fn.run()
-    except Refuse as e:
-        return None, str(e)
+    except Refuse:
+        # RA87: once more with its locals in the original's frame (the others
+        # keep their text and so their pins)
+        try:
+            fn = Fn(u, u.defs[name], addr, {**opts, "auto": True})
+            lines = fn.run()
+        except Refuse as e:
+            return None, str(e)
     # RA80: the callees, pointers as guest addresses (thunk_gen.py reads
     # these declarations; its thunks take the words as they are)
     protos = [fn.callees[k] for k in sorted(fn.callees) if k != name]
@@ -1191,6 +1537,15 @@ def translate(path: Path):
         protos.append("void ra_dbody_frame(unsigned int addr, unsigned int len);   /* RA86 */")
     if fn.v0:
         protos.append("void ra_dbody_v0(unsigned int v);   /* RA86 */")
+    if fn.auto and fn.auto.windows:
+        protos += ["unsigned int ra_dbody_local(unsigned int off) __attribute__((const));   /* RA87 */",
+                   "void ra_dbody_frame(unsigned int addr, unsigned int len);"]
+    if fn.auto and fn.auto.homes:
+        protos.append("unsigned int ra_dbody_home(unsigned int arg) __attribute__((const));   /* RA87 */")
+    if fn.auto and fn.auto.windows:
+        protos.append("/* frame: " + ", ".join(f"{n or '-'} 0x{o:X} {z}" for n, o, z in fn.auto.windows) + " */")
+    for h in sorted(fn.helpers):
+        protos += [""] + [x.replace("SITE", fn.site) for x in HELPERS[h]]
     rel = path.relative_to(DECOMP.parent).as_posix() if DECOMP.parent in path.parents else path.name
     head = [f"/* {name}: generated by c_port.py (RA79) from {rel}; not a decomp artifact, not",
             " * committed: every guest access through psx_mem.h (site = the function's address). */",
@@ -1198,19 +1553,32 @@ def translate(path: Path):
     return "\n".join(head + lines + ["#endif /* NON_MATCHING */", ""]), None
 
 
-def main(argv):
-    if len(argv) >= 1 and argv[0] == "write" and len(argv) == 3:
-        src = Path(argv[1])
-        if not src.is_absolute():
-            src = source(src)
-        text, why = translate(src)
-        if text is None:
-            print(f"c_port: {src.name}: {why}", file=sys.stderr)
-            return 1
-        out = Path(argv[2])
+def write(src, out) -> str:
+    """Translate src into out, which is left alone when its text is the same;
+    the reason when it does not translate, or ""."""
+    src, out = Path(src), Path(out)
+    if not src.is_absolute():
+        src = source(src)
+    text, why = translate(src)
+    if text is None:
+        return f"c_port: {src.name}: {why}"
+    if not out.exists() or out.read_bytes() != text.encode("utf-8"):
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8", newline="\n")
-        return 0
+    return ""
+
+
+def main(argv):
+    if len(argv) == 3 and argv[0] in ("write", "write-all"):
+        if argv[0] == "write":
+            whys = [write(argv[1], argv[2])]
+        else:                                    # RA87: a list of files, into a directory
+            files = Path(argv[1]).read_text(encoding="utf-8").split()
+            with ProcessPoolExecutor(min(8, os.cpu_count() or 1)) as ex:
+                whys = list(ex.map(write, files, [Path(argv[2]) / Path(f).name for f in files], chunksize=8))
+        whys = [w for w in whys if w]
+        print("; ".join(whys), file=sys.stderr)
+        return 1 if whys else 0
     if len(argv) >= 1 and argv[0] == "report":
         files = [Path(f) if Path(f).is_absolute() else source(f) for f in argv[1:]] or \
             sorted(p for u in UNITS for p in (DECOMP / "src" / u).glob(f"{u}_*.c"))

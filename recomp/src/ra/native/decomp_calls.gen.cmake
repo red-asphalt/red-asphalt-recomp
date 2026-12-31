@@ -517,7 +517,169 @@ set(RA_DECOMP_MATCHED
     "race/race_8005F1E4.c"
     "race/race_8006A2A8.c"
     "main/main_800271FC.c"
-    "race/race_800860F4.c")
+    "race/race_800860F4.c"
+    "main/main_8001208C.c"
+    "main/main_80012B78.c"
+    "main/main_80013B60.c"
+    "main/main_80013E68.c"
+    "main/main_80013E90.c"
+    "main/main_80013F3C.c"
+    "main/main_800140D4.c"
+    "main/main_80014C98.c"
+    "main/main_800163A4.c"
+    "main/main_80016440.c"
+    "main/main_80017438.c"
+    "main/main_80017554.c"
+    "main/main_800176BC.c"
+    "main/main_80017840.c"
+    "main/main_80017FB4.c"
+    "main/main_80018650.c"
+    "main/main_80018980.c"
+    "main/main_80018DE8.c"
+    "main/main_80018F08.c"
+    "main/main_80019838.c"
+    "main/main_80019C70.c"
+    "main/main_8001F8AC.c"
+    "main/main_8001FB0C.c"
+    "main/main_800206D8.c"
+    "main/main_80020974.c"
+    "main/main_80020A9C.c"
+    "main/main_80020B08.c"
+    "main/main_80020B78.c"
+    "main/main_80020EAC.c"
+    "main/main_800211B4.c"
+    "main/main_80021248.c"
+    "main/main_800214AC.c"
+    "main/main_80021604.c"
+    "main/main_80021778.c"
+    "main/main_80021ADC.c"
+    "main/main_80022080.c"
+    "main/main_8002290C.c"
+    "main/main_80022C94.c"
+    "main/main_80023EA4.c"
+    "main/main_8002414C.c"
+    "main/main_80025AC8.c"
+    "menus/menus_80060724.c"
+    "menus/menus_8006118C.c"
+    "menus/menus_80061238.c"
+    "menus/menus_80061EBC.c"
+    "menus/menus_800623FC.c"
+    "menus/menus_80062D48.c"
+    "menus/menus_800630C8.c"
+    "menus/menus_80065600.c"
+    "menus/menus_80067898.c"
+    "menus/menus_80067C80.c"
+    "menus/menus_8006A524.c"
+    "menus/menus_8006C278.c"
+    "menus/menus_8006C810.c"
+    "menus/menus_8006D3C4.c"
+    "menus/menus_8006F9EC.c"
+    "menus/menus_800707D4.c"
+    "menus/menus_8007169C.c"
+    "menus/menus_80071ECC.c"
+    "menus/menus_80072840.c"
+    "menus/menus_8007296C.c"
+    "menus/menus_80072B08.c"
+    "menus/menus_80073174.c"
+    "menus/menus_80074DCC.c"
+    "race/race_8005EBE0.c"
+    "race/race_8005F9B4.c"
+    "race/race_8005FB24.c"
+    "race/race_8005FD44.c"
+    "race/race_8005FE10.c"
+    "race/race_8005FF28.c"
+    "race/race_80060308.c"
+    "race/race_80060F1C.c"
+    "race/race_80060FD0.c"
+    "race/race_800621B0.c"
+    "race/race_8006220C.c"
+    "race/race_800627B0.c"
+    "race/race_800628E4.c"
+    "race/race_80062ADC.c"
+    "race/race_80062B5C.c"
+    "race/race_8006242C.c"
+    "race/race_80062D34.c"
+    "race/race_80062DAC.c"
+    "race/race_80062E74.c"
+    "race/race_80062F18.c"
+    "race/race_80063024.c"
+    "race/race_80063138.c"
+    "race/race_800633D4.c"
+    "race/race_80063410.c"
+    "race/race_800640F4.c"
+    "race/race_800642C0.c"
+    "race/race_80064C00.c"
+    "race/race_80064F04.c"
+    "race/race_80064F90.c"
+    "race/race_80065034.c"
+    "race/race_8006522C.c"
+    "race/race_80066B8C.c"
+    "race/race_80067390.c"
+    "race/race_800675BC.c"
+    "race/race_80067B88.c"
+    "race/race_80067D30.c"
+    "race/race_80067EB4.c"
+    "race/race_80068014.c"
+    "race/race_80068138.c"
+    "race/race_800683F8.c"
+    "race/race_8006856C.c"
+    "race/race_80068B58.c"
+    "race/race_80068D70.c"
+    "race/race_80068EE8.c"
+    "race/race_80069870.c"
+    "race/race_80069A80.c"
+    "race/race_80069B28.c"
+    "race/race_8006A088.c"
+    "race/race_8006A49C.c"
+    "race/race_8006B35C.c"
+    "race/race_8006C218.c"
+    "race/race_8006D56C.c"
+    "race/race_8006F394.c"
+    "race/race_8006F508.c"
+    "race/race_80070CA0.c"
+    "race/race_80070E6C.c"
+    "race/race_80071B40.c"
+    "race/race_80072120.c"
+    "race/race_800725F8.c"
+    "race/race_80072D48.c"
+    "race/race_80073478.c"
+    "race/race_80073B14.c"
+    "race/race_80074E70.c"
+    "race/race_800779D8.c"
+    "race/race_8007816C.c"
+    "race/race_800794A4.c"
+    "race/race_800794E8.c"
+    "race/race_8007D5D4.c"
+    "race/race_8007E7D8.c"
+    "race/race_8007E91C.c"
+    "race/race_80080128.c"
+    "race/race_800820F8.c"
+    "race/race_800824B4.c"
+    "race/race_80082898.c"
+    "race/race_80083214.c"
+    "race/race_800834E8.c"
+    "race/race_80083690.c"
+    "race/race_80083DB8.c"
+    "race/race_80083E68.c"
+    "race/race_80083F70.c"
+    "race/race_80084090.c"
+    "race/race_80084138.c"
+    "race/race_80084A28.c"
+    "race/race_80084B44.c"
+    "race/race_80084C24.c"
+    "race/race_80084DA4.c"
+    "race/race_800850C0.c"
+    "race/race_800851D8.c"
+    "race/race_800852D4.c"
+    "race/race_800854EC.c"
+    "race/race_800855E0.c"
+    "race/race_8008577C.c"
+    "race/race_80085AC4.c"
+    "race/race_80085D24.c"
+    "race/race_8008607C.c"
+    "race/race_800861E8.c"
+    "race/race_80086308.c"
+    "race/race_8008649C.c")
 set(RA_DECOMP_MATCHED_SRCS
     "${RA_MATCHED_DIR}/main_80011F80.c"
     "${RA_MATCHED_DIR}/main_80012074.c"
@@ -915,7 +1077,169 @@ set(RA_DECOMP_MATCHED_SRCS
     "${RA_RESUME_DIR}/race_8005F1E4.c"
     "${RA_RESUME_DIR}/race_8006A2A8.c"
     "${RA_RESUME_DIR}/main_800271FC.c"
-    "${RA_RESUME_DIR}/race_800860F4.c")
+    "${RA_RESUME_DIR}/race_800860F4.c"
+    "${RA_RESUME_DIR}/main_8001208C.c"
+    "${RA_RESUME_DIR}/main_80012B78.c"
+    "${RA_RESUME_DIR}/main_80013B60.c"
+    "${RA_MATCHED_DIR}/main_80013E68.c"
+    "${RA_RESUME_DIR}/main_80013E90.c"
+    "${RA_RESUME_DIR}/main_80013F3C.c"
+    "${RA_RESUME_DIR}/main_800140D4.c"
+    "${RA_RESUME_DIR}/main_80014C98.c"
+    "${RA_RESUME_DIR}/main_800163A4.c"
+    "${RA_RESUME_DIR}/main_80016440.c"
+    "${RA_RESUME_DIR}/main_80017438.c"
+    "${RA_RESUME_DIR}/main_80017554.c"
+    "${RA_RESUME_DIR}/main_800176BC.c"
+    "${RA_RESUME_DIR}/main_80017840.c"
+    "${RA_RESUME_DIR}/main_80017FB4.c"
+    "${RA_RESUME_DIR}/main_80018650.c"
+    "${RA_RESUME_DIR}/main_80018980.c"
+    "${RA_RESUME_DIR}/main_80018DE8.c"
+    "${RA_RESUME_DIR}/main_80018F08.c"
+    "${RA_RESUME_DIR}/main_80019838.c"
+    "${RA_RESUME_DIR}/main_80019C70.c"
+    "${RA_RESUME_DIR}/main_8001F8AC.c"
+    "${RA_RESUME_DIR}/main_8001FB0C.c"
+    "${RA_RESUME_DIR}/main_800206D8.c"
+    "${RA_RESUME_DIR}/main_80020974.c"
+    "${RA_RESUME_DIR}/main_80020A9C.c"
+    "${RA_RESUME_DIR}/main_80020B08.c"
+    "${RA_RESUME_DIR}/main_80020B78.c"
+    "${RA_RESUME_DIR}/main_80020EAC.c"
+    "${RA_RESUME_DIR}/main_800211B4.c"
+    "${RA_RESUME_DIR}/main_80021248.c"
+    "${RA_RESUME_DIR}/main_800214AC.c"
+    "${RA_RESUME_DIR}/main_80021604.c"
+    "${RA_RESUME_DIR}/main_80021778.c"
+    "${RA_RESUME_DIR}/main_80021ADC.c"
+    "${RA_RESUME_DIR}/main_80022080.c"
+    "${RA_RESUME_DIR}/main_8002290C.c"
+    "${RA_RESUME_DIR}/main_80022C94.c"
+    "${RA_RESUME_DIR}/main_80023EA4.c"
+    "${RA_RESUME_DIR}/main_8002414C.c"
+    "${RA_RESUME_DIR}/main_80025AC8.c"
+    "${RA_RESUME_DIR}/menus_80060724.c"
+    "${RA_RESUME_DIR}/menus_8006118C.c"
+    "${RA_RESUME_DIR}/menus_80061238.c"
+    "${RA_RESUME_DIR}/menus_80061EBC.c"
+    "${RA_RESUME_DIR}/menus_800623FC.c"
+    "${RA_RESUME_DIR}/menus_80062D48.c"
+    "${RA_RESUME_DIR}/menus_800630C8.c"
+    "${RA_RESUME_DIR}/menus_80065600.c"
+    "${RA_RESUME_DIR}/menus_80067898.c"
+    "${RA_RESUME_DIR}/menus_80067C80.c"
+    "${RA_RESUME_DIR}/menus_8006A524.c"
+    "${RA_RESUME_DIR}/menus_8006C278.c"
+    "${RA_RESUME_DIR}/menus_8006C810.c"
+    "${RA_RESUME_DIR}/menus_8006D3C4.c"
+    "${RA_RESUME_DIR}/menus_8006F9EC.c"
+    "${RA_MATCHED_DIR}/menus_800707D4.c"
+    "${RA_RESUME_DIR}/menus_8007169C.c"
+    "${RA_RESUME_DIR}/menus_80071ECC.c"
+    "${RA_RESUME_DIR}/menus_80072840.c"
+    "${RA_RESUME_DIR}/menus_8007296C.c"
+    "${RA_RESUME_DIR}/menus_80072B08.c"
+    "${RA_RESUME_DIR}/menus_80073174.c"
+    "${RA_RESUME_DIR}/menus_80074DCC.c"
+    "${RA_MATCHED_DIR}/race_8005EBE0.c"
+    "${RA_MATCHED_DIR}/race_8005F9B4.c"
+    "${RA_RESUME_DIR}/race_8005FB24.c"
+    "${RA_RESUME_DIR}/race_8005FD44.c"
+    "${RA_RESUME_DIR}/race_8005FE10.c"
+    "${RA_RESUME_DIR}/race_8005FF28.c"
+    "${RA_RESUME_DIR}/race_80060308.c"
+    "${RA_MATCHED_DIR}/race_80060F1C.c"
+    "${RA_RESUME_DIR}/race_80060FD0.c"
+    "${RA_MATCHED_DIR}/race_800621B0.c"
+    "${RA_RESUME_DIR}/race_8006220C.c"
+    "${RA_RESUME_DIR}/race_800627B0.c"
+    "${RA_RESUME_DIR}/race_800628E4.c"
+    "${RA_RESUME_DIR}/race_80062ADC.c"
+    "${RA_RESUME_DIR}/race_80062B5C.c"
+    "${RA_RESUME_DIR}/race_8006242C.c"
+    "${RA_RESUME_DIR}/race_80062D34.c"
+    "${RA_RESUME_DIR}/race_80062DAC.c"
+    "${RA_RESUME_DIR}/race_80062E74.c"
+    "${RA_RESUME_DIR}/race_80062F18.c"
+    "${RA_RESUME_DIR}/race_80063024.c"
+    "${RA_RESUME_DIR}/race_80063138.c"
+    "${RA_MATCHED_DIR}/race_800633D4.c"
+    "${RA_RESUME_DIR}/race_80063410.c"
+    "${RA_RESUME_DIR}/race_800640F4.c"
+    "${RA_RESUME_DIR}/race_800642C0.c"
+    "${RA_RESUME_DIR}/race_80064C00.c"
+    "${RA_RESUME_DIR}/race_80064F04.c"
+    "${RA_RESUME_DIR}/race_80064F90.c"
+    "${RA_RESUME_DIR}/race_80065034.c"
+    "${RA_RESUME_DIR}/race_8006522C.c"
+    "${RA_RESUME_DIR}/race_80066B8C.c"
+    "${RA_RESUME_DIR}/race_80067390.c"
+    "${RA_RESUME_DIR}/race_800675BC.c"
+    "${RA_RESUME_DIR}/race_80067B88.c"
+    "${RA_MATCHED_DIR}/race_80067D30.c"
+    "${RA_MATCHED_DIR}/race_80067EB4.c"
+    "${RA_MATCHED_DIR}/race_80068014.c"
+    "${RA_RESUME_DIR}/race_80068138.c"
+    "${RA_RESUME_DIR}/race_800683F8.c"
+    "${RA_RESUME_DIR}/race_8006856C.c"
+    "${RA_RESUME_DIR}/race_80068B58.c"
+    "${RA_RESUME_DIR}/race_80068D70.c"
+    "${RA_RESUME_DIR}/race_80068EE8.c"
+    "${RA_RESUME_DIR}/race_80069870.c"
+    "${RA_RESUME_DIR}/race_80069A80.c"
+    "${RA_RESUME_DIR}/race_80069B28.c"
+    "${RA_RESUME_DIR}/race_8006A088.c"
+    "${RA_RESUME_DIR}/race_8006A49C.c"
+    "${RA_RESUME_DIR}/race_8006B35C.c"
+    "${RA_RESUME_DIR}/race_8006C218.c"
+    "${RA_RESUME_DIR}/race_8006D56C.c"
+    "${RA_MATCHED_DIR}/race_8006F394.c"
+    "${RA_MATCHED_DIR}/race_8006F508.c"
+    "${RA_RESUME_DIR}/race_80070CA0.c"
+    "${RA_RESUME_DIR}/race_80070E6C.c"
+    "${RA_RESUME_DIR}/race_80071B40.c"
+    "${RA_MATCHED_DIR}/race_80072120.c"
+    "${RA_RESUME_DIR}/race_800725F8.c"
+    "${RA_RESUME_DIR}/race_80072D48.c"
+    "${RA_RESUME_DIR}/race_80073478.c"
+    "${RA_RESUME_DIR}/race_80073B14.c"
+    "${RA_RESUME_DIR}/race_80074E70.c"
+    "${RA_RESUME_DIR}/race_800779D8.c"
+    "${RA_RESUME_DIR}/race_8007816C.c"
+    "${RA_MATCHED_DIR}/race_800794A4.c"
+    "${RA_RESUME_DIR}/race_800794E8.c"
+    "${RA_RESUME_DIR}/race_8007D5D4.c"
+    "${RA_RESUME_DIR}/race_8007E7D8.c"
+    "${RA_RESUME_DIR}/race_8007E91C.c"
+    "${RA_RESUME_DIR}/race_80080128.c"
+    "${RA_RESUME_DIR}/race_800820F8.c"
+    "${RA_RESUME_DIR}/race_800824B4.c"
+    "${RA_RESUME_DIR}/race_80082898.c"
+    "${RA_RESUME_DIR}/race_80083214.c"
+    "${RA_RESUME_DIR}/race_800834E8.c"
+    "${RA_RESUME_DIR}/race_80083690.c"
+    "${RA_RESUME_DIR}/race_80083DB8.c"
+    "${RA_RESUME_DIR}/race_80083E68.c"
+    "${RA_RESUME_DIR}/race_80083F70.c"
+    "${RA_RESUME_DIR}/race_80084090.c"
+    "${RA_MATCHED_DIR}/race_80084138.c"
+    "${RA_RESUME_DIR}/race_80084A28.c"
+    "${RA_RESUME_DIR}/race_80084B44.c"
+    "${RA_RESUME_DIR}/race_80084C24.c"
+    "${RA_RESUME_DIR}/race_80084DA4.c"
+    "${RA_RESUME_DIR}/race_800850C0.c"
+    "${RA_RESUME_DIR}/race_800851D8.c"
+    "${RA_RESUME_DIR}/race_800852D4.c"
+    "${RA_RESUME_DIR}/race_800854EC.c"
+    "${RA_RESUME_DIR}/race_800855E0.c"
+    "${RA_RESUME_DIR}/race_8008577C.c"
+    "${RA_RESUME_DIR}/race_80085AC4.c"
+    "${RA_RESUME_DIR}/race_80085D24.c"
+    "${RA_RESUME_DIR}/race_8008607C.c"
+    "${RA_RESUME_DIR}/race_800861E8.c"
+    "${RA_RESUME_DIR}/race_80086308.c"
+    "${RA_RESUME_DIR}/race_8008649C.c")
 set(RA_DECOMP_RESUME
     "main/main_80011C98.c|main_80011C98"
     "main/main_800171F8.c|main_800171F8"
@@ -1372,7 +1696,154 @@ set(RA_DECOMP_MATCHED_RESUME
     "race_8005F1E4.c|race_8005F1E4"
     "race_8006A2A8.c|race_8006A2A8"
     "main_800271FC.c|main_800271FC"
-    "race_800860F4.c|race_800860F4")
+    "race_800860F4.c|race_800860F4"
+    "main_8001208C.c|main_8001208C"
+    "main_80012B78.c|main_80012B78"
+    "main_80013B60.c|main_80013B60"
+    "main_80013E90.c|main_80013E90"
+    "main_80013F3C.c|main_80013F3C"
+    "main_800140D4.c|main_800140D4"
+    "main_80014C98.c|main_80014C98"
+    "main_800163A4.c|main_800163A4"
+    "main_80016440.c|main_80016440"
+    "main_80017438.c|main_80017438"
+    "main_80017554.c|main_80017554"
+    "main_800176BC.c|main_800176BC"
+    "main_80017840.c|main_80017840"
+    "main_80017FB4.c|main_80017FB4"
+    "main_80018650.c|main_80018650"
+    "main_80018980.c|main_80018980"
+    "main_80018DE8.c|main_80018DE8"
+    "main_80018F08.c|main_80018F08"
+    "main_80019838.c|main_80019838"
+    "main_80019C70.c|main_80019C70"
+    "main_8001F8AC.c|main_8001F8AC"
+    "main_8001FB0C.c|main_8001FB0C"
+    "main_800206D8.c|main_800206D8"
+    "main_80020974.c|main_80020974"
+    "main_80020A9C.c|main_80020A9C"
+    "main_80020B08.c|main_80020B08"
+    "main_80020B78.c|main_80020B78"
+    "main_80020EAC.c|main_80020EAC"
+    "main_800211B4.c|main_800211B4"
+    "main_80021248.c|main_80021248"
+    "main_800214AC.c|main_800214AC"
+    "main_80021604.c|main_80021604"
+    "main_80021778.c|main_80021778"
+    "main_80021ADC.c|main_80021ADC"
+    "main_80022080.c|main_80022080"
+    "main_8002290C.c|main_8002290C"
+    "main_80022C94.c|main_80022C94"
+    "main_80023EA4.c|main_80023EA4"
+    "main_8002414C.c|main_8002414C"
+    "main_80025AC8.c|main_80025AC8"
+    "menus_80060724.c|menus_80060724"
+    "menus_8006118C.c|menus_8006118C"
+    "menus_80061238.c|menus_80061238"
+    "menus_80061EBC.c|menus_80061EBC"
+    "menus_800623FC.c|menus_800623FC"
+    "menus_80062D48.c|menus_80062D48"
+    "menus_800630C8.c|menus_800630C8"
+    "menus_80065600.c|menus_80065600"
+    "menus_80067898.c|menus_80067898"
+    "menus_80067C80.c|menus_80067C80"
+    "menus_8006A524.c|menus_8006A524"
+    "menus_8006C278.c|menus_8006C278"
+    "menus_8006C810.c|menus_8006C810"
+    "menus_8006D3C4.c|menus_8006D3C4"
+    "menus_8006F9EC.c|menus_8006F9EC"
+    "menus_8007169C.c|menus_8007169C"
+    "menus_80071ECC.c|menus_80071ECC"
+    "menus_80072840.c|menus_80072840"
+    "menus_8007296C.c|menus_8007296C"
+    "menus_80072B08.c|menus_80072B08"
+    "menus_80073174.c|menus_80073174"
+    "menus_80074DCC.c|menus_80074DCC"
+    "race_8005FB24.c|race_8005FB24"
+    "race_8005FD44.c|race_8005FD44"
+    "race_8005FE10.c|race_8005FE10"
+    "race_8005FF28.c|race_8005FF28"
+    "race_80060308.c|race_80060308"
+    "race_80060FD0.c|race_80060FD0"
+    "race_8006220C.c|race_8006220C"
+    "race_800627B0.c|race_800627B0"
+    "race_800628E4.c|race_800628E4"
+    "race_80062ADC.c|race_80062ADC"
+    "race_80062B5C.c|race_80062B5C"
+    "race_8006242C.c|race_8006242C"
+    "race_80062D34.c|race_80062D34"
+    "race_80062DAC.c|race_80062DAC"
+    "race_80062E74.c|race_80062E74"
+    "race_80062F18.c|race_80062F18"
+    "race_80063024.c|race_80063024"
+    "race_80063138.c|race_80063138"
+    "race_80063410.c|race_80063410"
+    "race_800640F4.c|race_800640F4"
+    "race_800642C0.c|race_800642C0"
+    "race_80064C00.c|race_80064C00"
+    "race_80064F04.c|race_80064F04"
+    "race_80064F90.c|race_80064F90"
+    "race_80065034.c|race_80065034"
+    "race_8006522C.c|race_8006522C"
+    "race_80066B8C.c|race_80066B8C"
+    "race_80067390.c|race_80067390"
+    "race_800675BC.c|race_800675BC"
+    "race_80067B88.c|race_80067B88"
+    "race_80068138.c|race_80068138"
+    "race_800683F8.c|race_800683F8"
+    "race_8006856C.c|race_8006856C"
+    "race_80068B58.c|race_80068B58"
+    "race_80068D70.c|race_80068D70"
+    "race_80068EE8.c|race_80068EE8"
+    "race_80069870.c|race_80069870"
+    "race_80069A80.c|race_80069A80"
+    "race_80069B28.c|race_80069B28"
+    "race_8006A088.c|race_8006A088"
+    "race_8006A49C.c|race_8006A49C"
+    "race_8006B35C.c|race_8006B35C"
+    "race_8006C218.c|race_8006C218"
+    "race_8006D56C.c|race_8006D56C"
+    "race_80070CA0.c|race_80070CA0"
+    "race_80070E6C.c|race_80070E6C"
+    "race_80071B40.c|race_80071B40"
+    "race_800725F8.c|race_800725F8"
+    "race_80072D48.c|race_80072D48"
+    "race_80073478.c|race_80073478"
+    "race_80073B14.c|race_80073B14"
+    "race_80074E70.c|race_80074E70"
+    "race_800779D8.c|race_800779D8"
+    "race_8007816C.c|race_8007816C"
+    "race_800794E8.c|race_800794E8"
+    "race_8007D5D4.c|race_8007D5D4"
+    "race_8007E7D8.c|race_8007E7D8"
+    "race_8007E91C.c|race_8007E91C"
+    "race_80080128.c|race_80080128"
+    "race_800820F8.c|race_800820F8"
+    "race_800824B4.c|race_800824B4"
+    "race_80082898.c|race_80082898"
+    "race_80083214.c|race_80083214"
+    "race_800834E8.c|race_800834E8"
+    "race_80083690.c|race_80083690"
+    "race_80083DB8.c|race_80083DB8"
+    "race_80083E68.c|race_80083E68"
+    "race_80083F70.c|race_80083F70"
+    "race_80084090.c|race_80084090"
+    "race_80084A28.c|race_80084A28"
+    "race_80084B44.c|race_80084B44"
+    "race_80084C24.c|race_80084C24"
+    "race_80084DA4.c|race_80084DA4"
+    "race_800850C0.c|race_800850C0"
+    "race_800851D8.c|race_800851D8"
+    "race_800852D4.c|race_800852D4"
+    "race_800854EC.c|race_800854EC"
+    "race_800855E0.c|race_800855E0"
+    "race_8008577C.c|race_8008577C"
+    "race_80085AC4.c|race_80085AC4"
+    "race_80085D24.c|race_80085D24"
+    "race_8008607C.c|race_8008607C"
+    "race_800861E8.c|race_800861E8"
+    "race_80086308.c|race_80086308"
+    "race_8008649C.c|race_8008649C")
 set(RA_DECOMP_MATCHED_ACCEPTED
     "main_80011F80.c|MatchedMain80011F80|F1D586E84BAB15F2"
     "main_80012074.c|MatchedMain80012074|8440FDBFFDB9A2B8"
@@ -2787,3 +3258,327 @@ set_source_files_properties("${RA_RESUME_DIR}/main_800271FC.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800271FC=rad_main_800271FC;func_80026170=rad_main_800271FC_func_80026170;func_800261F0=rad_main_800271FC_func_800261F0")
 set_source_files_properties("${RA_RESUME_DIR}/race_800860F4.c"
     PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800860F4=rad_race_800860F4;func_80060A88=rad_race_800860F4_func_80060A88")
+set_source_files_properties("${RA_RESUME_DIR}/main_8001208C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001208C=rad_main_8001208C;func_80012004=rad_main_8001208C_func_80012004;func_80023FF4=rad_main_8001208C_func_80023FF4;func_80012074=rad_main_8001208C_func_80012074;func_80028960=rad_main_8001208C_func_80028960;func_80023EA4=rad_main_8001208C_func_80023EA4")
+set_source_files_properties("${RA_RESUME_DIR}/main_80012B78.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80012B78=rad_main_80012B78;func_8002825C=rad_main_80012B78_func_8002825C;func_80030588=rad_main_80012B78_func_80030588;func_80030BE8=rad_main_80012B78_func_80030BE8;func_800282EC=rad_main_80012B78_func_800282EC;func_8002828C=rad_main_80012B78_func_8002828C;func_8001383C=rad_main_80012B78_func_8001383C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80013B60.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013B60=rad_main_80013B60;func_800393D0=rad_main_80013B60_func_800393D0")
+set_source_files_properties("${RA_MATCHED_DIR}/main_80013E68.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013E68=rad_main_80013E68")
+set_source_files_properties("${RA_RESUME_DIR}/main_80013E90.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013E90=rad_main_80013E90;func_800395D0=rad_main_80013E90_func_800395D0")
+set_source_files_properties("${RA_RESUME_DIR}/main_80013F3C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80013F3C=rad_main_80013F3C;func_800393D0=rad_main_80013F3C_func_800393D0")
+set_source_files_properties("${RA_RESUME_DIR}/main_800140D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800140D4=rad_main_800140D4;func_800393D0=rad_main_800140D4_func_800393D0")
+set_source_files_properties("${RA_RESUME_DIR}/main_80014C98.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80014C98=rad_main_80014C98;func_800392A0=rad_main_80014C98_func_800392A0")
+set_source_files_properties("${RA_RESUME_DIR}/main_800163A4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800163A4=rad_main_800163A4;func_80028A6C=rad_main_800163A4_func_80028A6C;func_80028AB0=rad_main_800163A4_func_80028AB0;func_80028960=rad_main_800163A4_func_80028960;func_800240DC=rad_main_800163A4_func_800240DC;func_800214AC=rad_main_800163A4_func_800214AC")
+set_source_files_properties("${RA_RESUME_DIR}/main_80016440.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80016440=rad_main_80016440;func_80028A6C=rad_main_80016440_func_80028A6C;func_80028960=rad_main_80016440_func_80028960;func_800240DC=rad_main_80016440_func_800240DC;func_8001649C=rad_main_80016440_func_8001649C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80017438.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017438=rad_main_80017438;func_8003A310=rad_main_80017438_func_8003A310")
+set_source_files_properties("${RA_RESUME_DIR}/main_80017554.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017554=rad_main_80017554;func_8005FD28=rad_main_80017554_func_8005FD28;func_8001B764=rad_main_80017554_func_8001B764")
+set_source_files_properties("${RA_RESUME_DIR}/main_800176BC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800176BC=rad_main_800176BC;func_80033744=rad_main_800176BC_func_80033744;func_80033440=rad_main_800176BC_func_80033440")
+set_source_files_properties("${RA_RESUME_DIR}/main_80017840.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017840=rad_main_80017840;func_8003418C=rad_main_80017840_func_8003418C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80017FB4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80017FB4=rad_main_80017FB4;func_80039FB0=rad_main_80017FB4_func_80039FB0")
+set_source_files_properties("${RA_RESUME_DIR}/main_80018650.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018650=rad_main_80018650;func_80023FF4=rad_main_80018650_func_80023FF4;func_80028A6C=rad_main_80018650_func_80028A6C;func_80028960=rad_main_80018650_func_80028960;func_800240DC=rad_main_80018650_func_800240DC;func_80018714=rad_main_80018650_func_80018714;func_8001294C=rad_main_80018650_func_8001294C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80018980.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018980=rad_main_80018980;func_80018E74=rad_main_80018980_func_80018E74;func_80018DE8=rad_main_80018980_func_80018DE8;func_80018E74__c0=rad_main_80018980_func_80018E74__c0;func_80018E74__c1=rad_main_80018980_func_80018E74__c1;func_80018E74__c2=rad_main_80018980_func_80018E74__c2;func_80018E74__c3=rad_main_80018980_func_80018E74__c3")
+set_source_files_properties("${RA_RESUME_DIR}/main_80018DE8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018DE8=rad_main_80018DE8;func_80018F50=rad_main_80018DE8_func_80018F50;func_8003418C=rad_main_80018DE8_func_8003418C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80018F08.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80018F08=rad_main_80018F08;func_80018F50=rad_main_80018F08_func_80018F50;func_80033350=rad_main_80018F08_func_80033350")
+set_source_files_properties("${RA_RESUME_DIR}/main_80019838.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80019838=rad_main_80019838;func_80039FE0=rad_main_80019838_func_80039FE0;func_8003A960=rad_main_80019838_func_8003A960;func_80039D40=rad_main_80019838_func_80039D40")
+set_source_files_properties("${RA_RESUME_DIR}/main_80019C70.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80019C70=rad_main_80019C70;func_80012704=rad_main_80019C70_func_80012704;func_80019DA8=rad_main_80019C70_func_80019DA8")
+set_source_files_properties("${RA_RESUME_DIR}/main_8001F8AC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001F8AC=rad_main_8001F8AC;func_80023FF4=rad_main_8001F8AC_func_80023FF4;func_80028A6C=rad_main_8001F8AC_func_80028A6C;func_80028960=rad_main_8001F8AC_func_80028960;func_8002409C=rad_main_8001F8AC_func_8002409C;func_8001F948=rad_main_8001F8AC_func_8001F948;func_8002821C=rad_main_8001F8AC_func_8002821C")
+set_source_files_properties("${RA_RESUME_DIR}/main_8001FB0C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8001FB0C=rad_main_8001FB0C;func_80028A6C=rad_main_8001FB0C_func_80028A6C;func_80028960=rad_main_8001FB0C_func_80028960;func_800240DC=rad_main_8001FB0C_func_800240DC;func_80023FF4=rad_main_8001FB0C_func_80023FF4;func_80027B64=rad_main_8001FB0C_func_80027B64")
+set_source_files_properties("${RA_RESUME_DIR}/main_800206D8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800206D8=rad_main_800206D8;func_80040B84=rad_main_800206D8_func_80040B84;func_80040C10=rad_main_800206D8_func_80040C10;func_800200D4=rad_main_800206D8_func_800200D4;func_80020090=rad_main_800206D8_func_80020090;func_800205F4=rad_main_800206D8_func_800205F4;func_80020114=rad_main_800206D8_func_80020114;func_80040B84__c0=rad_main_800206D8_func_80040B84__c0;func_80040C10__c1=rad_main_800206D8_func_80040C10__c1;func_80040C10__c2=rad_main_800206D8_func_80040C10__c2;func_800200D4__c3=rad_main_800206D8_func_800200D4__c3;func_80020090__c4=rad_main_800206D8_func_80020090__c4;func_80040B84__c5=rad_main_800206D8_func_80040B84__c5;func_80040C10__c6=rad_main_800206D8_func_80040C10__c6;func_800200D4__c7=rad_main_800206D8_func_800200D4__c7;func_80020090__c8=rad_main_800206D8_func_80020090__c8;func_800200D4__c9=rad_main_800206D8_func_800200D4__c9;func_80020090__c10=rad_main_800206D8_func_80020090__c10;func_80040C10__c11=rad_main_800206D8_func_80040C10__c11")
+set_source_files_properties("${RA_RESUME_DIR}/main_80020974.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020974=rad_main_80020974;func_8002ABE0=rad_main_80020974_func_8002ABE0;func_8002B124=rad_main_80020974_func_8002B124")
+set_source_files_properties("${RA_RESUME_DIR}/main_80020A9C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020A9C=rad_main_80020A9C;func_8002C9B8=rad_main_80020A9C_func_8002C9B8;func_800209CC=rad_main_80020A9C_func_800209CC")
+set_source_files_properties("${RA_RESUME_DIR}/main_80020B08.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020B08=rad_main_80020B08;func_8002ABE0=rad_main_80020B08_func_8002ABE0")
+set_source_files_properties("${RA_RESUME_DIR}/main_80020B78.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020B78=rad_main_80020B78;func_8002414C=rad_main_80020B78_func_8002414C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80020EAC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80020EAC=rad_main_80020EAC;func_800240DC=rad_main_80020EAC_func_800240DC;func_80021390=rad_main_80020EAC_func_80021390;func_80021470=rad_main_80020EAC_func_80021470;func_8003418C=rad_main_80020EAC_func_8003418C;func_80033314=rad_main_80020EAC_func_80033314;func_80033350=rad_main_80020EAC_func_80033350;func_8001294C=rad_main_80020EAC_func_8001294C;func_80021470__c0=rad_main_80020EAC_func_80021470__c0;func_8003418C__c1=rad_main_80020EAC_func_8003418C__c1;func_80021470__c2=rad_main_80020EAC_func_80021470__c2;func_8003418C__c3=rad_main_80020EAC_func_8003418C__c3")
+set_source_files_properties("${RA_RESUME_DIR}/main_800211B4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800211B4=rad_main_800211B4;func_80021390=rad_main_800211B4_func_80021390;func_80021470=rad_main_800211B4_func_80021470;func_8003418C=rad_main_800211B4_func_8003418C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80021248.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021248=rad_main_80021248;func_80015DD8=rad_main_80021248_func_80015DD8;func_80015F64=rad_main_80021248_func_80015F64;func_800221DC=rad_main_80021248_func_800221DC;func_80015F20=rad_main_80021248_func_80015F20;func_80033314=rad_main_80021248_func_80033314")
+set_source_files_properties("${RA_RESUME_DIR}/main_800214AC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800214AC=rad_main_800214AC;func_80021390=rad_main_800214AC_func_80021390;func_80021580=rad_main_800214AC_func_80021580")
+set_source_files_properties("${RA_RESUME_DIR}/main_80021604.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021604=rad_main_80021604;func_800239DC=rad_main_80021604_func_800239DC")
+set_source_files_properties("${RA_RESUME_DIR}/main_80021778.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021778=rad_main_80021778;func_80012704=rad_main_80021778_func_80012704;func_80021638=rad_main_80021778_func_80021638;func_80015EA4=rad_main_80021778_func_80015EA4")
+set_source_files_properties("${RA_RESUME_DIR}/main_80021ADC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80021ADC=rad_main_80021ADC;func_80012704=rad_main_80021ADC_func_80012704;func_80034CE0=rad_main_80021ADC_func_80034CE0;func_80034D64=rad_main_80021ADC_func_80034D64;func_8001294C=rad_main_80021ADC_func_8001294C")
+set_source_files_properties("${RA_RESUME_DIR}/main_80022080.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80022080=rad_main_80022080;func_80034CE0=rad_main_80022080_func_80034CE0;func_80034D64=rad_main_80022080_func_80034D64;func_80034CE0__c0=rad_main_80022080_func_80034CE0__c0;func_80034CE0__c1=rad_main_80022080_func_80034CE0__c1")
+set_source_files_properties("${RA_RESUME_DIR}/main_8002290C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8002290C=rad_main_8002290C;func_80034254=rad_main_8002290C_func_80034254;func_80021CBC=rad_main_8002290C_func_80021CBC;func_80022050=rad_main_8002290C_func_80022050;func_80022220=rad_main_8002290C_func_80022220;func_80021C4C=rad_main_8002290C_func_80021C4C;func_80025BE4=rad_main_8002290C_func_80025BE4")
+set_source_files_properties("${RA_RESUME_DIR}/main_80022C94.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80022C94=rad_main_80022C94;func_8003405C=rad_main_80022C94_func_8003405C;func_8003405C__c0=rad_main_80022C94_func_8003405C__c0;func_8003405C__c1=rad_main_80022C94_func_8003405C__c1")
+set_source_files_properties("${RA_RESUME_DIR}/main_80023EA4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80023EA4=rad_main_80023EA4;func_80023EE0=rad_main_80023EA4_func_80023EE0")
+set_source_files_properties("${RA_RESUME_DIR}/main_8002414C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8002414C=rad_main_8002414C;func_8002CA24=rad_main_8002414C_func_8002CA24;func_8002AAB4=rad_main_8002414C_func_8002AAB4")
+set_source_files_properties("${RA_RESUME_DIR}/main_80025AC8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80025AC8=rad_main_80025AC8;func_80025200=rad_main_80025AC8_func_80025200;func_80012704=rad_main_80025AC8_func_80012704;func_80025248=rad_main_80025AC8_func_80025248")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80060724.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80060724=rad_menus_80060724;func_80060C3C=rad_menus_80060724_func_80060C3C;func_80023FF4=rad_menus_80060724_func_80023FF4;func_800240DC=rad_menus_80060724_func_800240DC;func_80024B80=rad_menus_80060724_func_80024B80;func_80024110=rad_menus_80060724_func_80024110;func_80019950=rad_menus_80060724_func_80019950;func_8001B444=rad_menus_80060724_func_8001B444;func_80067784=rad_menus_80060724_func_80067784")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006118C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006118C=rad_menus_8006118C;func_80060F00=rad_menus_8006118C_func_80060F00;func_8006A6E0=rad_menus_8006118C_func_8006A6E0;func_8005FF88=rad_menus_8006118C_func_8005FF88;func_800615A4=rad_menus_8006118C_func_800615A4")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80061238.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80061238=rad_menus_80061238;func_80060F00=rad_menus_80061238_func_80060F00;func_8005FF88=rad_menus_80061238_func_8005FF88;func_800615A4=rad_menus_80061238_func_800615A4")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80061EBC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80061EBC=rad_menus_80061EBC;func_80063DBC=rad_menus_80061EBC_func_80063DBC;func_80065A10=rad_menus_80061EBC_func_80065A10;func_8005FF88=rad_menus_80061EBC_func_8005FF88;func_80067D50=rad_menus_80061EBC_func_80067D50;func_80062798=rad_menus_80061EBC_func_80062798")
+set_source_files_properties("${RA_RESUME_DIR}/menus_800623FC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800623FC=rad_menus_800623FC;func_800730B0=rad_menus_800623FC_func_800730B0;func_80062798=rad_menus_800623FC_func_80062798")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80062D48.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062D48=rad_menus_80062D48;func_8005FF88=rad_menus_80062D48_func_8005FF88;func_80065A10=rad_menus_80062D48_func_80065A10;func_80063DBC=rad_menus_80062D48_func_80063DBC;func_80067D50=rad_menus_80062D48_func_80067D50;func_80062F04=rad_menus_80062D48_func_80062F04")
+set_source_files_properties("${RA_RESUME_DIR}/menus_800630C8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800630C8=rad_menus_800630C8;func_8001FF20=rad_menus_800630C8_func_8001FF20;func_8005FF88=rad_menus_800630C8_func_8005FF88;func_80063DBC=rad_menus_800630C8_func_80063DBC;func_80067D50=rad_menus_800630C8_func_80067D50")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80065600.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80065600=rad_menus_80065600;func_8001AA38=rad_menus_80065600_func_8001AA38;func_80021ADC=rad_menus_80065600_func_80021ADC;func_800219B4=rad_menus_80065600_func_800219B4;func_80021CBC=rad_menus_80065600_func_80021CBC;func_80019014=rad_menus_80065600_func_80019014;func_80021248=rad_menus_80065600_func_80021248;func_800606F0=rad_menus_80065600_func_800606F0;func_80012704=rad_menus_80065600_func_80012704;func_800341F0=rad_menus_80065600_func_800341F0;func_8003418C=rad_menus_80065600_func_8003418C;func_80026CCC=rad_menus_80065600_func_80026CCC;func_80018888=rad_menus_80065600_func_80018888;func_800194C8=rad_menus_80065600_func_800194C8;func_800211B4=rad_menus_80065600_func_800211B4;func_800188A0=rad_menus_80065600_func_800188A0;func_80026C10=rad_menus_80065600_func_80026C10;func_80022050=rad_menus_80065600_func_80022050")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80067898.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067898=rad_menus_80067898;func_80034254=rad_menus_80067898_func_80034254;func_8001AA38=rad_menus_80067898_func_8001AA38")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80067C80.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067C80=rad_menus_80067C80;func_8003AF30=rad_menus_80067C80_func_8003AF30")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006A524.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006A524=rad_menus_8006A524;func_80033314=rad_menus_8006A524_func_80033314;func_800211B4=rad_menus_8006A524_func_800211B4;func_80033314__c0=rad_menus_8006A524_func_80033314__c0;func_80033314__c1=rad_menus_8006A524_func_80033314__c1")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006C278.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006C278=rad_menus_8006C278;func_800224D4=rad_menus_8006C278_func_800224D4;func_8006ABA8=rad_menus_8006C278_func_8006ABA8")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006C810.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006C810=rad_menus_8006C810;func_800224D4=rad_menus_8006C810_func_800224D4;func_8006ABA8=rad_menus_8006C810_func_8006ABA8")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006D3C4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006D3C4=rad_menus_8006D3C4;func_8001B55C=rad_menus_8006D3C4_func_8001B55C;func_80021CBC=rad_menus_8006D3C4_func_80021CBC;func_80022050=rad_menus_8006D3C4_func_80022050;func_80020EAC=rad_menus_8006D3C4_func_80020EAC;func_8001B588=rad_menus_8006D3C4_func_8001B588;func_8001B764=rad_menus_8006D3C4_func_8001B764;func_80022220=rad_menus_8006D3C4_func_80022220")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8006F9EC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006F9EC=rad_menus_8006F9EC;func_800707D4=rad_menus_8006F9EC_func_800707D4;func_80022050=rad_menus_8006F9EC_func_80022050;func_8006A71C=rad_menus_8006F9EC_func_8006A71C;func_8006A728=rad_menus_8006F9EC_func_8006A728;func_80018FB8=rad_menus_8006F9EC_func_80018FB8;func_80022220=rad_menus_8006F9EC_func_80022220")
+set_source_files_properties("${RA_MATCHED_DIR}/menus_800707D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800707D4=rad_menus_800707D4")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8007169C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007169C=rad_menus_8007169C;func_80019564=rad_menus_8007169C_func_80019564;func_8001B424=rad_menus_8007169C_func_8001B424;func_80022428=rad_menus_8007169C_func_80022428;func_80022C94=rad_menus_8007169C_func_80022C94")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80071ECC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80071ECC=rad_menus_80071ECC;func_800727B4=rad_menus_80071ECC_func_800727B4;func_80028A6C=rad_menus_80071ECC_func_80028A6C;func_80028960=rad_menus_80071ECC_func_80028960;func_8002833C=rad_menus_80071ECC_func_8002833C;func_8002834C=rad_menus_80071ECC_func_8002834C")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80072840.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80072840=rad_menus_80072840;func_800223A4=rad_menus_80072840_func_800223A4;func_80025AA8=rad_menus_80072840_func_80025AA8;func_8007296C=rad_menus_80072840_func_8007296C;func_80025B94=rad_menus_80072840_func_80025B94;func_80022C94=rad_menus_80072840_func_80022C94;func_80024FD0=rad_menus_80072840_func_80024FD0;func_80022220=rad_menus_80072840_func_80022220")
+set_source_files_properties("${RA_RESUME_DIR}/menus_8007296C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007296C=rad_menus_8007296C;func_80028A6C=rad_menus_8007296C_func_80028A6C;func_80028960=rad_menus_8007296C_func_80028960;func_8002407C=rad_menus_8007296C_func_8002407C;func_80078A18=rad_menus_8007296C_func_80078A18;func_800239DC=rad_menus_8007296C_func_800239DC;func_80072B08=rad_menus_8007296C_func_80072B08;func_80072BA8=rad_menus_8007296C_func_80072BA8;func_8002164C=rad_menus_8007296C_func_8002164C;func_800221DC=rad_menus_8007296C_func_800221DC")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80072B08.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80072B08=rad_menus_80072B08;func_8002F678=rad_menus_80072B08_func_8002F678;func_8002F7C8=rad_menus_80072B08_func_8002F7C8;func_8002D11C=rad_menus_80072B08_func_8002D11C")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80073174.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80073174=rad_menus_80073174;func_80069FDC=rad_menus_80073174_func_80069FDC;func_80074DCC=rad_menus_80073174_func_80074DCC;func_80074154=rad_menus_80073174_func_80074154;func_80071C2C=rad_menus_80073174_func_80071C2C;func_80075E18=rad_menus_80073174_func_80075E18;func_80073014=rad_menus_80073174_func_80073014;func_800763B0=rad_menus_80073174_func_800763B0;func_80071990=rad_menus_80073174_func_80071990;func_8006A6E0=rad_menus_80073174_func_8006A6E0;func_80016644=rad_menus_80073174_func_80016644;func_800168A8=rad_menus_80073174_func_800168A8;func_80018828=rad_menus_80073174_func_80018828;func_80021C4C=rad_menus_80073174_func_80021C4C")
+set_source_files_properties("${RA_RESUME_DIR}/menus_80074DCC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80074DCC=rad_menus_80074DCC;func_800224D4=rad_menus_80074DCC_func_800224D4;func_80018650=rad_menus_80074DCC_func_80018650;func_80018888=rad_menus_80074DCC_func_80018888;func_800219B4=rad_menus_80074DCC_func_800219B4;func_80023FF4=rad_menus_80074DCC_func_80023FF4;func_80016440=rad_menus_80074DCC_func_80016440;func_80016514=rad_menus_80074DCC_func_80016514;func_800163A4=rad_menus_80074DCC_func_800163A4;func_800211B4=rad_menus_80074DCC_func_800211B4;func_80033314=rad_menus_80074DCC_func_80033314;func_80075674=rad_menus_80074DCC_func_80075674;func_80075890=rad_menus_80074DCC_func_80075890;func_800717A4=rad_menus_80074DCC_func_800717A4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8005EBE0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005EBE0=rad_race_8005EBE0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8005F9B4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005F9B4=rad_race_8005F9B4")
+set_source_files_properties("${RA_RESUME_DIR}/race_8005FB24.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005FB24=rad_race_8005FB24;func_80033744=rad_race_8005FB24_func_80033744;func_80033440=rad_race_8005FB24_func_80033440")
+set_source_files_properties("${RA_RESUME_DIR}/race_8005FD44.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005FD44=rad_race_8005FD44;func_8003418C=rad_race_8005FD44_func_8003418C")
+set_source_files_properties("${RA_RESUME_DIR}/race_8005FE10.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005FE10=rad_race_8005FE10;func_8003418C=rad_race_8005FE10_func_8003418C")
+set_source_files_properties("${RA_RESUME_DIR}/race_8005FF28.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8005FF28=rad_race_8005FF28;func_8003418C=rad_race_8005FF28_func_8003418C")
+set_source_files_properties("${RA_RESUME_DIR}/race_80060308.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80060308=rad_race_80060308;func_80013A74=rad_race_80060308_func_80013A74;func_8007F0D0=rad_race_80060308_func_8007F0D0;func_8001B5B0=rad_race_80060308_func_8001B5B0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80060F1C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80060F1C=rad_race_80060F1C")
+set_source_files_properties("${RA_RESUME_DIR}/race_80060FD0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80060FD0=rad_race_80060FD0;func_800611A4=rad_race_80060FD0_func_800611A4;func_800607E8=rad_race_80060FD0_func_800607E8;func_80060A88=rad_race_80060FD0_func_80060A88;func_80060A88__c0=rad_race_80060FD0_func_80060A88__c0;func_80060A88__c1=rad_race_80060FD0_func_80060A88__c1")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800621B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800621B0=rad_race_800621B0")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006220C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006220C=rad_race_8006220C;func_800288F0=rad_race_8006220C_func_800288F0;func_8006049C=rad_race_8006220C_func_8006049C;func_80060A88=rad_race_8006220C_func_80060A88")
+set_source_files_properties("${RA_RESUME_DIR}/race_800627B0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800627B0=rad_race_800627B0;func_80064C48=rad_race_800627B0_func_80064C48")
+set_source_files_properties("${RA_RESUME_DIR}/race_800628E4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800628E4=rad_race_800628E4;func_80013AD8=rad_race_800628E4_func_80013AD8;func_80060A88=rad_race_800628E4_func_80060A88;func_80064C48=rad_race_800628E4_func_80064C48")
+set_source_files_properties("${RA_RESUME_DIR}/race_80062ADC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062ADC=rad_race_80062ADC;func_80064C00=rad_race_80062ADC_func_80064C00")
+set_source_files_properties("${RA_RESUME_DIR}/race_80062B5C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062B5C=rad_race_80062B5C;func_80067C4C=rad_race_80062B5C_func_80067C4C;func_80067D30=rad_race_80062B5C_func_80067D30;func_80064C48=rad_race_80062B5C_func_80064C48")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006242C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006242C=rad_race_8006242C;func_80013AAC=rad_race_8006242C_func_80013AAC;func_80015464=rad_race_8006242C_func_80015464;func_8003A330=rad_race_8006242C_func_8003A330;func_80060308=rad_race_8006242C_func_80060308")
+set_source_files_properties("${RA_RESUME_DIR}/race_80062D34.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062D34=rad_race_80062D34;func_80061210=rad_race_80062D34_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80062DAC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062DAC=rad_race_80062DAC;func_80064C00=rad_race_80062DAC_func_80064C00;func_80061210=rad_race_80062DAC_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80062E74.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062E74=rad_race_80062E74;func_80064C48=rad_race_80062E74_func_80064C48")
+set_source_files_properties("${RA_RESUME_DIR}/race_80062F18.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80062F18=rad_race_80062F18;func_80064C00=rad_race_80062F18_func_80064C00;func_80061210=rad_race_80062F18_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80063024.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063024=rad_race_80063024;func_80064C48=rad_race_80063024_func_80064C48;func_80061210=rad_race_80063024_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80063138.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063138=rad_race_80063138;func_80061210=rad_race_80063138_func_80061210")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800633D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800633D4=rad_race_800633D4")
+set_source_files_properties("${RA_RESUME_DIR}/race_80063410.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80063410=rad_race_80063410;func_80061210=rad_race_80063410_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_800640F4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800640F4=rad_race_800640F4;func_8005FC48=rad_race_800640F4_func_8005FC48;func_80067AC8=rad_race_800640F4_func_80067AC8;func_80060074=rad_race_800640F4_func_80060074")
+set_source_files_properties("${RA_RESUME_DIR}/race_800642C0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800642C0=rad_race_800642C0;func_800172F4=rad_race_800642C0_func_800172F4;func_80017368=rad_race_800642C0_func_80017368;func_80067AC8=rad_race_800642C0_func_80067AC8;func_800172F4__c0=rad_race_800642C0_func_800172F4__c0;func_800172F4__c1=rad_race_800642C0_func_800172F4__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_80064C00.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80064C00=rad_race_80064C00;func_800288F0=rad_race_80064C00_func_800288F0")
+set_source_files_properties("${RA_RESUME_DIR}/race_80064F04.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80064F04=rad_race_80064F04;func_80061210=rad_race_80064F04_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80064F90.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80064F90=rad_race_80064F90;func_80064C00=rad_race_80064F90_func_80064C00;func_80061210=rad_race_80064F90_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80065034.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80065034=rad_race_80065034;func_80064C48=rad_race_80065034_func_80064C48")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006522C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006522C=rad_race_8006522C;func_8003A310=rad_race_8006522C_func_8003A310;func_800335BC=rad_race_8006522C_func_800335BC;func_800334F4=rad_race_8006522C_func_800334F4;func_80033314=rad_race_8006522C_func_80033314;func_80034DD4=rad_race_8006522C_func_80034DD4")
+set_source_files_properties("${RA_RESUME_DIR}/race_80066B8C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80066B8C=rad_race_80066B8C;func_800140D4=rad_race_80066B8C_func_800140D4;func_8003A4D4=rad_race_80066B8C_func_8003A4D4;func_80069E44=rad_race_80066B8C_func_80069E44;func_800140D4__c0=rad_race_80066B8C_func_800140D4__c0;func_800140D4__c1=rad_race_80066B8C_func_800140D4__c1;func_800140D4__c2=rad_race_80066B8C_func_800140D4__c2")
+set_source_files_properties("${RA_RESUME_DIR}/race_80067390.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067390=rad_race_80067390;func_80068330=rad_race_80067390_func_80068330;func_8006B080=rad_race_80067390_func_8006B080;func_8006A088=rad_race_80067390_func_8006A088")
+set_source_files_properties("${RA_RESUME_DIR}/race_800675BC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800675BC=rad_race_800675BC;func_80072C30=rad_race_800675BC_func_80072C30")
+set_source_files_properties("${RA_RESUME_DIR}/race_80067B88.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067B88=rad_race_80067B88;func_8006C5F8=rad_race_80067B88_func_8006C5F8")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80067D30.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067D30=rad_race_80067D30")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80067EB4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80067EB4=rad_race_80067EB4")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80068014.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80068014=rad_race_80068014")
+set_source_files_properties("${RA_RESUME_DIR}/race_80068138.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80068138=rad_race_80068138;func_80014374=rad_race_80068138_func_80014374")
+set_source_files_properties("${RA_RESUME_DIR}/race_800683F8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800683F8=rad_race_800683F8;func_8007E680=rad_race_800683F8_func_8007E680;func_8007E610=rad_race_800683F8_func_8007E610;func_8007E91C=rad_race_800683F8_func_8007E91C;func_80013E68=rad_race_800683F8_func_80013E68")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006856C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006856C=rad_race_8006856C;func_80020664=rad_race_8006856C_func_80020664;func_80061210=rad_race_8006856C_func_80061210;func_80068848=rad_race_8006856C_func_80068848;func_80069E44=rad_race_8006856C_func_80069E44;func_80061210__c0=rad_race_8006856C_func_80061210__c0;func_80061210__c1=rad_race_8006856C_func_80061210__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_80068B58.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80068B58=rad_race_80068B58;func_8006E9B4=rad_race_80068B58_func_8006E9B4;func_80084658=rad_race_80068B58_func_80084658;func_80069DEC=rad_race_80068B58_func_80069DEC;func_80013E68=rad_race_80068B58_func_80013E68;func_80068A50=rad_race_80068B58_func_80068A50;func_80068278=rad_race_80068B58_func_80068278;func_8006EA3C=rad_race_80068B58_func_8006EA3C")
+set_source_files_properties("${RA_RESUME_DIR}/race_80068D70.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80068D70=rad_race_80068D70;func_80068EE8=rad_race_80068D70_func_80068EE8;func_8007E7D8=rad_race_80068D70_func_8007E7D8;func_80069588=rad_race_80068D70_func_80069588")
+set_source_files_properties("${RA_RESUME_DIR}/race_80068EE8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80068EE8=rad_race_80068EE8;func_80067C4C=rad_race_80068EE8_func_80067C4C;func_80069610=rad_race_80068EE8_func_80069610;func_80069870=rad_race_80068EE8_func_80069870;func_80061210=rad_race_80068EE8_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80069870.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069870=rad_race_80069870;func_80069920=rad_race_80069870_func_80069920")
+set_source_files_properties("${RA_RESUME_DIR}/race_80069A80.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069A80=rad_race_80069A80;func_800683A8=rad_race_80069A80_func_800683A8;func_80013A74=rad_race_80069A80_func_80013A74;func_80061210=rad_race_80069A80_func_80061210")
+set_source_files_properties("${RA_RESUME_DIR}/race_80069B28.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80069B28=rad_race_80069B28;func_8007983C=rad_race_80069B28_func_8007983C;func_80013AD8=rad_race_80069B28_func_80013AD8;func_8006E9B4=rad_race_80069B28_func_8006E9B4;func_80069DEC=rad_race_80069B28_func_80069DEC;func_800200D4=rad_race_80069B28_func_800200D4;func_80084658=rad_race_80069B28_func_80084658;func_80061210=rad_race_80069B28_func_80061210;func_800200D4__c0=rad_race_80069B28_func_800200D4__c0;func_800200D4__c1=rad_race_80069B28_func_800200D4__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006A088.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006A088=rad_race_8006A088;func_800288F0=rad_race_8006A088_func_800288F0;func_8003A4D4=rad_race_8006A088_func_8003A4D4;func_800393D0=rad_race_8006A088_func_800393D0;func_80014068=rad_race_8006A088_func_80014068;func_80039FE0=rad_race_8006A088_func_80039FE0;func_80067C4C=rad_race_8006A088_func_80067C4C;func_8006A2A8=rad_race_8006A088_func_8006A2A8;func_8006A348=rad_race_8006A088_func_8006A348;func_8006A49C=rad_race_8006A088_func_8006A49C")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006A49C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006A49C=rad_race_8006A49C;func_8003ABF0=rad_race_8006A49C_func_8003ABF0;func_8003AF30=rad_race_8006A49C_func_8003AF30")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006B35C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006B35C=rad_race_8006B35C;func_8007F964=rad_race_8006B35C_func_8007F964;func_8007E6F0=rad_race_8006B35C_func_8007E6F0;func_8006B498=rad_race_8006B35C_func_8006B498;func_8007E764=rad_race_8006B35C_func_8007E764;func_8007E610=rad_race_8006B35C_func_8007E610")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006C218.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006C218=rad_race_8006C218;func_8001476C=rad_race_8006C218_func_8001476C")
+set_source_files_properties("${RA_RESUME_DIR}/race_8006D56C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006D56C=rad_race_8006D56C;func_8006F010=rad_race_8006D56C_func_8006F010;func_8007E91C=rad_race_8006D56C_func_8007E91C")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006F394.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006F394=rad_race_8006F394")
+set_source_files_properties("${RA_MATCHED_DIR}/race_8006F508.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8006F508=rad_race_8006F508")
+set_source_files_properties("${RA_RESUME_DIR}/race_80070CA0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80070CA0=rad_race_80070CA0;func_80021CBC=rad_race_80070CA0_func_80021CBC;func_80019014=rad_race_80070CA0_func_80019014;func_80018888=rad_race_80070CA0_func_80018888;func_80070008=rad_race_80070CA0_func_80070008;func_800711A4=rad_race_80070CA0_func_800711A4;func_8007105C=rad_race_80070CA0_func_8007105C;func_80071280=rad_race_80070CA0_func_80071280;func_800710D0=rad_race_80070CA0_func_800710D0;func_80070E6C=rad_race_80070CA0_func_80070E6C;func_80022050=rad_race_80070CA0_func_80022050;func_80070008__c0=rad_race_80070CA0_func_80070008__c0;func_80070008__c1=rad_race_80070CA0_func_80070008__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_80070E6C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80070E6C=rad_race_80070E6C;func_800188A0=rad_race_80070E6C_func_800188A0;func_80018C40=rad_race_80070E6C_func_80018C40;func_800194C8=rad_race_80070E6C_func_800194C8;func_80018C40__c0=rad_race_80070E6C_func_80018C40__c0;func_80018C40__c1=rad_race_80070E6C_func_80018C40__c1;func_80018C40__c2=rad_race_80070E6C_func_80018C40__c2;func_80018C40__c3=rad_race_80070E6C_func_80018C40__c3")
+set_source_files_properties("${RA_RESUME_DIR}/race_80071B40.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80071B40=rad_race_80071B40;func_80026C10=rad_race_80071B40_func_80026C10;func_800194C8=rad_race_80071B40_func_800194C8;func_80075BFC=rad_race_80071B40_func_80075BFC;func_800759C0=rad_race_80071B40_func_800759C0")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80072120.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80072120=rad_race_80072120")
+set_source_files_properties("${RA_RESUME_DIR}/race_800725F8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800725F8=rad_race_800725F8;func_80084138=rad_race_800725F8_func_80084138;func_8005F1E4=rad_race_800725F8_func_8005F1E4")
+set_source_files_properties("${RA_RESUME_DIR}/race_80072D48.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80072D48=rad_race_80072D48;func_80026C10=rad_race_80072D48_func_80026C10;func_800194C8=rad_race_80072D48_func_800194C8")
+set_source_files_properties("${RA_RESUME_DIR}/race_80073478.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80073478=rad_race_80073478;func_80075498=rad_race_80073478_func_80075498")
+set_source_files_properties("${RA_RESUME_DIR}/race_80073B14.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80073B14=rad_race_80073B14;func_80075498=rad_race_80073B14_func_80075498;func_80075498__c0=rad_race_80073B14_func_80075498__c0;func_80075498__c1=rad_race_80073B14_func_80075498__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_80074E70.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80074E70=rad_race_80074E70;func_800188A0=rad_race_80074E70_func_800188A0;func_80026C10=rad_race_80074E70_func_80026C10;func_800194C8=rad_race_80074E70_func_800194C8;func_800188A0__c0=rad_race_80074E70_func_800188A0__c0;func_800188A0__c1=rad_race_80074E70_func_800188A0__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_800779D8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800779D8=rad_race_800779D8;func_80013AD8=rad_race_800779D8_func_80013AD8;func_80013A74=rad_race_800779D8_func_80013A74;func_80077F44=rad_race_800779D8_func_80077F44;func_80078988=rad_race_800779D8_func_80078988")
+set_source_files_properties("${RA_RESUME_DIR}/race_8007816C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007816C=rad_race_8007816C;func_8007F964=rad_race_8007816C_func_8007F964;func_8007E6F0=rad_race_8007816C_func_8007E6F0;func_8007E764=rad_race_8007816C_func_8007E764")
+set_source_files_properties("${RA_MATCHED_DIR}/race_800794A4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800794A4=rad_race_800794A4")
+set_source_files_properties("${RA_RESUME_DIR}/race_800794E8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800794E8=rad_race_800794E8;func_80078010=rad_race_800794E8_func_80078010")
+set_source_files_properties("${RA_RESUME_DIR}/race_8007D5D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007D5D4=rad_race_8007D5D4;func_80023FF4=rad_race_8007D5D4_func_80023FF4;func_800240DC=rad_race_8007D5D4_func_800240DC")
+set_source_files_properties("${RA_RESUME_DIR}/race_8007E7D8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007E7D8=rad_race_8007E7D8;func_80014B98=rad_race_8007E7D8_func_80014B98;func_8007E6F0=rad_race_8007E7D8_func_8007E6F0;func_8007E764=rad_race_8007E7D8_func_8007E764;func_8007ECC0=rad_race_8007E7D8_func_8007ECC0;func_8007E91C=rad_race_8007E7D8_func_8007E91C;func_8007ECC0__c0=rad_race_8007E7D8_func_8007ECC0__c0;func_8007ECC0__c1=rad_race_8007E7D8_func_8007ECC0__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_8007E91C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8007E91C=rad_race_8007E91C;func_800393D0=rad_race_8007E91C_func_800393D0;func_8003A4D4=rad_race_8007E91C_func_8003A4D4")
+set_source_files_properties("${RA_RESUME_DIR}/race_80080128.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80080128=rad_race_80080128;func_80080094=rad_race_80080128_func_80080094;func_8001B588=rad_race_80080128_func_8001B588;func_8008412C=rad_race_80080128_func_8008412C;func_8001B764=rad_race_80080128_func_8001B764;func_80084090=rad_race_80080128_func_80084090")
+set_source_files_properties("${RA_RESUME_DIR}/race_800820F8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800820F8=rad_race_800820F8;func_8001294C=rad_race_800820F8_func_8001294C;func_8001A090=rad_race_800820F8_func_8001A090;func_80019BE4=rad_race_800820F8_func_80019BE4;func_8005EB94=rad_race_800820F8_func_8005EB94;func_800820F8__self=rad_race_800820F8_func_800820F8__self;func_8001294C__c0=rad_race_800820F8_func_8001294C__c0;func_8001294C__c1=rad_race_800820F8_func_8001294C__c1;func_8001294C__c2=rad_race_800820F8_func_8001294C__c2;func_8001294C__c3=rad_race_800820F8_func_8001294C__c3")
+set_source_files_properties("${RA_RESUME_DIR}/race_800824B4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800824B4=rad_race_800824B4;func_80082558=rad_race_800824B4_func_80082558;func_8008261C=rad_race_800824B4_func_8008261C")
+set_source_files_properties("${RA_RESUME_DIR}/race_80082898.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80082898=rad_race_80082898;func_80084854=rad_race_80082898_func_80084854;func_800835D4=rad_race_80082898_func_800835D4")
+set_source_files_properties("${RA_RESUME_DIR}/race_80083214.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083214=rad_race_80083214;func_800140D4=rad_race_80083214_func_800140D4;func_80013B60=rad_race_80083214_func_80013B60;func_8003A4D4=rad_race_80083214_func_8003A4D4;func_80014068=rad_race_80083214_func_80014068")
+set_source_files_properties("${RA_RESUME_DIR}/race_800834E8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800834E8=rad_race_800834E8;func_8007E91C=rad_race_800834E8_func_8007E91C;func_8008261C=rad_race_800834E8_func_8008261C")
+set_source_files_properties("${RA_RESUME_DIR}/race_80083690.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083690=rad_race_80083690;func_80039860=rad_race_80083690_func_80039860;func_8007F0D0=rad_race_80083690_func_8007F0D0;func_8001B764=rad_race_80083690_func_8001B764")
+set_source_files_properties("${RA_RESUME_DIR}/race_80083DB8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083DB8=rad_race_80083DB8;func_80027144=rad_race_80083DB8_func_80027144;func_80083A84=rad_race_80083DB8_func_80083A84")
+set_source_files_properties("${RA_RESUME_DIR}/race_80083E68.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083E68=rad_race_80083E68;func_8005F1E4=rad_race_80083E68_func_8005F1E4;func_80060584=rad_race_80083E68_func_80060584")
+set_source_files_properties("${RA_RESUME_DIR}/race_80083F70.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80083F70=rad_race_80083F70;func_8005F1E4=rad_race_80083F70_func_8005F1E4;func_800607E8=rad_race_80083F70_func_800607E8")
+set_source_files_properties("${RA_RESUME_DIR}/race_80084090.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084090=rad_race_80084090;func_80060A88=rad_race_80084090_func_80060A88")
+set_source_files_properties("${RA_MATCHED_DIR}/race_80084138.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084138=rad_race_80084138")
+set_source_files_properties("${RA_RESUME_DIR}/race_80084A28.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084A28=rad_race_80084A28;func_800288F0=rad_race_80084A28_func_800288F0;func_800824B4=rad_race_80084A28_func_800824B4;func_8006049C=rad_race_80084A28_func_8006049C;func_800848DC=rad_race_80084A28_func_800848DC")
+set_source_files_properties("${RA_RESUME_DIR}/race_80084B44.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084B44=rad_race_80084B44;func_800288F0=rad_race_80084B44_func_800288F0;func_8006049C=rad_race_80084B44_func_8006049C;func_800848DC=rad_race_80084B44_func_800848DC")
+set_source_files_properties("${RA_RESUME_DIR}/race_80084C24.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084C24=rad_race_80084C24;func_80013AAC=rad_race_80084C24_func_80013AAC;func_800848DC=rad_race_80084C24_func_800848DC;func_80013AAC__c0=rad_race_80084C24_func_80013AAC__c0;func_80013AAC__c1=rad_race_80084C24_func_80013AAC__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_80084DA4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80084DA4=rad_race_80084DA4;func_800288F0=rad_race_80084DA4_func_800288F0;func_800848DC=rad_race_80084DA4_func_800848DC;func_800824B4=rad_race_80084DA4_func_800824B4")
+set_source_files_properties("${RA_RESUME_DIR}/race_800850C0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800850C0=rad_race_800850C0;func_800824B4=rad_race_800850C0_func_800824B4;func_800848DC=rad_race_800850C0_func_800848DC")
+set_source_files_properties("${RA_RESUME_DIR}/race_800851D8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800851D8=rad_race_800851D8;func_80060A88=rad_race_800851D8_func_80060A88")
+set_source_files_properties("${RA_RESUME_DIR}/race_800852D4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800852D4=rad_race_800852D4;func_80060A88=rad_race_800852D4_func_80060A88;func_80060FD0=rad_race_800852D4_func_80060FD0;func_80060A88__c0=rad_race_800852D4_func_80060A88__c0;func_80060A88__c1=rad_race_800852D4_func_80060A88__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_800854EC.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800854EC=rad_race_800854EC;func_800288F0=rad_race_800854EC_func_800288F0;func_80039FE0=rad_race_800854EC_func_80039FE0")
+set_source_files_properties("${RA_RESUME_DIR}/race_800855E0.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800855E0=rad_race_800855E0;func_80015464=rad_race_800855E0_func_80015464;func_8001B5B0=rad_race_800855E0_func_8001B5B0")
+set_source_files_properties("${RA_RESUME_DIR}/race_8008577C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8008577C=rad_race_8008577C;func_80061210=rad_race_8008577C_func_80061210;func_8003AD90=rad_race_8008577C_func_8003AD90")
+set_source_files_properties("${RA_RESUME_DIR}/race_80085AC4.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80085AC4=rad_race_80085AC4;func_800288F0=rad_race_80085AC4_func_800288F0;func_80061210=rad_race_80085AC4_func_80061210;func_80060A88=rad_race_80085AC4_func_80060A88")
+set_source_files_properties("${RA_RESUME_DIR}/race_80085D24.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80085D24=rad_race_80085D24;func_800288F0=rad_race_80085D24_func_800288F0;func_80061210=rad_race_80085D24_func_80061210;func_8003ABF0=rad_race_80085D24_func_8003ABF0")
+set_source_files_properties("${RA_RESUME_DIR}/race_8008607C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8008607C=rad_race_8008607C;func_800288F0=rad_race_8008607C_func_800288F0;func_80061210=rad_race_8008607C_func_80061210;func_8003AF30=rad_race_8008607C_func_8003AF30")
+set_source_files_properties("${RA_RESUME_DIR}/race_800861E8.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_800861E8=rad_race_800861E8;func_80060A88=rad_race_800861E8_func_80060A88")
+set_source_files_properties("${RA_RESUME_DIR}/race_80086308.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_80086308=rad_race_80086308;func_8001AC00=rad_race_80086308_func_8001AC00;func_80038EE4=rad_race_80086308_func_80038EE4;func_80039FE0=rad_race_80086308_func_80039FE0;func_8001AC00__c0=rad_race_80086308_func_8001AC00__c0;func_8001AC00__c1=rad_race_80086308_func_8001AC00__c1")
+set_source_files_properties("${RA_RESUME_DIR}/race_8008649C.c"
+    PROPERTIES COMPILE_DEFINITIONS "NON_MATCHING;PSX_MEM_PORT;func_8008649C=rad_race_8008649C;func_8003AD90=rad_race_8008649C_func_8003AD90")

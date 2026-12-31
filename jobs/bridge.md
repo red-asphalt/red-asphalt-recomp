@@ -3862,6 +3862,90 @@ ports with the nine hand-written ones.
 | 15 routes | DEMO0..2 in their recorded digests; all finished; 1,016,901,590 calls, 21,869 of them of the four and 23,620 of `DecompWheelSpinSteer`; 684,637 real resumes; 0 declined, 0 dropped, no body stops |
 | the same with `RA_RESUME_FORCE=1` | the same; 329,679,051 forced resumes, all came back, and 679,897 real ones |
 
+## RA87 - Locals in the original's frame (RA86 follow-up)
+
+Status: Review (2026-12-31).
+
+287 functions the coverage routes reach had matched C and no port. The
+largest group, 145, was refused for one reason: their C has a record, an
+array or a scalar whose address is taken, which the original keeps on its
+stack and hands to its callees.
+
+### Change
+
+`c_port.py` gives each such local the place gcc gave it, and `thunk_gen.py`
+holds the places against the listing (the rules are in the
+[bridge document](../documentation/03-hybrid-decomp-bridge.md), RA87). Record
+copies, brace lists, bitfields and functions as values came with it.
+
+- 174 of the 287 now pass both tools. 162 are wired opt-in (98 race, 41 main,
+  23 menus): 675 bodies, 1,539 resume sites. No translation of an accepted
+  body changed, so no pin moved.
+- The other twelve cannot be checked (boot code that never returns, wait
+  loops, functions run only at start-up); `decomp_calls.toml` names them.
+- `c_port.py write-all` and `thunk_gen.py transform @LIST` do in batches what
+  the build started once per body: 30 s for all translations.
+
+### Found by the checks
+
+- **Two layout rules were wrong.** Race `0x8006B35C` and `0x80063024`
+  diverged in 5 calls of DEMO1. A parameter whose address is taken stays in
+  its word of the caller's argument area, and the end of a block gives no
+  slot back. Both rules fixed; the listing check now asks that each place is
+  used.
+- **A resume record in the area a BIOS call may write.** With
+  `RA_RESUME_FORCE=1` the game stopped at start-up in main `0x80012B78`: the
+  BIOS function `open` stores into the 16 bytes at its caller's `$sp`, where
+  the record was. The tool reads a callee's stores from its code, and a BIOS
+  stub shows none. A thread switch in that call would have failed the same
+  way. Now a BIOS call counts as one that writes there. This moved the
+  records of eleven bodies: three new ones and eight accepted ones (main
+  `0x80012C68`, `0x8001F974`, `0x8001F9F0`; menus `0x800717A4`, `0x80071990`,
+  `0x80071B70`, `0x80071C2C`, `0x80071CDC`). The eight never failed: the BIOS
+  functions they call leave those bytes alone in the bundled OpenBIOS;
+  another BIOS may not. Menus `0x80071C2C`, `0x80071CDC` and `0x80071ECC` have
+  `home = true` for the room.
+
+### Checks
+
+"15 routes" as in RA81.
+
+| Run | Result |
+| --- | --- |
+| the 162, every call checked, six routes (DEMO0..2, race, menus, ending) | DEMO0..2 in their digests; 473,530 calls, all matched |
+| the same, the other nine routes | 377,813 calls, all matched |
+| all ports, every call checked (DEMO0, DEMO2, race) | 377,505 calls, all matched; 1 check abandoned in each run (menus `0x8006BF48`, see RA85) |
+| fault 1 (DEMO0, the 162) | caught all 91,588 calls |
+| fault 6 (DEMO0, the 162) | caught 52,676 calls, every one that names a frame record at a call; of the other 34,632, 30,283 are of bodies without one and 4,349 returned before their first call (4,278 more are leaves, where any fault is fault 1's) |
+| after the record moved: the eleven, every call checked, six routes | 73,534 calls, all matched |
+| the same without menus `0x80073174`, whose check hides the memory card bodies (cards, menus) | 29,668 calls, all matched; menus `0x80071B70`, hidden by `0x80071C2C`, alone in cards: 2 calls, matched |
+| after the record moved: all ports, every call checked (DEMO0) | 142,564 calls, all matched; 1 abandoned as above |
+| after the record moved: defaults and the 162, 15 routes | digests kept; 1,016,091,837 calls, 1,155,538 of them of the 162; 686,946 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 329,438,965 forced resumes, 2,277,606 of them of the 162, which all came back; 678,937 real ones |
+
+- Each of the 162 matched in at least one call.
+- Abandoned in these runs: menus `0x80072840` (a wait inside it), and menus
+  `0x8006C810` and `0x80073174` on some routes. Menus `0x8006C810` matched with
+  `RA_NATIVE_CHECK_WAIT=0`.
+
+Rule 4: 522 of the 571 call sites came back from a resume. Two bodies have no
+site a route reaches and stay opt-in when the rest is accepted: main
+`0x80018980` (8 sites) and menus `0x80067898` (2).
+
+### Open
+
+- 39 more call sites, in 17 bodies, that no forced run resumed (paths the
+  routes do not take): main `0x800206D8` (11 of 14), `0x80020A9C`,
+  `0x80020EAC`, `0x80022080`, `0x8002414C`, `0x80025AC8`; menus `0x8006118C`,
+  `0x8006F9EC`, `0x80071ECC`; race `0x80060FD0`, `0x800640F4`, `0x80064F90`,
+  `0x80068B58`, `0x8006B35C`, `0x80070CA0`, `0x8007E7D8`, `0x80084C24`.
+- One of 19,291,942 forced resumes of menus `0x80073020`, accepted before
+  this job, did not come back in ending2: not declined, no dropped call, the
+  route finished. RA82's open item, seen a second time, still unexplained.
+- Of the 287, 113 are still refused: a resume record that does not fit, jump
+  tables and `goto`, calls through a pointer, records passed or returned by
+  value, variadic calls, floating point, inline GTE code and 64-bit integers.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record
