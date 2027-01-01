@@ -309,9 +309,11 @@ class Flow:
     branch's successor is its delay slot, the slot's successors are the
     branch's destinations. `exits` are indices whose successor is the return.
     A `jal`'s slot continues after the call (index + 2); the call itself is
-    noted in `call_after_slot`."""
+    noted in `call_after_slot`. tables (RA88): the index of a `jr` through a
+    jump table -> the addresses it can go to (Program.jump_tables); without it
+    the slot of that `jr` is in `unknown`."""
 
-    def __init__(self, ins):
+    def __init__(self, ins, tables=None):
         self.ins = ins
         n = len(ins)
         idx = {x.addr: k for k, x in enumerate(ins)}
@@ -327,6 +329,9 @@ class Flow:
             if k > 0 and is_cti(ins[k - 1]):
                 b = ins[k - 1]
                 if b.op == 0 and b.funct == 8:
+                    if tables and k - 1 in tables:
+                        self.succ[k] += sorted({idx[t] for t in tables[k - 1]})
+                        continue
                     (self.exits if b.rs == 31 else self.unknown).append(k)
                     continue
                 if is_jal(b) or (b.op == 0 and b.funct == 9):
@@ -1267,6 +1272,27 @@ class Program:
                                  (self.piece(a) or self._raw_listing(a)))
         return self._flow[a]
 
+    def jump_tables(self, ins):
+        """RA88: index -> target addresses for each `jr` of a switch in ins: the
+        compiler's `sltiu r, x, N` .. `lw r, %lo(jtbl_A)($at)`, `jr r`. N words
+        are read at A, each of which has to be an address in ins; a `jr` that
+        does not look like this is left out."""
+        own, out = {i.addr for i in ins}, {}
+        for k, i in enumerate(ins):
+            if not (i.op == 0 and i.funct == 8 and i.rs != 31):
+                continue
+            j = k - 1
+            while j >= max(0, k - 4) and not ins[j].word:
+                j -= 1
+            m = re.search(r"%lo\(jtbl_([0-9A-Fa-f]{8})\)", ins[j].ops) if j >= 0 else None
+            if not m or ins[j].op != 35 or ins[j].rt != i.rs:
+                continue
+            n = next((ins[x].word & 0xFFFF for x in range(j - 1, max(-1, j - 10), -1) if ins[x].op == 11), 0)
+            ws = [self.word_at(int(m.group(1), 16) + 4 * x) for x in range(n)]
+            if ws and all(w in own for w in ws):
+                out[k] = ws
+        return out
+
     def _raw_listing(self, a):
         """Library code without a glabel (_raw_body), when it ends in a
         `jr $ra`; KeyError otherwise (nothing can be said about it)."""
@@ -2195,6 +2221,24 @@ def site_graph(fl: Flow, sites):
     for s in sites:
         g[s] = reach(s + 2)
     return g
+
+
+def site_returns(fl: Flow, sites):
+    """RA88: the sites (None: the entry) the function can leave after without
+    another call."""
+    stop, out = set(sites), set()
+    for a in [None, *sites]:
+        seen, work = set(), [0 if a is None else a + 2]
+        while work:
+            k = work.pop()
+            if k in seen or k >= len(fl.ins) or k in stop:
+                continue
+            seen.add(k)
+            if k in fl.exits or fl.outside[k] is not None:
+                out.add(a)
+                break
+            work.extend(fl.succ[k])
+    return out
 
 
 def def_value(i: Insn, fl: Flow = None, k=None, ends=None, taken=None):

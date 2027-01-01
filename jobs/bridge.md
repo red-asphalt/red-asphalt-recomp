@@ -3959,6 +3959,89 @@ ports with the nine hand-written ones.
 
 Menus `0x80073020` lost no forced resume this time; its open item stays.
 
+## RA88 - Bodies that branch (RA87 follow-up)
+
+Status: Review (2027-01-02).
+
+RA87 left 113 functions with matched C that the routes reach and the tools
+refused. This job takes the ones refused for their control flow or for the
+place of their resume record.
+
+### Change
+
+`switch`, `goto`, labels and jump tables go through the tools
+([bridge document](../documentation/03-hybrid-decomp-bridge.md), "Bodies that
+branch"). A new `c_flow.py` tells apart calls of one callee by what can follow
+them, where the order in the listing does not. Functions that set up their
+frame late and callees without a prototype came with it.
+
+- 37 bodies wired opt-in (9 main, 13 menus, 15 race): 712 bodies. No
+  translation of an accepted body changed.
+- Thirteen of them, race `0x80068EE8` and main `0x80019C70` have `home = true`:
+  the record does not fit in the frame alone. That moved the record of six
+  accepted bodies (main `0x80020114`, `0x80019C70`; menus `0x800738AC`; race
+  `0x80080378`, `0x800804D4`, `0x80068EE8`), which were checked again.
+- The checker folds a call that repeats the one before it exactly into a count
+  (`callrec.c`), so a screen that polls for a button can be checked. Faults 7
+  and 8 are its controls.
+
+### Found by the routes: a body that hangs
+
+Menus `0x8006DFA0`, the TOTAL CHAOS screen, was the 38th. Its check matched
+over a whole visit (3,988,723 calls), and then the menus route hung in it: the
+screen was drawn and no button did anything.
+
+Its loop waits until menus `0x80073020` reports a button. That one and its
+callee, main `0x80023264`, are native as well, so with the screen native no
+guest code runs in the loop. Interrupts are taken in guest code only: the pad
+was never read. A check cannot show this, because the replay hands the body the
+recorded answers. Only a route that plays the screen does.
+
+It is not wired; `decomp_calls.toml` says why. A scan of all 713 bodies for
+loops that wait on a call or on a global found no other: the rest empty a
+queue, walk a list, or wait through guest code (CD, memory card).
+
+### Checks
+
+"15 routes" as in RA81.
+
+| Run | Result |
+| --- | --- |
+| the 37, every call checked, 15 routes; six hidden by other checks alone on six routes; menus `0x8006C8AC`, `0x80063958` with `RA_NATIVE_CHECK_WAIT=0` | 728,055 calls, all matched; each body in at least one |
+| the six whose record moved, the same runs | 15,478 calls, all matched |
+| the same bodies with the changed checker (DEMO0, cards) | 74,484 calls, all matched |
+| all ports, every call checked (DEMO0), final build | 144,268 calls, all matched; 1 check abandoned (menus `0x8006BF48`) |
+| faults 1, 2, 3, 6 (DEMO0) | caught 65,127 (all), 56,599, 51,214, 15,795 calls |
+| faults 7, 8 and none (TOTAL CHAOS, a build with that body) | caught; caught; 699,136 calls matched |
+| defaults and the 37, 15 routes, final build | digests kept; 1,011,042,919 calls, 1,184,593 of them of the 37; 752,100 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 334,317,348 forced resumes, 3,521,510 of them of the 37, all came back; 751,285 real ones |
+| tool tests; `thunk_gen.py check`; framework patch `--check` | 159 passed, none skipped; current; applies |
+
+- Abandoned (a wait or a thread switch in the original's own code): menus
+  `0x80063958` and `0x8006C8AC` twice each, `0x80061B18` once; all three
+  matched in other calls. In the run of all ports, menus `0x8006BF48` (RA85).
+- The first fault 7 took one from the recorded count and was not caught. The
+  port's loop follows the recorded answers, so it made one call fewer and
+  nothing was wrong. The controls now make the port wrong instead.
+
+Rule 4: 215 of the 274 call sites came back from a resume. Race `0x80074668`
+returned before its two calls each time it ran and stays opt-in; the other 36
+can be accepted.
+
+### Open
+
+- 57 more call sites, in 13 bodies, that no run resumed: main `0x80019DA8`,
+  `0x800201B0`, `0x8002040C`; menus `0x80061764`, `0x80061B18`, `0x80062800`,
+  `0x800628D8`, `0x80062B14` (9 of 17), `0x80063958` (11 of 25), `0x80069EA8`,
+  `0x8006C8AC`, `0x80074154` (16 of 29); race `0x8007CADC`.
+- Menus `0x8006DFA0` needs guest code in its loop, for one by running the
+  original of menus `0x80073020` from there.
+- The scan for loops that wait was made by hand, not by `thunk_gen.py`. A new
+  body with such a loop is caught only by a route that plays it.
+- Of the 113, 76 are still without a port: 12 that cannot be checked (boot
+  code, wait loops), the rest refused, most for calls through a pointer, for
+  records passed or returned by value, or for a `$v0` the callers leave open.
+
 ## RA14 - Impure port validation
 
 Ports that call other guest functions cannot be run twice. Options: record

@@ -690,6 +690,41 @@ type) and functions as values (their guest addresses). Still refused: calls
 through a pointer from matched C, variadic calls, records passed or returned by
 value, floating point, inline assembly and 64-bit integers.
 
+Bodies that branch (RA88). `switch`, `goto` and labels stay in the C. A resume
+jumps to its label with a `goto`, which C lets into a switch or a loop, so only
+the analysis had to learn them:
+
+- `resume_xform.py` and `c_lower.py` take them with `flow=True`: what is live
+  at a label is what is live at its gotos, and a case falls into the next.
+  They are asked for it only when the body is refused without, so the bodies
+  wired before keep their text. A tool test compiles bodies, drops every call
+  of them by a `longjmp`, resumes each from its record and compares the calls
+  and values with the body as written.
+- A `jr` through a jump table goes to the words of the table the compiler's
+  bounds test lets through (`decomp_asm.Program.jump_tables`), each of which
+  must be an address in the function.
+- `c_flow.py` tells calls of one callee apart where the rules of RA48 do not.
+  It relates the graph of the C's calls (what can come next, through every
+  branch) to the graph of the listing's `jal`s: a C call can be a site only if
+  whatever can follow the one has a match that can follow the other, both ways.
+  Where the flow leaves two alike, such as two cases with the same calls, the
+  source order decides, if it fits. A merged tail (two C calls, one `jal`)
+  and a doubled loop test (one call, two `jal`s) come out right.
+- A function that lowers $sp after an early test has the frame of its one
+  `addiu $sp, $sp, -N`, when that comes before every call.
+- A callee without a prototype in the C (not declared, or declared as `f()`)
+  gets its arguments' promoted types, the same in every call of the body.
+
+`home = true` on a body moves the records of its wired callers above the area
+it takes, so their checks have to be made again.
+
+A loop that waits for an interrupt must run guest code. Interrupts are taken
+in guest code only, so a loop in which the body and everything it calls are
+native never sees the pad, the CD or the vertical blank change anything, and
+hangs (menus `0x8006DFA0`, not wired for this). The checker cannot find it:
+its replay supplies the recorded answers. Look at the loops of a new body, and
+run a route that plays it without checks.
+
 With this many bodies both steps run in batches: `c_port.py write-all LIST DIR`
 once at configure time, `thunk_gen.py transform @LIST` for 48 bodies per build
 command. A file is written only when its text changes.

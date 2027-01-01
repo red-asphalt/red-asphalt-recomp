@@ -36,7 +36,11 @@
  * the delta pool, is abandoned (counted, not compared); the original's
  * result still stands. RA45: a record held a full RAM copy at its call,
  * which limited a check to 8 calls; the RAM at a call is now rebuilt from
- * the changes (s_cur), so the limit is the pool.
+ * the changes (s_cur), so the limit is the pool. RA88: a call that repeats
+ * the one before in everything a record holds, with no change of memory in it
+ * or before it, is a count on that record (`repeat`): a loop that polls a
+ * function thousands of times a frame takes one record for each stretch in
+ * which nothing happens. The replay compares each repeat like any call.
  *
  * Interrupts (RA42): during the record the original's own code runs with
  * interrupts held off (SR IEc clear), as in a critical section; each callee
@@ -112,6 +116,7 @@ typedef struct {
     uint8_t  scr[RA_SCRATCH_SIZE];       /* scratchpad at the call (record) */
     Span     spans[RA_CALLREC_MAX_SPANS];
     int      nspans;
+    uint32_t repeat;                     /* RA88: more calls just like this one, right after it */
 } CallRec;
 
 enum { MODE_OFF, MODE_RECORD, MODE_REPLAY };
@@ -123,6 +128,8 @@ static const int k_callee_saved[10] = { 16, 17, 18, 19, 20, 21, 22, 23, 28, 30 }
 static int      s_mode;
 static int      s_depth;                  /* RECORD: nested callee depth */
 static int      s_ncalls, s_next, s_overflow;
+static uint32_t s_again;                  /* RA88: REPLAY: repeats of record s_next - 1 still to come */
+static uint64_t s_repeats;                /* RA88: RECORD: calls held as a repeat */
 static CallRec  s_rec[RA_CALLREC_MAX_CALLS];
 static uint8_t *s_pool;
 static uint32_t s_pool_used;
@@ -321,6 +328,24 @@ static void apply_dma(uint32_t off, uint32_t len, const uint8_t *prev)
 static int callee_back(struct CPUState *cpu);
 static int original_back(struct CPUState *cpu);
 
+/* RA88: the last record as a repeat of the one before, when nothing tells the
+ * two calls apart and neither the call nor the code before it changed memory. */
+static void fold_repeat(void)
+{
+    if (s_ncalls < 2 || s_overflow) return;
+    CallRec *p = &s_rec[s_ncalls - 2];
+    const CallRec *r = p + 1;
+    if (r->own_len || r->delta_len || r->dma_len) return;
+    if (p->target != r->target || p->site_ra != r->site_ra || p->sp != r->sp || p->hi != r->hi || p->lo != r->lo ||
+        memcmp(p->a, r->a, sizeof r->a) || memcmp(p->saved, r->saved, sizeof r->saved) ||
+        memcmp(p->gpr, r->gpr, sizeof r->gpr) || memcmp(p->gte_data, r->gte_data, sizeof r->gte_data) ||
+        memcmp(p->gte_ctrl, r->gte_ctrl, sizeof r->gte_ctrl) || memcmp(p->scr, r->scr, sizeof r->scr)) return;
+    p->repeat++;
+    p->cycles += r->cycles;
+    s_repeats++;
+    s_ncalls--;
+}
+
 /* Close the record of the callee in flight: on its return, or (RA51) when
  * its thread comes back to the call site after a switch. */
 static void callee_done(struct CPUState *cpu)
@@ -345,6 +370,7 @@ static void callee_done(struct CPUState *cpu)
     r->lo = cpu->lo;
     memcpy(r->gte_data, cpu->gte_data, sizeof r->gte_data);
     memcpy(r->gte_ctrl, cpu->gte_ctrl, sizeof r->gte_ctrl);
+    fold_repeat();
     /* After a switch the original's own return comes through the dispatcher. */
     if (s_detached) func_override_watch(s_before.gpr[31], original_back);
     else func_override_watch(0u, NULL);
@@ -369,6 +395,7 @@ int ra_callrec_callee(struct CPUState *cpu, uint32_t target)
         return 0;
     }
     CallRec *r = &s_rec[s_ncalls++];
+    r->repeat = 0;
     const int ci = callee_index(target);
     if (ci >= 0) s_recorded_by_callee[ci]++;
     r->target = target;
@@ -529,6 +556,10 @@ static void check_boundary(int k, const CallRec *r)
         const uint32_t base = pass ? RA_SCRATCH_BASE : 0x80000000u;
         if (!memcmp(x, y, size)) continue;
         for (uint32_t i = 0; i < size; i++) {
+            if ((i & 4095u) == 0u && size - i >= 4096u && !memcmp(x + i, y + i, 4096u)) {
+                i += 4095u;                /* RA88: an equal page (the dead frame always differs) */
+                continue;
+            }
             if (x[i] == y[i]) continue;
             const uint32_t g = base + i;
             int named = 0;
@@ -555,7 +586,9 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
         func_override_guest_call(cpu, target, site_ra);
         return cpu->gpr[2];
     }
-    const int k = s_next++;
+    const int again = s_again > 0;                  /* RA88: one more of the record just used */
+    const int k = again ? s_next - 1 : s_next++;
+    if (again) s_again--;
     if (k >= s_ncalls) {
         fail(k, "extra call", target);
         s_npending = 0;
@@ -563,9 +596,10 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
         return cpu->gpr[2];
     }
     const CallRec *r = &s_rec[k];
+    if (!again) s_again = r->repeat;
     uint32_t a1 = cpu->gpr[5];
     if (s_fault == 2 && k == 0) a1 ^= 4u;          /* negative control: a wrong argument */
-    if (r->target != target) fail(k, "call target", target);
+    if (r->target != (target ^ (s_fault == 8 && again ? 8u : 0u))) fail(k, "call target", target);
     else if (r->site_ra != site_ra) fail(k, "call $ra", site_ra);
     else if (((cmp_mask & 1u) && r->a[0] != cpu->gpr[4]) || ((cmp_mask & 2u) && r->a[1] != a1) ||
              ((cmp_mask & 4u) && r->a[2] != cpu->gpr[6]) || ((cmp_mask & 8u) && r->a[3] != cpu->gpr[7]))
@@ -586,17 +620,23 @@ uint32_t ra_call_masked(struct CPUState *cpu, uint32_t target, uint32_t site_ra,
     if (s_fault == 6 && s_npending) g_psx_ram[s_pending[0].addr & (RA_RAM_SIZE - 1u)] ^= 4u;
     /* RA52: device writes of the stretch before this call (s_cur is the
        original's RAM at its start). */
-    apply_dma(r->dma_off, r->dma_len, s_cur);
+    if (!again) apply_dma(r->dma_off, r->dma_len, s_cur);
     /* s_cur becomes the original's RAM at this call (RA45). */
-    apply_runs(r->own_off, r->own_len, s_cur, NULL);
+    if (!again) apply_runs(r->own_off, r->own_len, s_cur, NULL);
     /* Negative control for the rebuilt RAM: a wrong byte before the last
        call of a check that makes more than one. */
-    if (s_fault == 3 && k > 0 && k == s_ncalls - 1) g_psx_ram[0x1000] ^= 1u;
+    if (s_fault == 3 && k > 0 && k == s_ncalls - 1 && !again) g_psx_ram[0x1000] ^= 1u;
+    /* RA88: negative controls for the folded repeats, a wrong
+       byte at the last of a record (7); another function called while repeats
+       are to come, as by a port that leaves its loop early (8, above). */
+    if (s_fault == 7 && again && !s_again) g_psx_ram[0x1000] ^= 1u;
     if (s_fail_call < 0) check_boundary(k, r);
     s_npending = 0;
     /* Apply the callee's recorded effect and registers. */
-    apply_runs(r->delta_off, r->delta_len, g_psx_ram, g_psx_scratchpad);
-    apply_runs(r->delta_off, r->delta_len, s_cur, NULL);
+    if (!again) {
+        apply_runs(r->delta_off, r->delta_len, g_psx_ram, g_psx_scratchpad);
+        apply_runs(r->delta_off, r->delta_len, s_cur, NULL);
+    }
     static const int k_caller_saved[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 24, 25 };
     for (size_t i = 0; i < sizeof k_caller_saved / sizeof k_caller_saved[0]; i++)
         cpu->gpr[k_caller_saved[i]] = r->gpr[k_caller_saved[i]];
@@ -664,6 +704,7 @@ int ra_callrec_run(const RANativePort *port, RANativeStats *st, struct CPUState 
     s_pend = -1;
     s_detached = 0;
     s_ncalls = 0;
+    s_repeats = 0;
     s_overflow = 0;
     s_pool_used = 0;
     s_run_c0 = psx_cycle_count;
@@ -720,7 +761,7 @@ static void finish(struct CPUState *cpu)
         st->check_skipped++;
         return;
     }
-    st->calls_recorded += (uint64_t)s_ncalls;
+    st->calls_recorded += (uint64_t)s_ncalls + s_repeats;
     CPUState orig = *cpu;
     memcpy(s_ram_o, g_psx_ram, RA_RAM_SIZE);
     memcpy(s_scr_o, g_psx_scratchpad, RA_SCRATCH_SIZE);
@@ -733,6 +774,7 @@ static void finish(struct CPUState *cpu)
     s_dead_lo = before.gpr[29] - port->dead_stack;
     memcpy(s_cur, s_ram_s, RA_RAM_SIZE);
     s_next = 0;
+    s_again = 0;
     s_npending = 0;
     s_pending_regs = 0;
     s_fail_call = -1;
@@ -744,7 +786,8 @@ static void finish(struct CPUState *cpu)
     if (handled) apply_dma(s_tail_dma_off, s_tail_dma_len, s_cur);
     st->check_dma_bytes += s_dma_applied;
     if (s_fault == 1 && handled) cpu->gpr[(port->flags & RA_PORT_V0_DEAD) ? 16 : 2] ^= 1u;
-    if (handled && s_next < s_ncalls) fail(s_next, "missing call", s_rec[s_next].target);
+    if (handled && s_again) fail(s_next - 1, "missing call", s_rec[s_next - 1].target);
+    else if (handled && s_next < s_ncalls) fail(s_next, "missing call", s_rec[s_next].target);
 
     int bad_reg = -1;
     long ram_d = -1, scr_d = -1;

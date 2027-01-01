@@ -195,6 +195,24 @@ int func_80010000(R *r)
         self.assertIn("func_80020000((psx_u32)(((psx_u32)(r) + (psx_u32)(1) * 12u)), (short)(3))", text)
         self.assertLess(text.index("psx_mem.h"), text.index("extern void func_80020010"))
 
+    def test_call_without_a_prototype(self):
+        # RA88: not declared (int f()) or declared as `f()`: the arguments'
+        # promoted types; an argument's own call is made once
+        text, why = translate(Translate.REC + """
+extern void func_80020000();
+int func_80010000(R *r, short n)
+{
+    func_80020000(r, n);
+    return func_80020010(func_80020020(n));
+}
+""")
+        self.assertIsNone(why)
+        self.assertIn("extern void func_80020000(psx_u32, int);", text)
+        self.assertIn("extern int func_80020010(int);", text)
+        self.assertEqual(text.count("func_80020020("), 2)       # its declaration and the call
+        _, why = translate("int func_80010000(int *p) { return func_80020000(1) + func_80020000(p); }")
+        self.assertIn("two argument lists", why)
+
     def test_division_by_zero_stops(self):
         src = "int func_80010000(int a, int b) { return a / b; }"
         drv = r"""

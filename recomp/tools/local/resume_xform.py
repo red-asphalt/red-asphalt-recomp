@@ -28,6 +28,11 @@ Lifting it out of such a statement keeps C's evaluation order: what
 encloses the call runs after it either way, and nothing else in the
 statement has an effect. RA60: `for (I; C; S) B` runs I once, before the
 first C, so a call in I resumes as `{ I; } for (; C; S) B` would.
+
+RA88: with flow=True `switch`, `goto` and labels stay as they are. C lets a
+`goto` enter a switch or a loop, so a resume label can be anywhere; only the
+liveness has to follow the jumps. thunk_gen.py asks for it when the body is
+refused without, so the bodies taken before keep their text.
 """
 from __future__ import annotations
 
@@ -88,8 +93,9 @@ class Stmt:
 
 
 class Parser:
-    def __init__(self, toks: list[Tok]):
+    def __init__(self, toks: list[Tok], flow: bool = False):
         self.t = toks
+        self.flow = flow              # RA88: take switch, goto and labels
 
     def text(self, i):
         return self.t[i].text if i < len(self.t) else ""
@@ -120,13 +126,53 @@ class Parser:
         i = self.expect(i, "{")
         kids = []
         while self.text(i) != "}":
-            s = self.statement(i)
+            s = self.item(i)
             kids.append(s)
             i = s.last + 1
         return Stmt("compound", first, i, kids=kids)
 
+    def item(self, i) -> Stmt:
+        """A statement of a list, where a label can stand (RA88: as a
+        statement of its own before the one it names)."""
+        if self.flow and self.t[i].kind == "id" and self.text(i + 1) == ":" and \
+                self.text(i) not in KEYWORDS_BAD | KEYWORDS_STMT:
+            return Stmt("label", i, i + 1)
+        return self.statement(i)
+
+    def switch(self, i) -> Stmt:
+        """`switch (x) { case A: case B: ... }`; `groups`: ([label range, or
+        None for default], [Stmt]) per run of labels."""
+        j = self.expect(i + 1, "(")
+        k = self.until(j, {")"})
+        p = self.expect(k + 1, "{")
+        groups = []
+        while self.text(p) != "}":
+            if self.text(p) in ("case", "default"):
+                if not groups or groups[-1][1]:
+                    groups.append(([], []))
+                if self.text(p) == "default":
+                    groups[-1][0].append(None)
+                    p = self.expect(p + 1, ":")
+                else:
+                    q = self.until(p + 1, {":"})
+                    groups[-1][0].append((p + 1, q))
+                    p = q + 1
+                continue
+            if not groups:
+                raise Refused("a statement before the first case of a switch")
+            s = self.item(p)
+            groups[-1][1].append(s)
+            p = s.last + 1
+        out = Stmt("switch", i, p, exprs=[("cond", j, k)], kids=[s for _, ss in groups for s in ss])
+        out.groups = groups
+        return out
+
     def statement(self, i) -> Stmt:
         s = self.text(i)
+        if self.flow and s == "switch":
+            return self.switch(i)
+        if self.flow and s == "goto" and self.t[i + 1].kind == "id":
+            return Stmt("goto", i, self.expect(i + 2, ";") - 1)
         if s in KEYWORDS_BAD:
             raise Refused(f"'{s}' in the body")
         if s == "#":
@@ -279,8 +325,8 @@ class Plan:
 # ---- liveness -----------------------------------------------------------------
 # A point spills only the variables live after its call: read on some path
 # before being written. Statements are the structured subset the parser
-# accepts (no goto / switch / labels), so a backward pass over the tree is
-# exact up to expressions: an expression statement `x = ...` writes x after
+# accepts, so a backward pass over the tree (RA88: repeated until what is
+# live at each label no longer grows, when there are gotos) is exact up to expressions: an expression statement `x = ...` writes x after
 # reading its right side; any other mention of a variable is a read
 # (`x += 1`, `x++`, `f(x = y)` read x too, which only keeps it longer).
 # A variable whose address is taken (`&x`) is live everywhere.
@@ -303,6 +349,14 @@ class _Liveness:
         self.toks, self.names = toks, set(names)
         self.out = {}                       # id(stmt) -> live after it
         self.init_out = {}                  # id(for stmt) -> live after its first clause
+        self.labels = {}                    # RA88: label -> live there
+
+    def body(self, s):
+        while True:
+            before = dict(self.labels)
+            self.stmt(s, set(), set(), set())
+            if self.labels == before:
+                return
 
     def expr(self, lo, hi, out):
         x = _lead(self.toks, lo, hi, self.names)
@@ -319,6 +373,21 @@ class _Liveness:
             return out
         if k in ("empty", "decl"):
             return out
+        if k == "label":
+            name = self.toks[s.first].text
+            self.labels[name] = self.labels.get(name, set()) | out
+            return out
+        if k == "goto":
+            return set(self.labels.get(self.toks[s.first + 1].text, ()))
+        if k == "switch":
+            c = _uses(self.toks, s.exprs[0][1], s.exprs[0][2], self.names)
+            starts = set() if any(None in labels for labels, _ in s.groups) else set(out)
+            live = out                      # the last group falls out of the switch
+            for _, ss in reversed(s.groups):
+                for kid in reversed(ss):
+                    live = self.stmt(kid, live, out, cont)
+                starts |= live
+            return c | starts
         if k == "expr":
             return self.expr(s.exprs[0][1], s.exprs[0][2], out)
         if k == "return":
@@ -377,7 +446,7 @@ def point_live(toks, body, points, vars_):
     """point n -> the variables (in declaration order) live after its call."""
     names = [v.name for v in vars_]
     lv = _Liveness(toks, names)
-    lv.stmt(body, set(), set(), set())
+    lv.body(body)
     addr = _address_taken(toks, set(names))
     out = {}
     for pt in points:
@@ -418,10 +487,11 @@ def frame_addresses(toks, names):
     return out
 
 
-def plan(text: str, fn_name: str, hazardous: set[str], again: bool = False) -> Plan:
+def plan(text: str, fn_name: str, hazardous: set[str], again: bool = False, flow: bool = False) -> Plan:
     """Analyse fn_name in text (comments stripped) for the hazardous callee names.
     again (RA81): form the addresses of frame records again at a resume
-    instead of spilling them, for a body whose record does not fit."""
+    instead of spilling them, for a body whose record does not fit. flow
+    (RA88): take switch, goto and labels."""
     m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(fn_name) + r"\s*\(([^()]*)\)\s*\{", text)
     if not m:
         raise Refused(f"definition of {fn_name} not found")
@@ -438,8 +508,12 @@ def plan(text: str, fn_name: str, hazardous: set[str], again: bool = False) -> P
         i += 1
     cb = i
     toks = tokenize(text[ob:cb + 1], ob)
-    p = Parser(toks)
+    p = Parser(toks, flow)
     body = p.compound(0)
+    gone = {toks[s.first + 1].text for s in walk(body) if s.kind == "goto"} - \
+        {toks[s.first].text for s in walk(body) if s.kind == "label"}
+    if gone:
+        raise Refused(f"no label {min(gone)}")
     locals_, seen_stmt = [], False
     after_decls = toks[0].end
     for s in body.kids:

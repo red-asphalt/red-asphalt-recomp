@@ -3429,6 +3429,7 @@ accepted = "1454832619EFEAA2"
 file = "main/main_80019C70.c"
 name = "MatchedMain80019C70"
 credit = 347
+home = true
 accepted = "0BD8268BFC001E6C"
 
 [[matched]]
@@ -3951,6 +3952,7 @@ accepted = "ADA842ED35D3B5CF"
 file = "race/race_80068EE8.c"
 name = "MatchedRace80068EE8"
 credit = 219
+home = true
 accepted = "C736BE42E6717270"
 
 [[matched]]
@@ -4276,3 +4278,217 @@ file = "race/race_8008649C.c"
 name = "MatchedRace8008649C"
 credit = 54
 accepted = "C2EBF99284986A50"
+
+# ---- RA88: matched decomp C that branches (c_flow.py), and tight frames --------
+# switch, goto and jump tables; calls told apart by the control flow; a frame set
+# up late; functions C has no declaration of. `home = true`: the record does not
+# fit in the frame alone; race 0x80068EE8 and main 0x80019C70 (above) have it
+# since, as their callees' records took the area theirs was in. Credits from the
+# checks. Opt-in.
+# Not here: main 0x80012704 (ten callers would need `home = true` too) and race
+# 0x8005FF94 (a caller of its caller uses the area).
+
+[[matched]]
+file = "main/main_80019ADC.c"
+name = "MatchedMain80019ADC"
+credit = 82
+
+[[matched]]
+file = "main/main_80019DA8.c"
+name = "MatchedMain80019DA8"
+credit = 3549
+home = true
+
+[[matched]]
+file = "main/main_800201B0.c"
+name = "MatchedMain800201B0"
+credit = 31
+home = true
+
+[[matched]]
+file = "main/main_8002040C.c"
+name = "MatchedMain8002040C"
+credit = 27
+
+[[matched]]
+file = "main/main_80022220.c"
+name = "MatchedMain80022220"
+credit = 32
+
+[[matched]]
+file = "main/main_800224D4.c"
+name = "MatchedMain800224D4"
+credit = 49
+
+[[matched]]
+file = "main/main_80022774.c"
+name = "MatchedMain80022774"
+credit = 137
+home = true
+
+[[matched]]
+file = "main/main_80022A40.c"
+name = "MatchedMain80022A40"
+credit = 169
+home = true
+
+[[matched]]
+file = "main/main_800256C8.c"
+name = "MatchedMain800256C8"
+credit = 46
+
+[[matched]]
+file = "menus/menus_80061764.c"
+name = "MatchedMenus80061764"
+credit = 42
+
+[[matched]]
+file = "menus/menus_80061B18.c"
+name = "MatchedMenus80061B18"
+credit = 59
+
+[[matched]]
+file = "menus/menus_80062800.c"
+name = "MatchedMenus80062800"
+credit = 36
+
+[[matched]]
+file = "menus/menus_800628D8.c"
+name = "MatchedMenus800628D8"
+credit = 36
+
+[[matched]]
+file = "menus/menus_80062B14.c"
+name = "MatchedMenus80062B14"
+credit = 54
+
+[[matched]]
+file = "menus/menus_80063210.c"
+name = "MatchedMenus80063210"
+credit = 37
+
+[[matched]]
+file = "menus/menus_80063958.c"
+name = "MatchedMenus80063958"
+credit = 48
+
+[[matched]]
+file = "menus/menus_800673FC.c"
+name = "MatchedMenus800673FC"
+credit = 52
+
+[[matched]]
+file = "menus/menus_80067518.c"
+name = "MatchedMenus80067518"
+credit = 52
+
+[[matched]]
+file = "menus/menus_80067734.c"
+name = "MatchedMenus80067734"
+credit = 32
+
+[[matched]]
+file = "menus/menus_80069EA8.c"
+name = "MatchedMenus80069EA8"
+credit = 64
+home = true
+
+[[matched]]
+file = "menus/menus_8006C8AC.c"
+name = "MatchedMenus8006C8AC"
+credit = 27
+
+# Not here: menus 0x8006DFA0 (the TOTAL CHAOS screen). Its loop waits for menus
+# 0x80073020 to report a button, and that one and its callee are native too:
+# no guest code runs in the loop, so no interrupt is taken, the pad is never
+# read and the screen hangs. A check cannot show this (the replay gives the
+# body the recorded answers: 3,988,723 calls of one visit matched); the menus
+# route did.
+
+[[matched]]
+file = "menus/menus_80074154.c"
+name = "MatchedMenus80074154"
+credit = 929
+home = true
+
+[[matched]]
+file = "race/race_80066654.c"
+name = "MatchedRace80066654"
+credit = 256
+home = true
+
+[[matched]]
+file = "race/race_80067058.c"
+name = "MatchedRace80067058"
+credit = 172
+home = true
+
+[[matched]]
+file = "race/race_80069610.c"
+name = "MatchedRace80069610"
+credit = 227
+home = true
+
+[[matched]]
+file = "race/race_80069920.c"
+name = "MatchedRace80069920"
+credit = 179
+home = true
+
+[[matched]]
+file = "race/race_8006B554.c"
+name = "MatchedRace8006B554"
+credit = 225
+
+[[matched]]
+file = "race/race_8006D208.c"
+name = "MatchedRace8006D208"
+credit = 87
+home = true
+
+[[matched]]
+file = "race/race_8006D430.c"
+name = "MatchedRace8006D430"
+credit = 83
+
+[[matched]]
+file = "race/race_8006F010.c"
+name = "MatchedRace8006F010"
+credit = 37
+
+[[matched]]
+file = "race/race_80073D34.c"
+name = "MatchedRace80073D34"
+credit = 131
+home = true
+
+[[matched]]
+file = "race/race_80074668.c"
+name = "MatchedRace80074668"
+credit = 84
+
+[[matched]]
+file = "race/race_80078C7C.c"
+name = "MatchedRace80078C7C"
+credit = 40
+
+[[matched]]
+file = "race/race_80079A4C.c"
+name = "MatchedRace80079A4C"
+credit = 107
+home = true
+
+[[matched]]
+file = "race/race_80079F80.c"
+name = "MatchedRace80079F80"
+credit = 23
+
+[[matched]]
+file = "race/race_8007CADC.c"
+name = "MatchedRace8007CADC"
+credit = 31
+
+[[matched]]
+file = "race/race_8007FF74.c"
+name = "MatchedRace8007FF74"
+credit = 522

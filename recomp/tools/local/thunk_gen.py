@@ -50,6 +50,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decomp_asm as da  # noqa: E402
+import c_flow  # noqa: E402
 import c_lower  # noqa: E402
 import resume_xform as rx  # noqa: E402
 
@@ -540,16 +541,20 @@ def home_in_use(unit, addr):
 def resume_plan(text, b, names, again=False):
     """(the text to rewrite or None for text itself, its resume_xform.Plan):
     the C as it is when resume_xform takes it, else with its calls put in
-    statements of their own (RA81, c_lower.py)."""
-    try:
-        return None, rx.plan(text, b.self_name, names, again)
-    except rx.Refused as e:
-        why = e
-    try:
-        low = c_lower.lower(text, b.self_name, names, call_returns(b, names))
-    except rx.Refused as e:
-        raise rx.Refused(f"{why}; {e}" if str(e) != str(why) else str(e)) from None
-    return low, rx.plan(low, b.self_name, names, again)
+    statements of their own (RA81, c_lower.py). RA88: then the same two with
+    switch, goto and labels kept; last, so that the bodies the first two take
+    keep their text."""
+    for flow in (False, True):
+        try:
+            return None, rx.plan(text, b.self_name, names, again, flow)
+        except rx.Refused as e:
+            why = str(e)
+        try:
+            low = c_lower.lower(text, b.self_name, names, call_returns(b, names), flow)
+            return low, rx.plan(low, b.self_name, names, again, flow)
+        except rx.Refused as e:
+            why = f"{why}; {e}" if str(e) != why else why
+    raise rx.Refused(why)
 
 
 def call_returns(b, names):
@@ -694,14 +699,40 @@ class CCall:
         self.after = 0             # the jal comes after this access (its slot at most)
         self.before = 1 << 32      # the jal comes before this access
         self.lits = {}             # argument index -> literal value
+        self.inner = {}            # RA88: the same, seen through brackets too (`(int)(1)`)
         self.cand = set()          # the sites it can be (Site objects)
         self.by_order = False
+
+
+def literal(ts):
+    """RA88: the value of an argument (its token texts) that is a number in
+    casts and brackets, as c_port.py writes one; else None."""
+    while len(ts) > 2 and ts[0] == "(":
+        depth, j = 1, 0
+        while depth:
+            j += 1
+            depth += {"(": 1, ")": -1}.get(ts[j], 0)
+        if j == len(ts) - 1:
+            ts = ts[1:-1]
+        elif all(w in rx.TYPE_WORDS or w == "*" for w in ts[1:j]) and not {"char", "short"} & set(ts[1:j]):
+            ts = ts[j + 1:]
+        else:
+            return None
+    neg = ts[:1] == ["-"]
+    v = _num(ts[-1]) if len(ts) == 1 + neg else None
+    return None if v is None else (-v if neg else v) & 0xFFFFFFFF
 
 
 def c_calls(text, fn_name, names):
     """The calls to `names` in fn_name's body (text: comments stripped), in
     source order, with their anchors and literal arguments. Raises
     resume_xform.Refused for C the statement parser does not take."""
+    return c_calls_graph(text, fn_name, names)[0]
+
+
+def c_calls_graph(text, fn_name, names, every=None):
+    """(c_calls' list, c_flow.call_graph of the calls to `every` or None). RA88:
+    C with switch or goto is read too."""
     m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(fn_name) + r"\s*\(([^()]*)\)\s*\{", text)
     if not m:
         raise rx.Refused(f"definition of {fn_name} not found")
@@ -712,7 +743,12 @@ def c_calls(text, fn_name, names):
             break
         i += 1
     toks = rx.tokenize(text[ob:i + 1], ob)
-    body = rx.Parser(toks).compound(0)
+    try:
+        body = rx.Parser(toks).compound(0)
+    except rx.Refused:
+        body = rx.Parser(toks, True).compound(0)
+    # an access before a label may not run before what follows it
+    labels = any(s.kind == "label" for s in rx.walk(body))
     parent = {}
     for s in rx.walk(body):
         for k in s.kids:
@@ -786,13 +822,17 @@ def c_calls(text, fn_name, names):
                     v = _num(ts[-1]) if len(ts) == 1 + neg else None
                     if v is not None:
                         c.lits[k] = (-v if neg else v) & 0xFFFFFFFF
-                c.after = max(pre, default=0)
-                c.before = min(post, default=1 << 32)
+                    v = literal([t.text for t in arg])
+                    if v is not None:
+                        c.inner[k] = v
+                if not labels:
+                    c.after = max(pre, default=0)
+                    c.before = min(post, default=1 << 32)
                 out.append(c)
     out.sort(key=lambda c: c.start)
     for n, c in enumerate(out):
         c.n = n
-    return out
+    return out, None if every is None else c_flow.call_graph(toks, rx.Parser(toks, True).compound(0), every)
 
 
 class Site:
@@ -852,10 +892,12 @@ class Analysis:
         self.ins = ins
         self.guards = (ins[0].word, ins[1].word)
         fl = P.flow(body.addr) if ins is whole else da.Flow(ins)
+        if fl.unknown:
+            fl = da.Flow(ins, P.jump_tables(ins))       # RA88
         self.fl = fl
         if fl.unknown:
             self.errors.append("jump through a register (table) in the body")
-        self.frame = da.frame_size(ins)
+        self.frame = da.frame_size(ins) or self._late_frame(ins)
         ks = da.call_sites(ins)
         named = {body.target_of(n) for n in body.callees if n.endswith(INDIRECT)}
         ptrs = {}
@@ -935,12 +977,23 @@ class Analysis:
         if amb:
             self._tags(amb)
             if self.errors:
+                self._tags_by_flow(amb)
+            if self.errors:
                 return
         if self.sites:
             self._resumable(P)
             if self.errors:
                 return
         self._registers(P)
+
+    @staticmethod
+    def _late_frame(ins):
+        """RA88: the frame of a function that lowers $sp past its first
+        instructions (after an early test, or behind a long first block): its
+        one `addiu $sp, $sp, -N`, when it comes before every call; else 0."""
+        at = [k for k, i in enumerate(ins) if i.op == 9 and i.rs == 29 and i.rt == 29 and i.word & 0x8000]
+        ks = da.call_sites(ins)
+        return 0x10000 - (ins[at[0]].word & 0xFFFF) if len(at) == 1 and ks and at[0] < ks[0] else 0
 
     def _tags(self, amb):
         """RA48: the sites each C call to an ambiguous callee can be (see
@@ -982,6 +1035,65 @@ class Analysis:
                                            f"may be " + " or ".join(f"0x{s.addr:08X}" for s in left))
             self.tags += cs
         self.tags.sort(key=lambda c: c.start)
+
+    def _tags_by_flow(self, amb):
+        """RA88: the same from the control flow (c_flow.py), for a body _tags
+        refused: its errors stay when this does not settle it either."""
+        b = self.body
+        amb_names = {n for n in b.callees if b.target_of(n) in amb}
+        try:
+            calls, (cg, callee) = c_calls_graph(b.source(), b.self_name, amb_names, set(b.callees))
+        except rx.Refused as e:
+            self.errors.append(f"no call graph: {e}")
+            return
+        by_start = {c.start: c for c in calls}
+        ends = da.site_returns(self.fl, [s.k for s in self.sites])
+        sg = {(c_flow.ENTRY if a is None else a.addr):
+              {s.addr for s in v} | ({c_flow.EXIT} if (None if a is None else a.k) in ends else set())
+              for a, v in self.graph.items()}
+        site = {s.addr: s for s in self.sites}
+
+        def const_fits(c, s):
+            if not (c.after <= s.addr + 4 and s.addr < c.before):
+                return False
+            for j, v in c.inner.items():
+                r = self._resolve(da.at_call(self.fl, s.k, 4 + j), (s.k + 1,))
+                if r[0] == "const" and r[1] & 0xFFFFFFFF != v:
+                    return False
+            return True
+
+        can = {(c, a) for c in cg if c != c_flow.ENTRY for a, s in site.items()
+               if b.target_of(callee[c]) == s.target and (c not in by_start or const_fits(by_start[c], s))}
+        pairs = c_flow.match(cg, sg, lambda c, s: (c, s) in can)
+        if not pairs:
+            self.errors.append("the C's calls do not fit the listing's control flow")
+            return
+        left = c_flow.left_over(pairs, cg, sg)
+        ordered = set()
+        if left:
+            # alike as far as the flow tells (two cases with the same calls):
+            # the source order decides, where it fits what the flow says
+            for t in sorted(amb):
+                cs = [c.start for c in calls if b.target_of(c.name) == t]
+                ss = sorted(s.addr for s in self.sites if s.target == t)
+                if len(cs) == len(ss) and all(p in pairs for p in zip(cs, ss)):
+                    ordered |= set(cs)
+                    can = {p for p in can if p[0] not in cs} | set(zip(cs, ss))
+            pairs = c_flow.match(cg, sg, lambda c, s: (c, s) in can)
+            left = c_flow.left_over(pairs, cg, sg) if pairs else left
+        if left:
+            at, c, ss = left[0]
+            self.errors.append(f"by the control flow, after {at if at == c_flow.ENTRY else f'0x{at:08X}'} C call "
+                               f"{by_start[c].n if c in by_start else callee[c]} may be "
+                               + (" or ".join(f"0x{x:08X}" for x in ss) or "no site"))
+            return
+        for c in calls:
+            c.cand, c.by_order = {site[s] for x, s in pairs if x == c.start}, c.start in ordered
+            if not c.cand:
+                self.errors.append(f"C call {c.n} ({c.name}) is never reached")
+                return
+        self.errors.clear()
+        self.tags = calls
 
     def _resumable(self, P):
         """RA43: plan the resume points (resume_xform.py) and place the

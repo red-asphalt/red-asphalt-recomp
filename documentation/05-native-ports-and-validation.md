@@ -117,7 +117,11 @@ sequenceDiagram
   them for the compare (RA45; before, each call kept a full RAM copy, which
   limited a check to 8 calls). A check whose original makes more than 1024
   calls, or whose recorded changes exceed 8 MiB, is skipped
-  (`check_skipped`); the original still stands.
+  (`check_skipped`; `check_abandoned` when a later call of it switches
+  threads); the original still stands. RA88: a call that repeats the one
+  before it exactly, with no change of memory in between, is a count on that
+  record and not a record of its own, so a screen that polls for a button
+  thousands of times a frame can be checked. The replay compares every repeat.
 - Negative controls: `--fault` (`RA_NATIVE_CHECK_FAULT=1`) flips the native
   `$v0`; `RA_NATIVE_CHECK_FAULT=2` alters the first call's `$a1` as the
   checker sees it, exercising the boundary compare;
@@ -126,7 +130,9 @@ sequenceDiagram
   at a later call. `4` and `5` alter `$s0` and a register saved in the
   frame before a call that keeps the original's state (RA83,
   `ra_call_exact`). `6` alters the first byte of the frame record a port
-  names at a call (RA86). `RA_NATIVE_CHECK_HOLD=0` lets debug commands run inside
+  names at a call (RA86). `7` and `8` act on a repeated call (RA88): a wrong
+  RAM byte at its last repeat; a call of another function while repeats are
+  to come, as by a port that leaves its loop too early. `RA_NATIVE_CHECK_HOLD=0` lets debug commands run inside
   a check (RA69).
 - The report adds per port `calls_recorded`, `check_skipped` and
   `original_cycles.self_avg` (the original's cycles minus its callees':

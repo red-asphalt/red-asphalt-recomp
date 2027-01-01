@@ -21,6 +21,7 @@ from pathlib import Path
 
 RECOMP = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RECOMP / "tools" / "local"))
+import c_flow  # noqa: E402
 import c_lower  # noqa: E402
 import decomp_asm as da  # noqa: E402
 import thunk_gen as tg  # noqa: E402
@@ -1465,6 +1466,26 @@ class ResumeXform(unittest.TestCase):
         for src, want in cases.items():
             self.assertEqual(self.live(src), {1: want}, src)
 
+    def test_liveness_through_jumps(self):
+        # RA88: switch, goto and labels
+        V = "{\n    psx_u32 b, c;\n    b = a; c = a;\n    "
+        cases = {
+            # the next case reads b (it falls through), the default reads c
+            "switch (a) { case 1: func_80000100(0u); case 2: psx_w32(1u, b, 0u); break; default: a = c; }\n}\n": ["b"],
+            # a break leaves the switch: what follows it
+            "switch (a) { case 1: func_80000100(0u); break; case 2: a = b; }\n    psx_w32(1u, c, 0u);\n}\n": ["c"],
+            # a goto forward over the write, and back to a read
+            "func_80000100(0u); if (a) goto out; b = 1u; out: psx_w32(1u, b, 0u);\n}\n": ["a", "b"],
+            "again: if (c) psx_w32(1u, b, 0u); func_80000100(0u); if (a) goto again;\n}\n": ["a", "b", "c"],
+            # a continue inside a switch is the loop's
+            "for (c = 0u; c < 3u; c++) { switch (a) { case 1: func_80000100(0u); continue; } b = 1u; }\n}\n": ["a", "c"],
+        }
+        for src, want in cases.items():
+            pl = rx.plan(self.HEAD + V + src, "func_80000000", self.H, False, True)
+            self.assertEqual([v.name for v in pl.live[1]], want, src)
+        with self.assertRaises(rx.Refused):
+            rx.plan(self.HEAD + "{\n    func_80000100(a); goto x;\n}\n", "func_80000000", self.H, False, True)
+
     def test_record_per_point(self):
         src = ("{\n    psx_u32 b;\n    b = a;\n    func_80000100(0u);\n    psx_w32(1u, b, 0u);\n"
                "    func_80000100(0u);\n}\n")
@@ -1530,6 +1551,80 @@ class ResumeXform(unittest.TestCase):
                       "                r = psx_frame_record(0x80000010u, 8u, 4u);", out)
 
 
+class CallFlow(unittest.TestCase):
+    """RA88: c_flow.py, and the switch of a listing."""
+
+    def graph(self, body):
+        toks = rx.tokenize(body)
+        cg, callee = c_flow.call_graph(toks, rx.Parser(toks, True).compound(0), {"f", "g", "h"})
+        order = {c: f"{callee[c]}{n}" for n, c in enumerate(sorted(callee))}
+        nm = lambda x: order.get(x, x)  # noqa: E731
+        return {nm(k): {nm(x) for x in v} for k, v in cg.items()}
+
+    def test_call_graph(self):
+        self.assertEqual(self.graph("{ if (a && f(b)) g(1); else h(2); }"),
+                         {"entry": {"f0", "h2"}, "f0": {"g1", "h2"}, "g1": {"exit"}, "h2": {"exit"}})
+        self.assertEqual(self.graph("{ while (f(a)) { if (b) break; g(1); } h(2); }"),
+                         {"entry": {"f0"}, "f0": {"g1", "h2"}, "g1": {"f0"}, "h2": {"exit"}})
+        self.assertEqual(self.graph("{ do { f(a); } while (0); for (;;) { g(1); if (a) return; } }"),
+                         {"entry": {"f0"}, "f0": {"g1"}, "g1": {"g1", "exit"}})
+        self.assertEqual(self.graph("{ switch (f(a)) { case 1: g(1); case 2: h(2); break; case 3: goto x; } g(3); x: ; }"),
+                         {"entry": {"f0"}, "f0": {"g1", "h2", "g3", "exit"}, "g1": {"h2"}, "h2": {"g3"}, "g3": {"exit"}})
+
+    def match(self, cg, sg, can):
+        pairs = c_flow.match(cg, sg, lambda c, s: s in can[c])
+        return pairs, c_flow.left_over(pairs, cg, sg)
+
+    def test_match(self):
+        E, X = c_flow.ENTRY, c_flow.EXIT
+        # two calls of one callee, told apart by what follows them
+        cg = {E: {"a", "b"}, "a": {"c"}, "b": {X}, "c": {X}}
+        can = {"a": {1, 2}, "b": {1, 2}, "c": {3}}
+        pairs, left = self.match(cg, {E: {1, 2}, 1: {3}, 2: {X}, 3: {X}}, can)
+        self.assertEqual(pairs, {(E, E), ("a", 1), ("b", 2), ("c", 3)})
+        self.assertEqual(left, [])
+        # a merged tail: both calls are the one jal
+        cg2 = {E: {"a", "b"}, "a": {X}, "b": {X}}
+        pairs, left = self.match(cg2, {E: {1}, 1: {X}}, {"a": {1}, "b": {1}})
+        self.assertEqual((pairs, left), ({(E, E), ("a", 1), ("b", 1)}, []))
+        # a doubled loop test: one call, two jals, never both next
+        cg3 = {E: {"a"}, "a": {"b", X}, "b": {"a"}}
+        pairs, left = self.match(cg3, {E: {1}, 1: {2, X}, 2: {3}, 3: {2, X}}, {"a": {1, 3}, "b": {2}})
+        self.assertEqual((pairs, left), ({(E, E), ("a", 1), ("b", 2), ("a", 3)}, []))
+        # nothing tells these two apart
+        _, left = self.match(cg2, {E: {1, 2}, 1: {X}, 2: {X}}, {"a": {1, 2}, "b": {1, 2}})
+        self.assertEqual(len(left), 2)
+        # a path the listing does not have
+        self.assertEqual(self.match(cg, {E: {1}, 1: {3}, 3: {X}}, can)[0], set())
+
+    def test_literal(self):
+        for src, want in {"1": 1, "(int)(1)": 1, "(unsigned int)((int)(-2))": 0xFFFFFFFE, "((3u))": 3,
+                          "(short)(1)": None, "(1) + (2)": None, "a": None, "(int)(a)": None}.items():
+            self.assertEqual(tg.literal([t.text for t in rx.tokenize(src)]), want, src)
+
+    def test_jump_table(self):
+        F, J = 0x80010000, 0x80010100
+        code = [((11 << 26) | (A0 << 21) | (V0 << 16) | 2, "sltiu", "$v0, $a0, 0x2"), beq(V0, ZERO, 8), NOP,
+                (lui(1, 0x8001), "lui", "$at, %hi(jtbl_80010100)"), addu(1, 1, V0),
+                ((35 << 26) | (1 << 21) | (V0 << 16) | 0x100, "lw", "$v0, %lo(jtbl_80010100)($at)"), NOP,
+                (V0 << 21) | 8, NOP, NOP, JR_RA, NOP]
+
+        def tables(words):
+            d = Path(tempfile.mkdtemp())
+            (d / "u").mkdir()
+            (d / "u" / "t.s").write_text(listing({F: code}) + "dlabel jtbl_80010100\n" + "".join(
+                f"    /* 0 {J + 4 * k:08X} {w.to_bytes(4, 'little').hex().upper()} */ .word 0x{w:08X}\n"
+                for k, w in enumerate(words)), encoding="utf-8")
+            P = da.Program(d, ["u"])
+            return P, P.jump_tables(P.funcs[F])
+        P, ts = tables([F + 36, F + 40, F + 44])
+        self.assertEqual(ts, {7: [F + 36, F + 40]})         # as many words as the test lets through
+        fl = da.Flow(P.funcs[F], ts)
+        self.assertEqual((fl.unknown, fl.succ[8]), ([], [9, 10]))
+        self.assertEqual(da.Flow(P.funcs[F]).unknown, [8])
+        self.assertEqual(tables([F + 36, 0x80020000])[1], {})   # a word outside the function
+
+
 class CLower(unittest.TestCase):
     """RA81: c_lower.py on synthetic bodies."""
     R = {"f": ("int", "signed"), "g": ("void", "void"), "h": ("void *", "pointer")}
@@ -1552,8 +1647,60 @@ class CLower(unittest.TestCase):
         "{ f(a) && f(b); a ? f(1) : f(2); (void)(f(3)); (a & 1) ? g(a) : g(b); return 0; }",
     ]
 
-    def lower(self, body, name="t"):
-        return c_lower.lower(f"int {name}(int a, int b)\n{body}\n", name, set(self.R), self.R)
+    # RA88: kept as they are with flow=True
+    FLOW = [
+        "{ int n; n = a; switch (f(a)) { case 0: g(n); case 1: case 2: n = f(b) + n; break; default: if (b) break; "
+        "g(3); n++; case 9: return n + f(n); } g(n); return n; }",
+        "{ int n, k; n = 0; k = b; again: n++; g(k); if (f(n) > 7 && n < 9) goto again; k += n; if (a) goto out; "
+        "g(k); k = f(k); out: return n + k; }",
+        "{ int i, s; s = a; for (i = 0; i < 5; i++) { switch (i & 3) { case 0: continue; case 1: s += f(i); break; "
+        "case 2: if (s & 1) goto set; g(s); default: s ^= 5; set: s += i; } g(s); } return s; }",
+        "{ int n; n = a & 7; do { if (n & 1) continue; g(n); } while (f(n) && n-- > 0); return n; }",
+        "{ int i; for (i = 0; i < 9; i += f(i) + 1) { if (i & 2) continue; g(i); } return i; }",
+        "{ int i, t; t = b; for (i = 0; ; i++) { if (i > 4) goto fail; if (f(i) == 3) { t = i; continue; } "
+        "if (t & 1) break; g(t); } return t; fail: g(i); return t - 1; }",
+        "{ int s; s = b; switch (a & 3) { case 2: { int q; q = f(s); s += q; } g(a); break; case 3: "
+        "while (s < 9) { s += f(s) + 1; if (s == 5) goto end; } } end: g(s); return s; }",
+        # needed only past the goto, forward and back
+        "{ int k, n; k = b; n = f(a); if (n > 5) goto out; k = 3; g(n); return 1; out: g(k); return k; }",
+        "{ int k, m, n; m = 0; k = b; goto in; top: g(k); m++; in: n = f(m); if (n > 5 && m < 4) goto top; "
+        "k = 1; g(n); return k; }",
+    ]
+
+    def lower(self, body, name="t", flow=False):
+        return c_lower.lower(f"int {name}(int a, int b)\n{body}\n", name, set(self.R), self.R, flow)
+
+    LOG = ["#include <stdio.h>", "#include <setjmp.h>", "#include <string.h>",
+           "static int st, lg[4096], nl; static void log_(int k, int v) "
+           "{ if (nl < 4094) { lg[nl++] = k; lg[nl++] = v; } }",
+           "static int f(int x) { log_(1, x); st = st * 69069 + x + 1; return (st >> 16) & 15; }",
+           "static void g(int x) { log_(2, x); st ^= x * 40503; }",
+           "static void *h(int x) { log_(3, x); return x & 1 ? &st : 0; }"]
+
+    def same(self, n, src, run):
+        """Bodies o0.. and l0.. (called by the expression run) make the same
+        calls and give the same values."""
+        src = src + [
+            "typedef int (*fn)(int, int);",
+            "static fn o[] = {" + ", ".join(f"o{i}" for i in range(n)) + "};",
+            "static fn l[] = {" + ", ".join(f"l{i}" for i in range(n)) + "};",
+            "int main(void) { static int k[4096]; for (int i = 0; i < %d; i++) for (int s = 0; s < 400; s++) {" % n,
+            " int a = s % 11 - 2, b = s / 11 % 7 - 1; st = s * 7919; nl = 0; int r = o[i](a, b), m = nl, e = st;",
+            " for (int j = 0; j < m; j++) k[j] = lg[j];",
+            f" st = s * 7919; nl = 0; int q = {run}; int bad = q != r || nl != m || st != e;",
+            " for (int j = 0; j < m && !bad; j++) bad = k[j] != lg[j];",
+            ' if (bad) { printf("body %d a %d b %d: %d %d, %d %d log\\n", i, a, b, r, q, m, nl); return 1; } }',
+            " return 0; }"]
+        with tempfile.TemporaryDirectory() as d:
+            c, x = Path(d) / "t.c", Path(d) / "t.exe"
+            c.write_text("\n".join(src) + "\n", encoding="utf-8")
+            gcc = shutil.which("gcc")          # its own directory first: it loads its libraries from PATH
+            env = dict(os.environ, PATH=str(Path(gcc).parent) + os.pathsep + os.environ["PATH"])
+            r = subprocess.run([gcc, "-std=gnu11", "-w", "-O1", "-o", str(x), str(c)], capture_output=True,
+                               text=True, env=env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            r = subprocess.run([str(x)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_every_call_can_resume(self):
         for b in self.BODIES:
@@ -1565,35 +1712,41 @@ class CLower(unittest.TestCase):
     @unittest.skipIf(shutil.which("gcc") is None, "no gcc")
     def test_same_calls_and_values(self):
         # the lowered body makes the same calls in the same order
-        src = ["#include <stdio.h>", "static int st, lg[4096], nl; static void log_(int k, int v) "
-               "{ if (nl < 4094) { lg[nl++] = k; lg[nl++] = v; } }",
-               "static int f(int x) { log_(1, x); st = st * 69069 + x + 1; return (st >> 16) & 15; }",
-               "static void g(int x) { log_(2, x); st ^= x * 40503; }",
-               "static void *h(int x) { log_(3, x); return x & 1 ? &st : 0; }"]
-        n = len(self.BODIES)
-        for i, b in enumerate(self.BODIES):
+        src = list(self.LOG)
+        bodies = [(b, False) for b in self.BODIES] + [(b, True) for b in self.BODIES + self.FLOW]
+        for i, (b, flow) in enumerate(bodies):
             src.append(f"static int o{i}(int a, int b) {b}")
-            src.append(self.lower(b, f"l{i}").replace(f"int l{i}(", f"static int l{i}(", 1))
-        src += ["typedef int (*fn)(int, int);",
-                "static fn o[] = {" + ", ".join(f"o{i}" for i in range(n)) + "};",
-                "static fn l[] = {" + ", ".join(f"l{i}" for i in range(n)) + "};",
-                "int main(void) { static int k[4096]; for (int i = 0; i < %d; i++) for (int s = 0; s < 400; s++) {" % n,
-                " int a = s % 11 - 2, b = s / 11 % 7 - 1; st = s * 7919; nl = 0; int r = o[i](a, b), m = nl, e = st;",
-                " for (int j = 0; j < m; j++) k[j] = lg[j];",
-                " st = s * 7919; nl = 0; int q = l[i](a, b); int bad = q != r || nl != m || st != e;",
-                " for (int j = 0; j < m && !bad; j++) bad = k[j] != lg[j];",
-                ' if (bad) { printf("body %d a %d b %d: %d %d, %d %d log\\n", i, a, b, r, q, m, nl); return 1; } }',
-                " return 0; }"]
-        with tempfile.TemporaryDirectory() as d:
-            c, x = Path(d) / "t.c", Path(d) / "t.exe"
-            c.write_text("\n".join(src) + "\n", encoding="utf-8")
-            gcc = shutil.which("gcc")          # its own directory first: it loads its libraries from PATH
-            env = dict(os.environ, PATH=str(Path(gcc).parent) + os.pathsep + os.environ["PATH"])
-            r = subprocess.run([gcc, "-std=gnu11", "-w", "-O1", "-o", str(x), str(c)], capture_output=True,
-                               text=True, env=env)
-            self.assertEqual(r.returncode, 0, r.stderr)
-            r = subprocess.run([str(x)], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stdout)
+            src.append(self.lower(b, f"l{i}", flow).replace(f"int l{i}(", f"static int l{i}(", 1))
+        self.same(len(bodies), src, "l[i](a, b)")
+
+    @unittest.skipIf(shutil.which("gcc") is None, "no gcc")
+    def test_every_call_dropped(self):
+        # RA88: each call ends in a longjmp out of the body, as a thread switch
+        # does; the body runs on from its record, with other arguments and a
+        # stack full of rubbish: a live variable left out would show
+        src = self.LOG + [
+            "static jmp_buf jb; static unsigned rec[32], rp, rv0, pt;",
+            "void ra_dbody_rsave(unsigned n, const unsigned *v, unsigned k) { memset(rec, 0xA5, sizeof rec); "
+            "if (k) memcpy(rec, v, 4 * k); pt = n; }",
+            "unsigned ra_dbody_resume_point(void) { unsigned r = rp; rp = 0; return r; }",
+            "unsigned ra_dbody_rvar(unsigned i) { return rec[i]; }",
+            "unsigned ra_dbody_resume_v0(void) { return rv0; }",
+            "static int df(int x) { rv0 = f(x); longjmp(jb, 1); }",
+            "static void dg(int x) { g(x); longjmp(jb, 1); }",
+            "static __attribute__((noinline)) void rubbish(void) { volatile int v[64]; for (int i = 0; i < 64; i++) "
+            "v[i] = 0x5A5A0000 + i; }",
+            "static int dropped(int (*fn)(int, int), int a, int b) { rp = 0; if (setjmp(jb)) { rp = pt; "
+            "rubbish(); return fn(-77, 991); } return fn(a, b); }"]
+        bodies = [b for b in self.BODIES if "h(" not in b] + self.FLOW
+        R = {"df": self.R["f"], "dg": self.R["g"]}
+        for i, b in enumerate(bodies):
+            src.append(f"static int o{i}(int a, int b) {b}")
+            text = f"int l{i}(int a, int b)\n" + re.sub(r"\b([fg])\(", r"d\1(", b) + "\n"
+            out = c_lower.lower(text, f"l{i}", set(R), R, True)
+            pl = rx.plan(out, f"l{i}", set(R), False, True)
+            self.assertEqual(len(pl.points), len(re.findall(r"\b[fg]\(", b)), out)
+            src.append(rx.rewrite(out, pl, {k: v[0] for k, v in R.items()}, {k: v[1] for k, v in R.items()}))
+        self.same(len(bodies), src, "dropped(l[i], a, b)")
 
     def test_refusals(self):
         cases = {

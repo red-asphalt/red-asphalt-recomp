@@ -624,6 +624,7 @@ class Fn:
         self.pre = None            # RA80: the calls of the current region, hoisted
         self.parts = None          # RA80: its conditional parts that make calls
         self.callees = {}          # RA80: func_X -> its declaration (host types)
+        self.implicit = {}         # RA88: func_X without a prototype -> its argument types
         # RA80: a function that calls is written in the decomp's model-body
         # style (resume_xform.py takes only that): its locals and the calls'
         # temporaries declared at the top without initializer, a statement's
@@ -748,22 +749,23 @@ class Fn:
             raise Refuse("call through a pointer")
         name = n.name.name
         d = self.u.funcs.get(name)
-        if d is None:
-            raise Refuse(f"call to {name}: not declared")
         if re.fullmatch(r"func_[0-9A-F]{8}", name):
             cname = name
         elif name in self.u.syms:
             cname = f"func_{self.u.syms[name]:08X}"
         else:
             raise Refuse(f"call to {name}: no known address")
-        fd = d.type
-        rt = self.u.type_of(fd.type)
+        fd = d.type if d is not None else None
+        rt = self.u.type_of(fd.type) if fd is not None else INT
         if not (rt.is_scalar or rt.kind == "void"):
             raise Refuse("call returning a record")
-        if fd.args is None:
-            raise Refuse(f"call to {name}: no prototype")
+        args = n.args.exprs if n.args is not None else []
+        vals = None
         pts = []
-        for pd in fd.args.params:
+        if fd is None or fd.args is None:
+            vals = [self.rv(a) for a in args]
+            pts = self.promoted(cname, [t for _, t in vals])
+        for pd in fd.args.params if fd is not None and fd.args is not None else []:
             if isinstance(pd, c_ast.EllipsisParam):
                 raise Refuse("call to a variadic function")
             pt = self.u.type_of(pd.type)
@@ -774,12 +776,10 @@ class Fn:
             if not pt.is_scalar:
                 raise Refuse("call with a record argument")
             pts.append(pt)
-        args = n.args.exprs if n.args is not None else []
         if len(args) != len(pts):
             raise Refuse(f"call to {name}: {len(args)} arguments for {len(pts)}")
         codes = []
-        for a, pt in zip(args, pts):
-            c, at = self.rv(a)
+        for (c, at), pt in zip(vals if vals is not None else map(self.rv, args), pts):
             codes.append(self.conv(c, at, pt))
         self.callees[cname] = f"extern {host(rt)} {cname}({', '.join(host(x) for x in pts) or 'void'});"
         text = f"{cname}({', '.join(codes)})"
@@ -793,6 +793,20 @@ class Fn:
         self.decls.append((host(rt), tmp))
         self.pre.append(f"{tmp} = {text};")
         return tmp, rt
+
+    def promoted(self, cname, types):
+        """RA88: the parameter types of a function C knows no prototype of (not
+        declared: it returns int; or declared as `f()`): its arguments' after the
+        default promotions. Every call in the body has to give the same."""
+        out = []
+        for t in types:
+            if not t.is_scalar:
+                raise Refuse("call with a record argument")
+            out.append(promote(t) if t.kind == "int" else t)
+        was = self.implicit.setdefault(cname, [host(t) for t in out])
+        if was != [host(t) for t in out]:
+            raise Refuse(f"call to {cname}: two argument lists and no prototype")
+        return out
 
     def full(self, n):
         """A full expression (statement level)."""

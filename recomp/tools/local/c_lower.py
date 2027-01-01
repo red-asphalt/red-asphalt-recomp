@@ -21,6 +21,10 @@ Where C leaves the order open (two operands, two arguments) the calls and
 effects run first, left to right. The differential check compares the result
 with the original either way.
 
+RA88, flow=True: a `switch`, `goto` and labels stay as they are (a case may
+fall through), and a `continue` that would skip a call put at the end of a
+loop's body becomes a `goto` to it.
+
 It runs only on a body resume_xform.plan refuses as written, so the others
 keep their text. The output is decomp code, written at build time and never
 committed.
@@ -52,32 +56,7 @@ class Parser(rx.Parser):
     """resume_xform's statement parser with `switch`, and expressions."""
 
     def statement(self, i):
-        if self.text(i) != "switch":
-            return super().statement(i)
-        j = self.expect(i + 1, "(")
-        k = self.until(j, {")"})
-        p = self.expect(k + 1, "{")
-        groups = []                         # ([label range or None], [Stmt])
-        while self.text(p) != "}":
-            if self.text(p) in ("case", "default"):
-                if not groups or groups[-1][1]:
-                    groups.append(([], []))
-                if self.text(p) == "default":
-                    groups[-1][0].append(None)
-                    p = self.expect(p + 1, ":")
-                else:
-                    q = self.until(p + 1, {":"})
-                    groups[-1][0].append((p + 1, q))
-                    p = q + 1
-                continue
-            if not groups:
-                raise Refused("a statement before the first case of a switch")
-            s = self.statement(p)
-            groups[-1][1].append(s)
-            p = s.last + 1
-        out = rx.Stmt("switch", i, p, exprs=[("cond", j, k)], kids=[s for _, ss in groups for s in ss])
-        out.groups = groups
-        return out
+        return self.switch(i) if self.text(i) == "switch" else super().statement(i)
 
     # ---- expressions
     def expression(self, lo, hi) -> E:
@@ -211,9 +190,11 @@ def _jumps(s, word, toks):
 
 
 class Lower:
-    def __init__(self, text, toks, names, rets, params):
+    def __init__(self, text, toks, names, rets, params, flow=False):
         self.text, self.toks, self.names, self.rets = text, toks, set(names), rets
-        self.p = Parser(toks)
+        self.p = Parser(toks, flow)
+        self.flow = flow
+        self.cont = None                    # RA88: the label a `continue` goes to, or None
         self.vars = {v.name: v.ctype for v in params}
         self.decls = []                     # (type, name) in the order met
         self.out = []
@@ -412,6 +393,18 @@ class Lower:
     def body(self, s):
         self.out += self.block(lambda: [self.stmt(k) for k in (s.kids if s.kind == "compound" else [s])])
 
+    def loop_body(self, s, last):
+        """A loop's body; last: lowered code follows it, which a `continue`
+        has to reach (RA88: by a goto)."""
+        keep, self.cont = self.cont, None
+        if last and _jumps(s, "continue", self.toks):
+            self.n += 1
+            self.cont = f"ra_lc_{self.n}"
+        self.body(s)
+        if self.cont:
+            self.emit(f"{self.cont}: ;")
+        self.cont = keep
+
     def leave_unless(self, e):
         c = self.value(e)
         self.emit(f"if (!({c})) break;")
@@ -427,7 +420,12 @@ class Lower:
         elif k == "empty":
             self.emit(";")
         elif k == "jump":
-            self.emit(self.toks[s.first].text + ";")
+            word = self.toks[s.first].text
+            self.emit(f"goto {self.cont};" if self.cont and word == "continue" else word + ";")
+        elif k == "label":
+            self.emit(f"{self.toks[s.first].text}: ;")
+        elif k == "goto":
+            self.emit(f"goto {self.toks[s.first + 1].text};")
         elif k == "expr":
             self.effect(self.expr_of(s.exprs[0]))
         elif k == "return":
@@ -448,13 +446,13 @@ class Lower:
                 self.leave_unless(e)
             else:
                 self.emit(f"while ({self.src(e.lo, e.hi)}) {{")
-            self.body(s.kids[0])
+            self.loop_body(s.kids[0], False)
             self.emit("}")
         elif k == "do":
             e = self.expr_of(s.exprs[0])
             self.emit("do {")
-            self.body(s.kids[0])
-            if self.need(e) and _jumps(s.kids[0], "continue", self.toks):
+            self.loop_body(s.kids[0], self.flow and self.need(e))
+            if self.need(e) and not self.flow and _jumps(s.kids[0], "continue", self.toks):
                 raise Refused("a call in the condition of a do loop with a continue")
             self.emit(f"}} while ({self.value(e)});")
         elif k == "for":
@@ -472,18 +470,29 @@ class Lower:
             texts[0] = ""
         test = cond is not None and self.need(cond)
         last = step is not None and self.need(step)
-        if last and _jumps(s.kids[0], "continue", self.toks):
+        if last and not self.flow and _jumps(s.kids[0], "continue", self.toks):
             raise Refused("a call in the last clause of a for loop with a continue")
         self.emit(f"for ({texts[0]}; {'' if test else texts[1]}; {'' if last else texts[2]}) {{")
         if test:
             self.leave_unless(cond)
-        self.body(s.kids[0])
+        self.loop_body(s.kids[0], self.flow and last)
         if last:
             self.effect(step)
         self.emit("}")
 
     def switch(self, s):
         e = self.expr_of(s.exprs[0])
+        if self.flow:
+            self.emit(f"switch ({self.value(e)}) {{")
+            for labels, ss in s.groups:
+                for r in labels:
+                    self.emit("default:" if r is None else f"case {self.src(*r)}:")
+                for k in ss:
+                    self.stmt(k)
+                if not ss:
+                    self.emit(";")
+            self.emit("}")
+            return
         x = bare(e)
         t = self.temp(x.op if x.kind == "cast" and "*" not in x.op else "int")
         self.emit(f"{t} = {self.value(e)};")
@@ -519,10 +528,11 @@ class Lower:
             self.emit("}")
 
 
-def lower(text: str, fn_name: str, names, rets) -> str:
+def lower(text: str, fn_name: str, names, rets, flow: bool = False) -> str:
     """text with fn_name's body rewritten so that each call to one of names is
     a statement or the right side of an assignment. rets: callee name ->
-    (C return type, 'void' | 'pointer' | 'signed' | 'unsigned')."""
+    (C return type, 'void' | 'pointer' | 'signed' | 'unsigned'). flow (RA88):
+    keep switch, goto and labels."""
     m = re.search(r"(?:^|\n)[^\n;{}]*\b" + re.escape(fn_name) + r"\s*\(([^()]*)\)\s*\{", text)
     if not m:
         raise Refused(f"definition of {fn_name} not found")
@@ -533,7 +543,7 @@ def lower(text: str, fn_name: str, names, rets) -> str:
             break
         i += 1
     toks = rx.tokenize(text[ob:i + 1], ob)
-    lo = Lower(text, toks, names, rets, rx.param_vars(m.group(1)))
+    lo = Lower(text, toks, names, rets, rx.param_vars(m.group(1)), flow)
     for s in lo.p.compound(0).kids:
         lo.stmt(s)
     lines, ind = [], 1

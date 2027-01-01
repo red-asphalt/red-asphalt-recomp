@@ -151,6 +151,7 @@ if(RA_DECOMP_BODIES)
                         "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/thunk_gen.py"
                         "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/resume_xform.py"
                         "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_lower.py"
+                        "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/c_flow.py"
                         "${CMAKE_CURRENT_SOURCE_DIR}/tools/local/decomp_asm.py"
                 COMMENT "thunk_gen.py transform ${name} from ${_at} (RA43 resume points, RA48 call tags)"
                 VERBATIM)
