@@ -3864,7 +3864,7 @@ ports with the nine hand-written ones.
 
 ## RA87 - Locals in the original's frame (RA86 follow-up)
 
-Status: Review (2026-12-31).
+Status: Done (2027-01-01). User accepted.
 
 287 functions the coverage routes reach had matched C and no port. The
 largest group, 145, was refused for one reason: their C has a record, an
@@ -3929,7 +3929,7 @@ copies, brace lists, bitfields and functions as values came with it.
   `RA_NATIVE_CHECK_WAIT=0`.
 
 Rule 4: 522 of the 571 call sites came back from a resume. Two bodies have no
-site a route reaches and stay opt-in when the rest is accepted: main
+site a route reaches and stay opt-in: main
 `0x80018980` (8 sites) and menus `0x80067898` (2).
 
 ### Open
@@ -3945,6 +3945,19 @@ site a route reaches and stay opt-in when the rest is accepted: main
 - Of the 287, 113 are still refused: a resume record that does not fit, jump
   tables and `goto`, calls through a pointer, records passed or returned by
   value, variadic calls, floating point, inline GTE code and 64-bit integers.
+
+### Accepted (2027-01-01)
+
+160 of the 162 pinned with `thunk_gen.py accept`; main `0x80018980` and menus
+`0x80067898` stay opt-in. On by default in Modernized: 665 decomp bodies, 674
+ports with the nine hand-written ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| 15 routes | DEMO0..2 in their recorded digests; all finished; 986,640,690 calls, 1,139,901 of them of the 160; 681,572 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 326,530,487 forced resumes, 2,280,718 of them of the 160, all came back, and 680,562 real ones |
+
+Menus `0x80073020` lost no forced resume this time; its open item stays.
 
 ## RA14 - Impure port validation
 
