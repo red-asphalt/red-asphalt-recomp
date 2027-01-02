@@ -3961,7 +3961,7 @@ Menus `0x80073020` lost no forced resume this time; its open item stays.
 
 ## RA88 - Bodies that branch (RA87 follow-up)
 
-Status: Review (2027-01-02).
+Status: Done (2027-01-02). User accepted.
 
 RA87 left 113 functions with matched C that the routes reach and the tools
 refused. This job takes the ones refused for their control flow or for the
@@ -4026,7 +4026,7 @@ queue, walk a list, or wait through guest code (CD, memory card).
 
 Rule 4: 215 of the 274 call sites came back from a resume. Race `0x80074668`
 returned before its two calls each time it ran and stays opt-in; the other 36
-can be accepted.
+are accepted.
 
 ### Open
 
@@ -4041,6 +4041,18 @@ can be accepted.
 - Of the 113, 76 are still without a port: 12 that cannot be checked (boot
   code, wait loops), the rest refused, most for calls through a pointer, for
   records passed or returned by value, or for a `$v0` the callers leave open.
+
+### Accepted (2027-01-02)
+
+36 of the 37 pinned with `thunk_gen.py accept`; race `0x80074668` stays opt-in.
+On by default in Modernized: 701 decomp bodies, 710 ports with the nine
+hand-written ones.
+
+| Run (defaults, no checks) | Result |
+| --- | --- |
+| 15 routes | DEMO0..2 in their recorded digests; all finished; 990,984,346 calls, 1,160,177 of them of the 36; 745,406 real resumes; 0 declined, 0 dropped, no body stops |
+| the same with `RA_RESUME_FORCE=1` | the same; 329,378,686 forced resumes, 3,485,678 of them of the 36, all came back, and 743,136 real ones |
+| tool tests; `thunk_gen.py check`; framework patch `--check` | 159 passed; current; applies |
 
 ## RA14 - Impure port validation
 

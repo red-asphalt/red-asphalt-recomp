@@ -4284,7 +4284,8 @@ accepted = "C2EBF99284986A50"
 # up late; functions C has no declaration of. `home = true`: the record does not
 # fit in the frame alone; race 0x80068EE8 and main 0x80019C70 (above) have it
 # since, as their callees' records took the area theirs was in. Credits from the
-# checks. Opt-in.
+# checks. Accepted but race 0x80074668: it returned before its two calls each time
+# it ran, so no resume was seen.
 # Not here: main 0x80012704 (ten callers would need `home = true` too) and race
 # 0x8005FF94 (a caller of its caller uses the area).
 
@@ -4292,111 +4293,132 @@ accepted = "C2EBF99284986A50"
 file = "main/main_80019ADC.c"
 name = "MatchedMain80019ADC"
 credit = 82
+accepted = "40AA6436AD737948"
 
 [[matched]]
 file = "main/main_80019DA8.c"
 name = "MatchedMain80019DA8"
 credit = 3549
 home = true
+accepted = "00B0E0C532871DAA"
 
 [[matched]]
 file = "main/main_800201B0.c"
 name = "MatchedMain800201B0"
 credit = 31
 home = true
+accepted = "C21F070547585B60"
 
 [[matched]]
 file = "main/main_8002040C.c"
 name = "MatchedMain8002040C"
 credit = 27
+accepted = "72F54290A9DDE215"
 
 [[matched]]
 file = "main/main_80022220.c"
 name = "MatchedMain80022220"
 credit = 32
+accepted = "4FAAB543C26E1CC7"
 
 [[matched]]
 file = "main/main_800224D4.c"
 name = "MatchedMain800224D4"
 credit = 49
+accepted = "6008B306BDF609D0"
 
 [[matched]]
 file = "main/main_80022774.c"
 name = "MatchedMain80022774"
 credit = 137
 home = true
+accepted = "ED838281B5F103F8"
 
 [[matched]]
 file = "main/main_80022A40.c"
 name = "MatchedMain80022A40"
 credit = 169
 home = true
+accepted = "63C9A0C10ABCCB24"
 
 [[matched]]
 file = "main/main_800256C8.c"
 name = "MatchedMain800256C8"
 credit = 46
+accepted = "1413E0481E445EC6"
 
 [[matched]]
 file = "menus/menus_80061764.c"
 name = "MatchedMenus80061764"
 credit = 42
+accepted = "5411D641984796A0"
 
 [[matched]]
 file = "menus/menus_80061B18.c"
 name = "MatchedMenus80061B18"
 credit = 59
+accepted = "4E796947F2074132"
 
 [[matched]]
 file = "menus/menus_80062800.c"
 name = "MatchedMenus80062800"
 credit = 36
+accepted = "FB3AD4D894EABD1F"
 
 [[matched]]
 file = "menus/menus_800628D8.c"
 name = "MatchedMenus800628D8"
 credit = 36
+accepted = "B88A378FF6721512"
 
 [[matched]]
 file = "menus/menus_80062B14.c"
 name = "MatchedMenus80062B14"
 credit = 54
+accepted = "32CC127B2B9DC16B"
 
 [[matched]]
 file = "menus/menus_80063210.c"
 name = "MatchedMenus80063210"
 credit = 37
+accepted = "201CDF4FB987CB97"
 
 [[matched]]
 file = "menus/menus_80063958.c"
 name = "MatchedMenus80063958"
 credit = 48
+accepted = "26EC96C2BCB94584"
 
 [[matched]]
 file = "menus/menus_800673FC.c"
 name = "MatchedMenus800673FC"
 credit = 52
+accepted = "284678011CD5ACD2"
 
 [[matched]]
 file = "menus/menus_80067518.c"
 name = "MatchedMenus80067518"
 credit = 52
+accepted = "0F145967A6376CED"
 
 [[matched]]
 file = "menus/menus_80067734.c"
 name = "MatchedMenus80067734"
 credit = 32
+accepted = "A7D84D98874BB483"
 
 [[matched]]
 file = "menus/menus_80069EA8.c"
 name = "MatchedMenus80069EA8"
 credit = 64
 home = true
+accepted = "35C239B97603CC82"
 
 [[matched]]
 file = "menus/menus_8006C8AC.c"
 name = "MatchedMenus8006C8AC"
 credit = 27
+accepted = "D989E75F9A9FBA68"
 
 # Not here: menus 0x8006DFA0 (the TOTAL CHAOS screen). Its loop waits for menus
 # 0x80073020 to report a button, and that one and its callee are native too:
@@ -4410,57 +4432,67 @@ file = "menus/menus_80074154.c"
 name = "MatchedMenus80074154"
 credit = 929
 home = true
+accepted = "960FA762DDED0EB6"
 
 [[matched]]
 file = "race/race_80066654.c"
 name = "MatchedRace80066654"
 credit = 256
 home = true
+accepted = "1141B52A0D064EA0"
 
 [[matched]]
 file = "race/race_80067058.c"
 name = "MatchedRace80067058"
 credit = 172
 home = true
+accepted = "25451A344AD770F0"
 
 [[matched]]
 file = "race/race_80069610.c"
 name = "MatchedRace80069610"
 credit = 227
 home = true
+accepted = "56BE0B1E1D768EBA"
 
 [[matched]]
 file = "race/race_80069920.c"
 name = "MatchedRace80069920"
 credit = 179
 home = true
+accepted = "69D6EA816C28597E"
 
 [[matched]]
 file = "race/race_8006B554.c"
 name = "MatchedRace8006B554"
 credit = 225
+accepted = "8FE5B731B6F0BF9C"
 
 [[matched]]
 file = "race/race_8006D208.c"
 name = "MatchedRace8006D208"
 credit = 87
 home = true
+accepted = "CA03FB8E149D0E8B"
 
 [[matched]]
 file = "race/race_8006D430.c"
 name = "MatchedRace8006D430"
 credit = 83
+accepted = "33174FCCB29C3A1A"
 
 [[matched]]
 file = "race/race_8006F010.c"
 name = "MatchedRace8006F010"
 credit = 37
+accepted = "04B47BB79C15E08E"
 
 [[matched]]
 file = "race/race_80073D34.c"
 name = "MatchedRace80073D34"
 credit = 131
 home = true
+accepted = "FD23BA8A92484E33"
 
 [[matched]]
 file = "race/race_80074668.c"
@@ -4471,24 +4503,29 @@ credit = 84
 file = "race/race_80078C7C.c"
 name = "MatchedRace80078C7C"
 credit = 40
+accepted = "44414EADA3DCFFC2"
 
 [[matched]]
 file = "race/race_80079A4C.c"
 name = "MatchedRace80079A4C"
 credit = 107
 home = true
+accepted = "83D22E51793A35C0"
 
 [[matched]]
 file = "race/race_80079F80.c"
 name = "MatchedRace80079F80"
 credit = 23
+accepted = "64ED47FF10FE6954"
 
 [[matched]]
 file = "race/race_8007CADC.c"
 name = "MatchedRace8007CADC"
 credit = 31
+accepted = "8A26F1EE7848CA93"
 
 [[matched]]
 file = "race/race_8007FF74.c"
 name = "MatchedRace8007FF74"
 credit = 522
+accepted = "FA0FD3C29FA6F87D"
